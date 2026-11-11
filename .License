@@ -1,7 +1,23 @@
-Copyright (c) GitHub, Inc.
+# License
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the â€œSoftwareâ€), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+This project is licensed under the **SOVEREIGNTY LICENSE 2.2.2**.
 
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+The full license text lives at:
 
-THE SOFTWARE IS PROVIDED â€œAS ISâ€, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+`LICENSES/SOVEREIGNTY-LICENSE-2.2.2.md`
+
+- **Version:** 2.2.2
+- **Status:** Release candidate — not effective until the repository ownership manifest is verified and publication is approved
+- **Effective date:** Date of approved publication
+- **Jurisdiction:** New York, United States
+- **Document integrity:** SHA3-512 must be generated from the final published bytes
+
+## Summary of terms
+
+- Permits personal, educational, research, testing, evaluation, and authorized internal use
+- Reserves commercial exploitation for a completed Commercial Royalty Schedule (Schedule A)
+- Requires attribution, distribution accounting, version traceability, and auditable provenance via SCAR
+- Third-party materials remain under their original licenses
+- Governed by New York law
+
+The MIT License text previously in this file has been removed. MIT does not apply to Covered Materials in this repository.
