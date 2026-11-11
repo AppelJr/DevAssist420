@@ -6,10 +6,10 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 ## 🔒 Security Features
 
 - **Keychain Integration**: Secure storage of API keys and OAuth tokens
-- **Input Sanitization**: All user inputs are validated and sanitized
-- **HTTPS Only**: All network communications use HTTPS
+- **Request Validation**: Chat and Shortcut routes apply bounded input validation
+- **Local Transport Boundary**: The current API and inference adapter use loopback HTTP; remote exposure is not supported by this runtime configuration
 - **Rate Limiting**: Backend API includes rate limiting protection
-- **Data Encryption**: Sensitive data is encrypted at rest and in transit
+- **Memory Integrity Tags**: Memory entries use HMAC-SHA256 tags; the Node state store does not encrypt persisted JSON
 
 ## 🏗️ Architecture
 
@@ -32,7 +32,7 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 - **Local Chat Interface**: Secure chat with local backend API
 - **Real-time Status**: Network and API health monitoring
 - **Settings Management**: Secure configuration and privacy controls
-- **Privacy Compliance**: Full privacy policy and data protection
+- **Privacy Scope**: Local-first runtime defaults; formal privacy/compliance audit is not complete
 
 ## 🚀 Getting Started
 
@@ -69,16 +69,9 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 2. **Backend**: Run locally with Node.js or Docker using the helper-resolved host and port
 3. **CSM**: Keep `node backend/node/csm-monitor.js` running while you work
 
-## 🔐 Local Q-Resist Stack
+## 🔐 Cryptographic Integration Status
 
-- Hashing: BLAKE3, SHA3-512
-- Signatures: Ed25519, ML-DSA-87, Falcon, SLH-DSA
-- KEM: ML-KEM-1024
-- AEAD: XChaCha20-Poly1305
-- Tamper evidence: Merkle tree chaining and SHA3-512 logs
-- Secret sharing: Shamir
-
-Use the local stack as the default foundation for all cryptographic work in this repo.
+The repository contains cryptographic design references, but this README does not assert that post-quantum signatures, KEM, AEAD, Merkle logging, or Shamir sharing are integrated into the runtime. The current Node memory integrity tag is HMAC-SHA256. The Shortcut route currently emits no cryptographic signature or ML-DSA attestation. Treat PQC signing, key exchange, encryption-at-rest, and immutable audit anchoring as NOT IMPLEMENTED / NOT VERIFIED until real implementations and tests are present.
 
 ## 🔐 Security Configuration
 
@@ -93,9 +86,9 @@ Use the local stack as the default foundation for all cryptographic work in this
 - Implement token refresh logic
 
 ### Network Security
-- All API calls use HTTPS
-- Certificate pinning for production
-- Proper error handling without exposing sensitive data
+- The current Node API and local inference adapter use loopback HTTP
+- TLS and certificate pinning are not configured for this local-only API
+- Do not expose the API on a non-loopback interface
 
 ## 📊 Monitoring & Analytics
 
@@ -126,22 +119,15 @@ npm test
 npm run security-audit
 \`\`\`
 
-## 📋 Compliance
+## 📋 Compliance and Verification Status
 
 ### Apple App Store Guidelines
-- ✅ Privacy policy implemented
-- ✅ Secure data handling
-- ✅ Proper permission requests
-- ✅ No hardcoded credentials
-- ✅ Accessibility support
+
+Not audited. No App Store compliance checklist items are marked PASS by this repository documentation.
 
 ### Local-only Runtime
-- ✅ Secure API endpoints
-- ✅ Rate limiting implemented
-- ✅ Proper error handling
-- ✅ Structured logging
-- ✅ Security headers
-- ✅ Continuous security monitor
+
+Source-level controls include loopback binding, rate limiting, structured logging, and Helmet security headers. These are not a production security certification. JWT verification, trusted owner identity middleware, cryptographic SCAR signing, and immutable audit anchoring remain BLOCKED / NOT IMPLEMENTED.
 
 ### Voice and Visual Input
 - Voice prompts are accepted through the existing microphone flow.
