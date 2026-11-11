@@ -69,7 +69,9 @@ The inference adapter rejects non-loopback endpoints. Configure
 requests can succeed. Without it, chat returns `INFERENCE_PROVIDER_NOT_CONFIGURED`.
 The adapter does not implement
 provider authentication; the local inference service must remain within the
-device trust boundary.
+device trust boundary. A successful inference request records
+`network_accessed: true`, `external_network_accessed: false`, and
+`network_scope: loopback`; an unconfigured provider records no attempted network access.
 
 ## Verification commands
 
