@@ -1,15 +1,24 @@
-version: '3.8'
-
 services:
-  devassist-backend:
-    build: .
-    ports:
-      - "${DEVASSIST420_PORT}:${DEVASSIST420_PORT}"
+  devassist420-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    init: true
     environment:
-      - NODE_ENV=development
-      - HOST=127.0.0.1
-      - PORT=${DEVASSIST420_PORT}
-    volumes:
-      - .:/app
-      - /app/node_modules
-    command: npm start
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      ALLOW_CONTAINER_BIND: "true"
+      PORT: ${DEVASSIST420_PORT:-9897}
+    ports:
+      - "127.0.0.1:${DEVASSIST420_PORT:-9897}:${DEVASSIST420_PORT:-9897}"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:' + process.env.PORT + '/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: "no"
