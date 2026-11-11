@@ -80,7 +80,7 @@ describe("authorization-aware Shortcut route", () => {
     delete process.env.DEVASSIST_STATE_SECRET
   })
 
-  test("owner low-risk request returns the real loopback inference response", async () => {
+  test("caller-supplied owner label cannot authenticate the Shortcut route", async () => {
     const before = inferenceCalls
     const result = await post({ text: "speak this", actor_type: "owner", capability: "speak_response" })
     expect(result.statusCode).toBe(403)
@@ -91,7 +91,7 @@ describe("authorization-aware Shortcut route", () => {
     expect(inferenceCalls).toBe(before)
   })
 
-  test("high-risk owner request requires confirmation before inference", async () => {
+  test("caller-supplied confirmation cannot replace trusted owner identity", async () => {
     const before = inferenceCalls
     const result = await post({ text: "run this", actor_type: "owner", capability: "execute_local_command", risk_level: "high" })
     expect(result.statusCode).toBe(403)
