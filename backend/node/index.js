@@ -45,7 +45,63 @@ function handleMaxTokens(req, res) { try { res.json({ maxTokens: stateStore.setM
 function handleMemoryList(req, res) { res.json({ memory: stateStore.listMemory() }) }
 function handleMemoryCreate(req, res) { try { res.status(201).json({ memory: stateStore.addMemory(req.body) }) } catch (error) { res.status(400).json({ error: error.message }) } }
 function handleMemoryDelete(req, res) { try { stateStore.deleteMemory(req.params.id, { confirmDelete: req.header("X-DevAssist-Confirm-Delete") === "true", signature: req.header("X-DevAssist-Delete-Signature") }); res.status(204).end() } catch (error) { res.status(error.statusCode || 400).json({ error: error.message }) } }
-async function handleChat(req, res) { const errors = validationResult(req); if (!errors.isEmpty()) return res.status(400).json({ error: "Validation failed", details: errors.array() }); const { message, messages, modelId, runtimeMode } = req.body; const requestedMaxTokens = req.body.maxTokens ?? req.body.max_tokens; const normalizedMessages = Array.isArray(messages) ? messages : [{ role: "user", content: message.trim() }]; const boundedMaxTokens = Number(requestedMaxTokens ?? stateStore.state.maxTokens); try { if (runtimeMode) stateStore.setRuntimeMode(runtimeMode); if (requestedMaxTokens !== undefined) stateStore.setMaxTokens(requestedMaxTokens); const responseText = await infer({ messages: normalizedMessages, maxTokens: boundedMaxTokens, modelId, context: req.body.context && typeof req.body.context === "object" && !Array.isArray(req.body.context) ? req.body.context : {} }); stateStore.recordUsage(); res.json({ message: responseText, response: responseText, model: modelId || stateStore.selectedModel.id, runtimeMode: runtimeMode || stateStore.state.runtimeMode, maxTokens: boundedMaxTokens, timestamp: Date.now(), network_accessed: true, external_network_accessed: false, network_scope: "loopback" }) } catch (error) { const unavailable = error.statusCode === 503; logger.warn("Chat inference unavailable", { code: error.code || "INFERENCE_ERROR" }); const networkAccessed = !["INFERENCE_PROVIDER_NOT_CONFIGURED", "INVALID_PROVIDER_URL", "NON_LOCAL_PROVIDER_BLOCKED", "INVALID_PROVIDER_TIMEOUT", "FETCH_UNAVAILABLE"].includes(error.code); res.status(unavailable ? 503 : 502).json({ error: "Inference unavailable", code: error.code || "INFERENCE_ERROR", retryable: true, network_accessed: networkAccessed, external_network_accessed: false, network_scope: networkAccessed ? "loopback" : "none" }) } }
+async function handleChat(req, res) {
+  const errors = validationResult(req)
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ error: "Validation failed", details: errors.array() })
+  }
+
+  const { message, messages, modelId, runtimeMode } = req.body
+  const requestedMaxTokens = req.body.maxTokens ?? req.body.max_tokens
+  const normalizedMessages = Array.isArray(messages)
+    ? messages
+    : [{ role: "user", content: message.trim() }]
+
+  // Request overrides must never mutate persistent runtime configuration.
+  const effectiveRuntimeMode = runtimeMode || stateStore.state.runtimeMode
+  const boundedMaxTokens = Number(requestedMaxTokens ?? stateStore.state.maxTokens)
+
+  try {
+    const responseText = await infer({
+      messages: normalizedMessages,
+      maxTokens: boundedMaxTokens,
+      modelId,
+      context: req.body.context && typeof req.body.context === "object" && !Array.isArray(req.body.context)
+        ? req.body.context
+        : {},
+    })
+    stateStore.recordUsage()
+    res.json({
+      message: responseText,
+      response: responseText,
+      model: modelId || stateStore.selectedModel.id,
+      runtimeMode: effectiveRuntimeMode,
+      maxTokens: boundedMaxTokens,
+      timestamp: Date.now(),
+      network_accessed: true,
+      external_network_accessed: false,
+      network_scope: "loopback",
+    })
+  } catch (error) {
+    const unavailable = error.statusCode === 503
+    logger.warn("Chat inference unavailable", { code: error.code || "INFERENCE_ERROR" })
+    const networkAccessed = ![
+      "INFERENCE_PROVIDER_NOT_CONFIGURED",
+      "INVALID_PROVIDER_URL",
+      "NON_LOCAL_PROVIDER_BLOCKED",
+      "INVALID_PROVIDER_TIMEOUT",
+      "FETCH_UNAVAILABLE",
+    ].includes(error.code)
+    res.status(unavailable ? 503 : 502).json({
+      error: "Inference unavailable",
+      code: error.code || "INFERENCE_ERROR",
+      retryable: true,
+      network_accessed: networkAccessed,
+      external_network_accessed: false,
+      network_scope: networkAccessed ? "loopback" : "none",
+    })
+  }
+}
 
 app.get(["/api/v1/health", "/api/health"], handleHealthCheck)
 app.get(["/api/v1/security/report", "/api/security/report"], handleSecurityReport)

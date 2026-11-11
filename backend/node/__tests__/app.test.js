@@ -91,16 +91,24 @@ describe("backend API", () => {
     })
   })
 
-  test("accepts the Python provider messages contract before provider dispatch", async () => {
+  test("keeps chat overrides request-scoped when provider dispatch fails", async () => {
     const response = await request("POST", "/api/v1/chat", {
       messages: [{ role: "user", content: "hello" }],
       max_tokens: 256,
+      runtimeMode: "hybrid",
       stream: false,
       context: {},
     })
 
     expect(response.statusCode).toBe(503)
     expect(response.body.code).toBe("INFERENCE_PROVIDER_NOT_CONFIGURED")
+
+    const report = await request("GET", "/api/v1/security/report")
+    expect(report.statusCode).toBe(200)
+    expect(report.body).toMatchObject({
+      runtimeMode: "offline",
+      maxTokens: 2048,
+    })
   })
 
   test("rejects invalid chat payloads", async () => {
