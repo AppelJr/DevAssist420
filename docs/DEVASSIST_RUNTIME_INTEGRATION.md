@@ -92,3 +92,15 @@ xcodebuild -project DevAssist-iOS.xcodeproj -scheme DevAssist-iOS \
 ```
 
 A successful file write or static inspection is not a build/test result.
+
+
+## Shortcut route execution truth
+
+The Shortcut route dispatches through the configured loopback inference provider.
+It does not synthesize a response from runtime metadata. If
+`DEVASSIST_INFERENCE_URL` is absent or the provider fails, the route returns
+an unavailable error and does not report execution as completed. Successful
+provider responses are explicitly marked as loopback network access. No
+ML-DSA signature is produced by this route: its verdict is marked
+`unattested` with `signature_status: not_implemented` until a real signer and
+verification path are integrated.
