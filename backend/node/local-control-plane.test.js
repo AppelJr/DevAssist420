@@ -7,7 +7,6 @@ let app
 let apiServer
 let inferenceServer
 let inferenceCalls = 0
-let lastInferenceBody
 
 function listen(server) {
   return new Promise((resolve, reject) => {
@@ -49,12 +48,8 @@ describe("authorization-aware Shortcut route", () => {
 
   beforeAll(async () => {
     inferenceServer = http.createServer((req, res) => {
-      let raw = ""
-      req.setEncoding("utf8")
-      req.on("data", (chunk) => { raw += chunk })
       req.on("end", () => {
         inferenceCalls += 1
-        lastInferenceBody = JSON.parse(raw)
         const body = JSON.stringify({ choices: [{ message: { content: "actual loopback inference response" } }] })
         res.writeHead(200, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) })
         res.end(body)
@@ -93,11 +88,10 @@ describe("authorization-aware Shortcut route", () => {
 
   test("caller-supplied confirmation cannot replace trusted owner identity", async () => {
     const before = inferenceCalls
-    const result = await post({ text: "run this", actor_type: "owner", capability: "execute_local_command", risk_level: "high" })
+    const result = await post({ text: "run this", actor_type: "owner", capability: "execute_local_command", risk_level: "high", confirmation: true, override: true })
     expect(result.statusCode).toBe(403)
     expect(result.body.code).toBe("OWNER_IDENTITY_UNVERIFIED")
     expect(result.body.authorization.decision).toBe("ACCESS_DENIED")
-    expect(result.body.code).toBe("OWNER_IDENTITY_UNVERIFIED")
     expect(result.body.execution_performed).toBe(false)
     expect(inferenceCalls).toBe(before)
   })
@@ -105,7 +99,7 @@ describe("authorization-aware Shortcut route", () => {
   test("body-supplied owner override cannot authorize an unimplemented command executor", async () => {
     const before = inferenceCalls
     const result = await post({ text: "run this", actor_type: "owner", capability: "execute_local_command", risk_level: "high", confirmation: true, override: true })
-    expect(result.statusCode).toBe(503)
+    expect(result.statusCode).toBe(403)
     expect(result.body.authorization.decision).toBe("ACCESS_DENIED")
     expect(result.body.authorization.reason).toBe("unknown_actor")
     expect(result.body.code).toBe("OWNER_IDENTITY_UNVERIFIED")
