@@ -66,9 +66,18 @@ function createInferenceProvider({
       if (!response.ok) {
         throw providerError("INFERENCE_PROVIDER_HTTP_ERROR", `Local inference provider returned HTTP ${response.status}`)
       }
+      let raw
+      try {
+        raw = await response.text()
+      } catch {
+        throw providerError("INVALID_PROVIDER_RESPONSE", "Inference provider response could not be read")
+      }
+      if (Buffer.byteLength(raw, "utf8") > 1_048_576) {
+        throw providerError("INVALID_PROVIDER_RESPONSE", "Inference provider response exceeded 1 MiB")
+      }
       let payload
       try {
-        payload = await response.json()
+        payload = JSON.parse(raw)
       } catch {
         throw providerError("INVALID_PROVIDER_RESPONSE", "Inference provider returned invalid JSON")
       }
