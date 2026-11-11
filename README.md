@@ -38,7 +38,7 @@ A secure, production-ready iOS application that combines video streaming with lo
 
 ### Prerequisites
 - Xcode 15.0+
-- iOS 18.0+
+- iOS 15.0+ (Xcode project deployment target)
 - Node.js 18.0+
 
 ### iOS Setup
