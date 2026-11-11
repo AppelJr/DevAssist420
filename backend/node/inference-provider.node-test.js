@@ -29,7 +29,7 @@ test("sends bounded non-streaming chat payload to the configured loopback provid
     endpoint: "http://127.0.0.1:9899/v1/chat",
     fetchImpl: async (url, options) => {
       request = { url: String(url), options, body: JSON.parse(options.body) }
-      return { ok: true, json: async () => ({ choices: [{ message: { content: "local answer" } }] }) }
+      return { ok: true, text: async () => JSON.stringify({ choices: [{ message: { content: "local answer" } }] }) }
     },
   })
   const answer = await infer({
