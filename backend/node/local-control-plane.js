@@ -61,12 +61,13 @@ function createShortcutRoute({ executeInference, stateStore, logger, circuit = n
 
     const requestId = crypto.randomUUID()
     const text = req.body.text.trim()
-    const actorType = req.body.actor_type || "owner"
+    const identity = req.sovereigntyIdentity
+    const actorType = identity?.actorType || "unknown"
     const capability = req.body.capability || "speak_response"
-    const riskLevel = req.body.risk_level || (capability === "speak_response" ? "low" : "high")
-    const confirmation = req.body.confirmation === true || req.body.consent === true
-    const override = req.body.override === true
-    const scopeMatch = req.body.scope_match !== false
+    const riskLevel = governor.capabilities[capability]?.risk || "critical"
+    const confirmation = identity?.confirmation === true
+    const override = identity?.override === true
+    const scopeMatch = Array.isArray(identity?.capabilities) && identity.capabilities.includes(capability)
     const authorization = authorizationDecision({ requestId, actorType, capability, riskLevel, confirmation, override, scopeMatch })
     const safety = governor.evaluate({ capability, consent: confirmation, scopeMatch, circuitState: circuit.state, text })
 
@@ -74,6 +75,7 @@ function createShortcutRoute({ executeInference, stateStore, logger, circuit = n
       return res.status(authorization.decision === "CONFIRMATION_REQUIRED" ? 409 : 403).json({
         request_id: requestId,
         status: authorization.decision === "CONFIRMATION_REQUIRED" ? "confirmation_required" : "blocked",
+        code: identity ? "AUTHORIZATION_DENIED" : "OWNER_IDENTITY_UNVERIFIED",
         authorization,
         safety,
         user_alert: true,

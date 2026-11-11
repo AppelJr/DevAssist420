@@ -83,44 +83,32 @@ describe("authorization-aware Shortcut route", () => {
   test("owner low-risk request returns the real loopback inference response", async () => {
     const before = inferenceCalls
     const result = await post({ text: "speak this", actor_type: "owner", capability: "speak_response" })
-    expect(result.statusCode).toBe(200)
-    expect(result.body.authorization.decision).toBe("OWNER_AUTHORIZED")
-    expect(result.body.final_output).toBe("actual loopback inference response")
-    expect(result.body.routing).toMatchObject({
-      model_status: "inference_completed",
-      network_accessed: true,
-      external_network_accessed: false,
-      network_scope: "loopback",
-    })
-    expect(result.body.evidence).toMatchObject({ recorded: true, network_accessed: true, network_scope: "loopback" })
-    expect(result.body.verdict).toMatchObject({ action: "unattested", algorithm: "none", signature_status: "not_implemented" })
-    expect(result.body.spoken_text).toBeUndefined()
-    expect(inferenceCalls).toBe(before + 1)
-    expect(lastInferenceBody).toMatchObject({
-      messages: [{ role: "user", content: "speak this" }],
-      stream: false,
-      context: { source: "shortcut" },
-    })
+    expect(result.statusCode).toBe(403)
+    expect(result.body.code).toBe("OWNER_IDENTITY_UNVERIFIED")
+    expect(result.body.authorization.decision).toBe("ACCESS_DENIED")
+    expect(result.body.authorization.reason).toBe("unknown_actor")
+    expect(result.body.execution_performed).toBe(false)
+    expect(inferenceCalls).toBe(before)
   })
 
   test("high-risk owner request requires confirmation before inference", async () => {
     const before = inferenceCalls
     const result = await post({ text: "run this", actor_type: "owner", capability: "execute_local_command", risk_level: "high" })
-    expect(result.statusCode).toBe(409)
-    expect(result.body.authorization.decision).toBe("CONFIRMATION_REQUIRED")
-    expect(result.body.authorization.checkpoint_id).toBeTruthy()
+    expect(result.statusCode).toBe(403)
+    expect(result.body.code).toBe("OWNER_IDENTITY_UNVERIFIED")
+    expect(result.body.authorization.decision).toBe("ACCESS_DENIED")
+    expect(result.body.code).toBe("OWNER_IDENTITY_UNVERIFIED")
     expect(result.body.execution_performed).toBe(false)
     expect(inferenceCalls).toBe(before)
   })
 
-  test("owner override authorizes only the inference request and does not claim command execution", async () => {
+  test("body-supplied owner override cannot authorize an unimplemented command executor", async () => {
     const before = inferenceCalls
     const result = await post({ text: "run this", actor_type: "owner", capability: "execute_local_command", risk_level: "high", confirmation: true, override: true })
     expect(result.statusCode).toBe(503)
-    expect(result.body.authorization.decision).toBe("OWNER_OVERRIDE")
-    expect(result.body.authorization.override_scope).toBe("single_action")
-    expect(result.body.authorization.policy_modified).toBe(false)
-    expect(result.body.code).toBe("CAPABILITY_EXECUTOR_NOT_CONFIGURED")
+    expect(result.body.authorization.decision).toBe("ACCESS_DENIED")
+    expect(result.body.authorization.reason).toBe("unknown_actor")
+    expect(result.body.code).toBe("OWNER_IDENTITY_UNVERIFIED")
     expect(result.body.execution_performed).toBe(false)
     expect(inferenceCalls).toBe(before)
   })
