@@ -8,7 +8,7 @@ class VideoViewModel: ObservableObject {
     @Published var isPlaying = false
     @Published var error: VideoError?
     
-    private let logger = Logger(subsystem: "com.devassist.app", category: "Video")
+    private let logger = Logger(subsystem: "com.devassist420.app", category: "Video")
     
     func initialize() async {
         await setupVideoPlayer()

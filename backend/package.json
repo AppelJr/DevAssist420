@@ -1,7 +1,7 @@
 {
-  "name": "devassist-backend",
+  "name": "devassist420-backend",
   "version": "4.2.0",
-  "description": "Secure backend API for DevAssist iOS app",
+  "description": "Secure backend API for DevAssist420 iOS app",
   "main": "node/index.js",
   "scripts": {
     "start": "node node/server.js",
@@ -34,6 +34,6 @@
     "chat",
     "secure"
   ],
-  "author": "DevAssist Team",
-  "license": "MIT"
+  "author": "Appel420 Team",
+  "license": "sovereign License 2.2.2"
 }
