@@ -6,6 +6,7 @@ const path = require("path")
 const statePath = path.join(os.tmpdir(), `devassist-state-${process.pid}.json`)
 process.env.DEVASSIST_STATE_PATH = statePath
 process.env.DEVASSIST_STATE_SECRET = "devassist-test-secret"
+delete process.env.DEVASSIST_INFERENCE_URL
 
 const app = require("../index")
 
@@ -75,15 +76,31 @@ describe("backend API", () => {
     })
   })
 
-  test("accepts chat requests on the versioned route", async () => {
+  test("fails closed when no local inference provider is configured", async () => {
     const response = await request("POST", "/api/v1/chat", {
       message: "hello",
       deviceId: "550e8400-e29b-41d4-a716-446655440000",
       timestamp: Date.now(),
     })
 
-    expect(response.statusCode).toBe(200)
-    expect(response.body.message).toEqual(expect.any(String))
+    expect(response.statusCode).toBe(503)
+    expect(response.body).toMatchObject({
+      error: "Inference unavailable",
+      code: "INFERENCE_PROVIDER_NOT_CONFIGURED",
+      network_accessed: false,
+    })
+  })
+
+  test("accepts the Python provider messages contract before provider dispatch", async () => {
+    const response = await request("POST", "/api/v1/chat", {
+      messages: [{ role: "user", content: "hello" }],
+      max_tokens: 256,
+      stream: false,
+      context: {},
+    })
+
+    expect(response.statusCode).toBe(503)
+    expect(response.body.code).toBe("INFERENCE_PROVIDER_NOT_CONFIGURED")
   })
 
   test("rejects invalid chat payloads", async () => {
