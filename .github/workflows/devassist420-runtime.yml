@@ -1,4 +1,4 @@
-name: DevAssist Runtime Verification
+name: DevAssist420 Runtime Verification
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   runtime-and-ios-build:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -16,7 +16,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
@@ -40,8 +40,8 @@ jobs:
       - name: Build iOS application
         run: >-
           xcodebuild
-          -project DevAssist-iOS.xcodeproj
-          -scheme DevAssist-iOS
+          -project DevAssist420-iOS.xcodeproj
+          -scheme DevAssist420-iOS
           -destination 'generic/platform=iOS Simulator'
           CODE_SIGNING_ALLOWED=NO
           build
