@@ -19,7 +19,9 @@ Normalized response
 
 The Node API binds to loopback and defaults to port 9897. The Python
 `SovereignAPIProvider` defaults to `http://127.0.0.1:9897/api/v1`.
-Set `SOVEREIGN_API_URL` to override the API base URL.
+Set `SOVEREIGN_API_URL` to override the API base URL. The Node API listens on
+`127.0.0.1:9897` by default; `HOST` and `PORT` may be explicitly configured, but
+`HOST` should remain loopback for this local-only configuration.
 
 ## Inference dispatch
 
@@ -49,8 +51,9 @@ The Xcode project is the canonical iOS application build. The nested
 not a root SwiftPM library package. Do not run root-level `swift build` as a
 substitute for the Xcode build.
 
-The verification workflow is manual-only (`workflow_dispatch`). It does not
-run on push or pull-request events.
+The runtime verification, Swift build, Xcode analyze, and placeholder workflows
+are manual-only (`workflow_dispatch`). Their previous push/pull-request triggers
+were removed; none of these workflows runs automatically on a branch update.
 
 ## Security status — NOT PRODUCTION AUTHENTICATED
 
@@ -61,7 +64,10 @@ loopback by default, and JWT-backed authorization remains BLOCKED pending the
 canonical issuer/verification-key configuration and a verified owner identity
 contract. Do not expose this API on a non-loopback interface.
 
-The inference adapter rejects non-loopback endpoints. It does not implement
+The inference adapter rejects non-loopback endpoints. Configure
+`DEVASSIST_INFERENCE_URL` with the exact local inference endpoint before chat
+requests can succeed. Without it, chat returns `INFERENCE_PROVIDER_NOT_CONFIGURED`.
+The adapter does not implement
 provider authentication; the local inference service must remain within the
 device trust boundary.
 
