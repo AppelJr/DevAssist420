@@ -9,15 +9,32 @@ class Configuration {
     var apiBaseURL: String {
         if let override = ProcessInfo.processInfo.environment["DEVASSIST_API_BASE_URL"],
            !override.isEmpty {
-            return override
+            return validatedLocalBaseURL(override)
         }
 
         if let plistValue = Bundle.main.object(forInfoDictionaryKey: "DEVASSIST_API_BASE_URL") as? String,
            !plistValue.isEmpty {
-            return plistValue
+            return validatedLocalBaseURL(plistValue)
         }
 
         return "http://127.0.0.1:9897"
+    }
+
+    private func validatedLocalBaseURL(_ value: String) -> String {
+        guard let components = URLComponents(string: value),
+              let scheme = components.scheme?.lowercased(),
+              ["http", "https"].contains(scheme),
+              let host = components.host?.lowercased(),
+              ["127.0.0.1", "localhost", "::1"].contains(host),
+              components.user == nil,
+              components.password == nil,
+              components.query == nil,
+              components.fragment == nil,
+              components.path.isEmpty || components.path == "/" else {
+            return ""
+        }
+
+        return "\(scheme)://\(host)\(components.port.map { ":\\($0)" } ?? "")"
     }
 
     var localOnlyMode: Bool { true }
