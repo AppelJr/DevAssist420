@@ -1,4 +1,4 @@
-[![CI](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist-runtime.yml)
+[![Python package](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml)
 ## DevAssist420 - Professional iOS Development Assistant
 
 Local-first iOS application with a Node.js API and loopback inference adapter. This repository is not production-authenticated; see the runtime integration document for verified boundaries and remaining blockers.
