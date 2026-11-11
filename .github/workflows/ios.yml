@@ -24,7 +24,7 @@ jobs:
 
       - name: Validate project and scheme
         run: |
-          PROJECT="DevAssist-iOS.xcodeproj"
+          PROJECT="DevAssist420-iOS.xcodeproj"
           SCHEME="DevAssist420-iOS"
           test -d "$PROJECT"
           test -f "$PROJECT/project.pbxproj"
@@ -34,7 +34,7 @@ jobs:
       - name: Build for iOS Simulator
         run: |
           xcodebuild \
-            -project "DevAssist-iOS.xcodeproj" \
+            -project "DevAssist420-iOS.xcodeproj" \
             -scheme "DevAssist420-iOS" \
             -destination "generic/platform=iOS Simulator" \
             CODE_SIGNING_ALLOWED=NO \
