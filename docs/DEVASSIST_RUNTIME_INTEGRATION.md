@@ -17,7 +17,9 @@ Loopback-only inference service
 Normalized response
 ```
 
-The Node API binds to loopback and defaults to port 9897. The Python
+The Node API binds to loopback only and defaults to port 9897. Non-loopback
+`HOST` overrides are rejected. Browser CORS defaults to the local dashboard on
+port 9898; additional origins must be explicitly configured. The Python
 `SovereignAPIProvider` defaults to `http://127.0.0.1:9897/api/v1`.
 Set `SOVEREIGN_API_URL` to override the API base URL. The Node API listens on
 `127.0.0.1:9897` by default; `HOST` and `PORT` may be explicitly configured, but
@@ -60,7 +62,9 @@ were removed; none of these workflows runs automatically on a branch update.
 The Python client can forward `SOVEREIGN_API_JWT`, but the current Node API
 does not verify JWT signatures, issuer, audience, expiry, or claims. A bearer
 header is not proof of authentication. The API is therefore restricted to
-loopback by default, and JWT-backed authorization remains BLOCKED pending the
+loopback by default. Production startup also requires `DEVASSIST_STATE_SECRET`;
+no hardcoded persistent-state HMAC key is used. JWT-backed authorization remains
+BLOCKED pending the
 canonical issuer/verification-key configuration and a verified owner identity
 contract. Do not expose this API on a non-loopback interface.
 
