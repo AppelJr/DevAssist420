@@ -71,6 +71,10 @@ class SovereignAPIProviderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             SovereignAPIProvider(api_url="http://user:pass@127.0.0.1:9897/api/v1")
 
+    def test_rejects_credentialed_loopback_url(self):
+        with self.assertRaises(ValueError):
+            SovereignAPIProvider(api_url="http://user:pass@127.0.0.1:9897/api/v1")
+
 
 if __name__ == "__main__":
     unittest.main()
