@@ -3,11 +3,19 @@
 const app = require("./index")
 
 const HOST = process.env.HOST || "127.0.0.1"
-if (!["127.0.0.1", "localhost", "::1"].includes(HOST)) throw new Error("DevAssist API must bind to a loopback host")
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"])
+const containerBindAllowed = process.env.ALLOW_CONTAINER_BIND === "true"
+if (!LOOPBACK_HOSTS.has(HOST) && !(HOST === "0.0.0.0" && containerBindAllowed)) {
+  throw new Error("DevAssist420 API may bind to 0.0.0.0 only inside an explicitly enabled container")
+}
+
 const PORT = Number(process.env.PORT || process.env.BRIDGE_PORT) || 9897
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+  throw new Error("DevAssist420 API PORT must be an integer between 1 and 65535")
+}
 
 const server = app.listen(PORT, HOST, () => {
   const address = server.address()
   const actualPort = typeof address === "object" && address ? address.port : PORT
-  console.log(`🚀 DevAssist API server running on ${HOST}:${actualPort}`)
+  console.log(`DevAssist420 API server running on ${HOST}:${actualPort}`)
 })

@@ -10,11 +10,7 @@
 
   <key>CFBundleName</key>
 
-  <string>DevAssist</string>
-
-  <key>UIDeviceFamily</key>
-
-  <array><integer>1</integer><integer>2</integer></array>
+  <string>DevAssist420</string>
 
   <key>NSAppTransportSecurity</key>
 

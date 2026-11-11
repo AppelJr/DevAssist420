@@ -10,7 +10,11 @@ const { createInferenceProvider } = require("./inference-provider")
 
 const app = express()
 const HOST = process.env.HOST || "127.0.0.1"
-if (!["127.0.0.1", "localhost", "::1"].includes(HOST)) throw new Error("DevAssist API must bind to a loopback host")
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"])
+const containerBindAllowed = process.env.ALLOW_CONTAINER_BIND === "true"
+if (!LOOPBACK_HOSTS.has(HOST) && !(HOST === "0.0.0.0" && containerBindAllowed)) {
+  throw new Error("DevAssist420 API may bind to 0.0.0.0 only inside an explicitly enabled container")
+}
 const PORT = Number(process.env.PORT || process.env.BRIDGE_PORT) || 9897
 const stateStore = new LocalStateStore()
 const infer = createInferenceProvider()
@@ -28,7 +32,7 @@ const logger = winston.createLogger({ level: "info", format: winston.format.comb
 if (process.env.NODE_ENV !== "production") logger.add(new winston.transports.Console({ format: winston.format.simple() }))
 
 const validateChatInput = [body().custom((value) => { const message = value?.message; const messages = value?.messages; const validMessage = typeof message === "string" && message.trim().length > 0 && message.length <= 1000; const validMessages = Array.isArray(messages) && messages.length > 0 && messages.length <= 32 && messages.every((entry) => entry && ["system", "user", "assistant"].includes(entry.role) && typeof entry.content === "string" && entry.content.trim().length > 0 && entry.content.length <= 10000) && messages.some((entry) => entry.role === "user"); if (!validMessage && !validMessages) throw new Error("Provide message or a bounded messages array containing a user message"); if (value?.stream !== undefined && value.stream !== false) throw new Error("Streaming is not supported"); if (value?.context !== undefined && (!value.context || typeof value.context !== "object" || Array.isArray(value.context) || Buffer.byteLength(JSON.stringify(value.context)) > 65536)) throw new Error("context must be an object no larger than 64 KiB"); return true }), body("deviceId").optional().isUUID(), body("timestamp").optional().isNumeric(), body("maxTokens").optional().isInt({ min: 1, max: 8192 }), body("max_tokens").optional().isInt({ min: 1, max: 8192 }), body("modelId").optional().isString().trim().isLength({ min: 1, max: 120 }), body("runtimeMode").optional().isIn(["offline", "hybrid", "online"])]
-function handleHealthCheck(req, res) { res.json({ status: "healthy", timestamp: new Date().toISOString(), version: "4.2.0", localOnly: HOST === "127.0.0.1" || HOST === "localhost" }) }
+function handleHealthCheck(req, res) { res.json({ status: "healthy", timestamp: new Date().toISOString(), version: "4.2.0", localOnly: LOOPBACK_HOSTS.has(HOST) || (HOST === "0.0.0.0" && containerBindAllowed) }) }
 function handleSecurityReport(req, res) { res.json(stateStore.getSecurityReport()) }
 function handleModels(req, res) { res.json({ active: stateStore.selectedModel, models: stateStore.supportedModels }) }
 function handleModelSelection(req, res) { try { res.json({ active: stateStore.selectModel(req.body.modelId) }) } catch (error) { res.status(400).json({ error: error.message }) } }

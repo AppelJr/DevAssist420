@@ -1,10 +1,10 @@
 #!/bin/bash
 
-# DevAssist4-2-0 iOS Project Setup Script
-echo "🚀 Setting up DevAssist4-2-0 iOS Project..."
+# DevAssist420 iOS Project Setup Script
+echo "🚀 Setting up DevAssist420 iOS Project..."
 
 # Create project directory
-PROJECT_NAME="DevAssist4-2-0-iOS"
+PROJECT_NAME="DevAssist420-iOS"
 rm -rf "$PROJECT_NAME" 2>/dev/null
 mkdir "$PROJECT_NAME"
 cd "$PROJECT_NAME"
@@ -19,7 +19,7 @@ echo "📱 Created Xcode project structure"
 
 # Set up Git repository
 git init
-echo "# DevAssist4-2-0 iOS App
+echo "# DevAssist420 iOS App
 
 Professional iOS application with video streaming and AI chat capabilities.
 
@@ -35,8 +35,8 @@ Professional iOS application with video streaming and AI chat capabilities.
 3. Build and run on iOS Simulator or device
 
 ## Requirements
-- iOS 15.0+
-- Xcode 14.0+
+- iOS 18.0+
+- Xcode 26.0+
 - Swift 5.0+
 " > README.md
 
@@ -75,7 +75,7 @@ xcuserdata/
 
 echo "🔒 Created .gitignore"
 
-echo "✅ DevAssist4-2-0 iOS project setup complete!"
+echo "✅ DevAssist420 iOS project setup complete!"
 echo "📍 Project location: $(pwd)"
 echo "🔧 Next steps:"
 echo "   1. Open the project in Xcode"
