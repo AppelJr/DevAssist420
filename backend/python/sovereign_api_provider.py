@@ -10,7 +10,12 @@ import json
 import os
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 class SovereignAPIProvider:
@@ -25,8 +30,15 @@ class SovereignAPIProvider:
             raise ValueError("timeout must be between 1 and 60 seconds")
         self.timeout = float(timeout)
         parsed = urlsplit(self.api_url)
-        if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
-            raise ValueError("SovereignAPIProvider accepts loopback HTTP endpoints only")
+        if (
+            parsed.scheme != "http"
+            or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError("SovereignAPIProvider accepts plain loopback HTTP endpoints only")
 
     @staticmethod
     def _extract_text(payload):
@@ -52,7 +64,8 @@ class SovereignAPIProvider:
             headers["Authorization"] = f"Bearer {self.jwt_token}"
         request = Request(f"{self.api_url}/{path.lstrip('/')}", data=data, headers=headers)
         try:
-            with urlopen(request, timeout=self.timeout if timeout is None else timeout) as response:
+            opener = build_opener(_NoRedirect)
+            with opener.open(request, timeout=self.timeout if timeout is None else timeout) as response:
                 raw = response.read(1_048_577)
                 if len(raw) > 1_048_576:
                     raise RuntimeError("Sovereign API response exceeded 1 MiB")
