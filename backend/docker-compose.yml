@@ -4,11 +4,11 @@ services:
   devassist-backend:
     build: .
     ports:
-      - "${DEVASSIST_PORT}:${DEVASSIST_PORT}"
+      - "${DEVASSIST420_PORT}:${DEVASSIST420_PORT}"
     environment:
       - NODE_ENV=development
       - HOST=127.0.0.1
-      - PORT=${DEVASSIST_PORT}
+      - PORT=${DEVASSIST420_PORT}
     volumes:
       - .:/app
       - /app/node_modules
