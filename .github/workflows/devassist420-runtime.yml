@@ -17,6 +17,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Generate isolated ephemeral state-signing secret
+        run: |
+          echo "DEVASSIST_STATE_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - name: Validate Docker Compose configuration
         env:
           DEVASSIST420_PORT: "9897"
