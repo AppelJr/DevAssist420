@@ -2,6 +2,10 @@ name: DevAssist420 Runtime Verification
 
 on:
   workflow_dispatch:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
 
 permissions:
   contents: read
