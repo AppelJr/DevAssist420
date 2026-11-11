@@ -57,6 +57,17 @@ test("normalizes supported provider response shapes", () => {
   assert.equal(extractText({ message: "three" }), "three")
 })
 
+test("rejects inference responses larger than 1 MiB", async () => {
+  const infer = createInferenceProvider({
+    endpoint: "http://127.0.0.1:9899/v1/chat",
+    fetchImpl: async () => ({ ok: true, text: async () => "x".repeat(1_048_577) }),
+  })
+  await assert.rejects(
+    () => infer({ messages: [{ role: "user", content: "hello" }], maxTokens: 128 }),
+    (error) => error.code === "INVALID_PROVIDER_RESPONSE",
+  )
+})
+
 test("rejects malformed provider responses", () => {
   assert.throws(() => extractText({ choices: [] }), (error) => error.code === "INVALID_PROVIDER_RESPONSE")
 })
