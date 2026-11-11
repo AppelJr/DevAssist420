@@ -4,7 +4,7 @@ import SwiftUI
 
 @main
 
-struct DevAssistApp: App {
+struct DevAssist420App: App {
 
     var body: some Scene {
 
