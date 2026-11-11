@@ -1,4 +1,4 @@
-[![CI](https://github.com/AppelJr/DevAssist420/actions/workflows/blank.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/blank.yml)
+[![CI](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist-runtime.yml)
 ## DevAssist420 - Professional iOS Development Assistant
 
 A secure, production-ready iOS application that combines video streaming with local-only chat functionality.
@@ -38,7 +38,7 @@ A secure, production-ready iOS application that combines video streaming with lo
 
 ### Prerequisites
 - Xcode 15.0+
-- iOS 18.0+
+- iOS 15.0+ (Xcode project deployment target)
 - Node.js 18.0+
 
 ### iOS Setup

@@ -33,8 +33,8 @@ class SecureAPIClient {
     }
     
     func sendChatMessage(_ message: String) async throws -> String {
-        guard let url = URL(string: "\(baseURL)/chat") else {
-            throw APIError.invalidURL
+        guard let url = URL(string: "\(baseURL)/api/v1/chat") else {
+            throw SecureAPIError.invalidURL
         }
         
         // Create secure request
@@ -57,7 +57,7 @@ class SecureAPIClient {
             request.httpBody = try JSONEncoder().encode(requestBody)
         } catch {
             logger.error("Failed to encode request: \(error.localizedDescription)")
-            throw APIError.encodingError
+            throw SecureAPIError.encodingError
         }
         
         // Make secure request
@@ -66,7 +66,7 @@ class SecureAPIClient {
             
             // Validate response
             guard let httpResponse = response as? HTTPURLResponse else {
-                throw APIError.invalidResponse
+                throw SecureAPIError.invalidResponse
             }
             
             // Handle different status codes
@@ -74,13 +74,13 @@ class SecureAPIClient {
             case 200:
                 break
             case 401:
-                throw APIError.unauthorized
+                throw SecureAPIError.unauthorized
             case 429:
-                throw APIError.rateLimited
+                throw SecureAPIError.rateLimited
             case 500...599:
-                throw APIError.serverError
+                throw SecureAPIError.serverError
             default:
-                throw APIError.httpError(httpResponse.statusCode)
+                throw SecureAPIError.httpError(httpResponse.statusCode)
             }
             
             // Parse response
@@ -99,8 +99,8 @@ class SecureAPIClient {
     }
     
     func healthCheck() async throws -> Bool {
-        guard let url = URL(string: "\(baseURL)/health") else {
-            throw APIError.invalidURL
+        guard let url = URL(string: "\(baseURL)/api/v1/health") else {
+            throw SecureAPIError.invalidURL
         }
         
         let request = URLRequest(url: url)
@@ -133,7 +133,7 @@ private struct ChatResponse: Codable {
     let timestamp: TimeInterval
 }
 
-enum APIError: LocalizedError {
+enum SecureAPIError: LocalizedError {
     case invalidURL
     case encodingError
     case invalidResponse

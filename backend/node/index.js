@@ -6,16 +6,20 @@ const { body, validationResult } = require("express-validator")
 const winston = require("winston")
 const { LocalStateStore } = require("./state-store")
 const { createShortcutRoute } = require("./local-control-plane")
+const { createInferenceProvider } = require("./inference-provider")
 
 const app = express()
 const HOST = process.env.HOST || "127.0.0.1"
-const PORT = Number(process.env.PORT || process.env.BRIDGE_PORT) || 0
+if (!["127.0.0.1", "localhost", "::1"].includes(HOST)) throw new Error("DevAssist API must bind to a loopback host")
+const PORT = Number(process.env.PORT || process.env.BRIDGE_PORT) || 9897
 const stateStore = new LocalStateStore()
+const infer = createInferenceProvider()
 const rateLimitWindowMs = 15 * 60 * 1000
 const rateLimitMax = Number(process.env.DEVASSIST_RATE_LIMIT_MAX || 100)
 
 app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], scriptSrc: ["'self'"], imgSrc: ["'self'", "data:", "https:"] } } }))
-app.use(cors({ origin: process.env.ALLOWED_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) || true, credentials: true, optionsSuccessStatus: 200 }))
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://127.0.0.1:9898,http://localhost:9898").split(",").map((origin) => origin.trim()).filter(Boolean)
+app.use(cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)), credentials: true, optionsSuccessStatus: 200 }))
 app.use("/api/", rateLimit({ windowMs: rateLimitWindowMs, max: rateLimitMax, standardHeaders: true, legacyHeaders: false, handler: (req, res) => { stateStore.recordUsage({ rateLimited: true }); res.status(429).json({ error: "Rate limit exceeded", retryAfterSeconds: Math.ceil(rateLimitWindowMs / 1000) }) } }))
 app.use(express.json({ limit: "10mb" }))
 app.use(express.urlencoded({ extended: true, limit: "10mb" }))
@@ -31,7 +35,7 @@ function composeLiveResponse(message, overrides = {}) {
   return [`Live local runtime: ${runtimeMode}.`, `Active model: ${selectedModel.label} (${selectedModel.id}).`, `Token budget: ${tokens}/${maxTokens}.`, `Memory entries: ${stateStore.state.memory.length}.`].join(" ")
 }
 
-const validateChatInput = [body("message").isString().trim().isLength({ min: 1, max: 1000 }).escape(), body("deviceId").optional().isUUID(), body("timestamp").optional().isNumeric(), body("maxTokens").optional().isInt({ min: 1, max: 8192 }), body("modelId").optional().isString().trim().isLength({ min: 1, max: 120 }), body("runtimeMode").optional().isIn(["offline", "hybrid", "online"])]
+const validateChatInput = [body().custom((value) => { const message = value?.message; const messages = value?.messages; const validMessage = typeof message === "string" && message.trim().length > 0 && message.length <= 1000; const validMessages = Array.isArray(messages) && messages.length > 0 && messages.length <= 32 && messages.every((entry) => entry && ["system", "user", "assistant"].includes(entry.role) && typeof entry.content === "string" && entry.content.trim().length > 0 && entry.content.length <= 10000) && messages.some((entry) => entry.role === "user"); if (!validMessage && !validMessages) throw new Error("Provide message or a bounded messages array containing a user message"); if (value?.stream !== undefined && value.stream !== false) throw new Error("Streaming is not supported"); if (value?.context !== undefined && (!value.context || typeof value.context !== "object" || Array.isArray(value.context) || Buffer.byteLength(JSON.stringify(value.context)) > 65536)) throw new Error("context must be an object no larger than 64 KiB"); return true }), body("deviceId").optional().isUUID(), body("timestamp").optional().isNumeric(), body("maxTokens").optional().isInt({ min: 1, max: 8192 }), body("max_tokens").optional().isInt({ min: 1, max: 8192 }), body("modelId").optional().isString().trim().isLength({ min: 1, max: 120 }), body("runtimeMode").optional().isIn(["offline", "hybrid", "online"])]
 function handleHealthCheck(req, res) { res.json({ status: "healthy", timestamp: new Date().toISOString(), version: "4.2.0", localOnly: HOST === "127.0.0.1" || HOST === "localhost" }) }
 function handleSecurityReport(req, res) { res.json(stateStore.getSecurityReport()) }
 function handleModels(req, res) { res.json({ active: stateStore.selectedModel, models: stateStore.supportedModels }) }
@@ -41,7 +45,7 @@ function handleMaxTokens(req, res) { try { res.json({ maxTokens: stateStore.setM
 function handleMemoryList(req, res) { res.json({ memory: stateStore.listMemory() }) }
 function handleMemoryCreate(req, res) { try { res.status(201).json({ memory: stateStore.addMemory(req.body) }) } catch (error) { res.status(400).json({ error: error.message }) } }
 function handleMemoryDelete(req, res) { try { stateStore.deleteMemory(req.params.id, { confirmDelete: req.header("X-DevAssist-Confirm-Delete") === "true", signature: req.header("X-DevAssist-Delete-Signature") }); res.status(204).end() } catch (error) { res.status(error.statusCode || 400).json({ error: error.message }) } }
-function handleChat(req, res) { const errors = validationResult(req); if (!errors.isEmpty()) return res.status(400).json({ error: "Validation failed", details: errors.array() }); const { message, maxTokens, modelId, runtimeMode } = req.body; if (runtimeMode) stateStore.setRuntimeMode(runtimeMode); if (maxTokens !== undefined) stateStore.setMaxTokens(maxTokens); stateStore.recordUsage(); res.json({ message: composeLiveResponse(message, { runtimeMode, modelId, maxTokens }), model: modelId || stateStore.selectedModel.id, runtimeMode: runtimeMode || stateStore.state.runtimeMode, maxTokens: maxTokens || stateStore.state.maxTokens, timestamp: Date.now() }) }
+async function handleChat(req, res) { const errors = validationResult(req); if (!errors.isEmpty()) return res.status(400).json({ error: "Validation failed", details: errors.array() }); const { message, messages, modelId, runtimeMode } = req.body; const requestedMaxTokens = req.body.maxTokens ?? req.body.max_tokens; const normalizedMessages = Array.isArray(messages) ? messages : [{ role: "user", content: message.trim() }]; const boundedMaxTokens = Number(requestedMaxTokens ?? stateStore.state.maxTokens); try { if (runtimeMode) stateStore.setRuntimeMode(runtimeMode); if (requestedMaxTokens !== undefined) stateStore.setMaxTokens(requestedMaxTokens); const responseText = await infer({ messages: normalizedMessages, maxTokens: boundedMaxTokens, modelId, context: req.body.context && typeof req.body.context === "object" && !Array.isArray(req.body.context) ? req.body.context : {} }); stateStore.recordUsage(); res.json({ message: responseText, response: responseText, model: modelId || stateStore.selectedModel.id, runtimeMode: runtimeMode || stateStore.state.runtimeMode, maxTokens: boundedMaxTokens, timestamp: Date.now(), network_accessed: true, external_network_accessed: false, network_scope: "loopback" }) } catch (error) { const unavailable = error.statusCode === 503; logger.warn("Chat inference unavailable", { code: error.code || "INFERENCE_ERROR" }); const networkAccessed = !["INFERENCE_PROVIDER_NOT_CONFIGURED", "INVALID_PROVIDER_URL", "NON_LOCAL_PROVIDER_BLOCKED", "INVALID_PROVIDER_TIMEOUT", "FETCH_UNAVAILABLE"].includes(error.code); res.status(unavailable ? 503 : 502).json({ error: "Inference unavailable", code: error.code || "INFERENCE_ERROR", retryable: true, network_accessed: networkAccessed, external_network_accessed: false, network_scope: networkAccessed ? "loopback" : "none" }) } }
 
 app.get(["/api/v1/health", "/api/health"], handleHealthCheck)
 app.get(["/api/v1/security/report", "/api/security/report"], handleSecurityReport)
