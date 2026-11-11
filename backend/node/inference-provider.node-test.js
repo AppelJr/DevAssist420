@@ -3,7 +3,7 @@ const assert = require("node:assert/strict")
 const { createInferenceProvider, extractText } = require("./inference-provider")
 
 test("refuses to run when no local inference provider is configured", async () => {
-  const infer = createInferenceProvider({ endpoint: undefined })
+  const infer = createInferenceProvider({ endpoint: "" })
   await assert.rejects(
     () => infer({ messages: [{ role: "user", content: "hello" }], maxTokens: 128 }),
     (error) => error.code === "INFERENCE_PROVIDER_NOT_CONFIGURED",
