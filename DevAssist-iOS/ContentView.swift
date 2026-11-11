@@ -8,7 +8,7 @@ struct ContentView: View {
 
     @State private var messages: [ChatMessage] = [
 
-        ChatMessage(text: "Hello! I am DevAssist. How can I assist you?", isUser: false)
+        ChatMessage(text: "Hello! I am DevAssist420. How can I assist you?", isUser: false)
 
     ]
 
@@ -40,7 +40,7 @@ struct ContentView: View {
 
             }
 
-            .navigationTitle("DevAssist")
+            .navigationTitle("DevAssist420")
 
             .navigationBarTitleDisplayMode(.inline)
 
@@ -72,7 +72,7 @@ struct ContentView: View {
 
             HStack {
 
-                TextField("Ask DevAssist...", text: $currentPrompt)
+                TextField("Ask DevAssist420...", text: $currentPrompt)
 
                     .textFieldStyle(RoundedBorderTextFieldStyle())
 
@@ -135,13 +135,7 @@ struct ContentView: View {
 }
 
 
-
-struct ChatMessage: Identifiable {
-
-    let id = UUID(), text: String, isUser: Bool
-
-}
-
+\n
 
 
 struct MessageView: View {
