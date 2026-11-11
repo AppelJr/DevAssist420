@@ -1,4 +1,4 @@
-name: Xcode Build and Analyze (Manual)
+name: DevAssist420 Xcode Build and Analyze
 
 on:
   workflow_dispatch:
@@ -7,18 +7,17 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  ios-build:
+    name: Build and analyze DevAssist420 iOS app
     runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Build and analyze iOS application
-        run: >-
-          xcodebuild
-          -project DevAssist-iOS.xcodeproj
-          -scheme DevAssist-iOS
-          -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO
-          clean
-          build
-          analyze
+      - name: Build and analyze
+        run: |
+          xcodebuild \
+            -project DevAssist-iOS.xcodeproj \
+            -scheme DevAssist420-iOS \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build analyze
