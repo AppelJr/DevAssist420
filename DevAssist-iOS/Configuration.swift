@@ -34,8 +34,9 @@ class Configuration {
             return ""
         }
 
+        let authorityHost = host == "::1" ? "[::1]" : host
         let portSuffix = components.port.map { ":" + String($0) } ?? ""
-        return "\(scheme)://\(host)\(portSuffix)"
+        return "\(scheme)://\(authorityHost)\(portSuffix)"
     }
 
     var localOnlyMode: Bool { true }
