@@ -62,7 +62,7 @@ class SafetyGovernor {
       options,
       audit_required: policy ? policy.audit_required : true,
       network_allowed: false,
-      verdict: { algorithm: "ML-DSA-87", signature_status: "unavailable" },
+      verdict: { algorithm: "none", signature_status: "not_implemented" },
       decision_id: crypto.randomUUID(),
     }
     this.onDecision(result)

@@ -16,6 +16,7 @@ import hashlib, json, os, secrets, signal, socket, subprocess, sys, time
 import urllib.error, urllib.request
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Lock
 from typing import Any, Dict, List, Optional
 
 PORT  = int(os.environ.get('BRIDGE_PORT') or os.environ.get('PORT') or 0)
@@ -34,6 +35,40 @@ HOST  = os.environ.get('SG_HOST', _get_host())
 KEYS: Dict[str, str] = {}
 SCAR: List[dict] = []
 _root = None
+
+# Opaque, short-lived issuance throttling only. These values are NOT signed
+# authorization credentials and do not represent PQC or owner authentication.
+_BUCKET_LIMIT = 60
+_BUCKET_WINDOW = 60
+_TOKEN_BUCKETS: Dict[str, dict] = {}
+_THROTTLE_LOG: List[dict] = []
+_TOKEN_BUCKET_LOCK = Lock()
+
+
+def _consume_token_issue(session_id: str) -> Optional[dict]:
+    now = time.monotonic()
+    with _TOKEN_BUCKET_LOCK:
+        bucket = _TOKEN_BUCKETS.get(session_id)
+        if bucket is None or now - bucket["window_started"] >= _BUCKET_WINDOW:
+            bucket = {
+                "tokens": _BUCKET_LIMIT,
+                "total_calls": 0,
+                "throttled": 0,
+                "window_started": now,
+            }
+            _TOKEN_BUCKETS[session_id] = bucket
+        if bucket["tokens"] <= 0:
+            bucket["throttled"] += 1
+            _THROTTLE_LOG.append({
+                "session_id": session_id,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "result": "throttled",
+            })
+            del _THROTTLE_LOG[:-100]
+            return None
+        bucket["tokens"] -= 1
+        bucket["total_calls"] += 1
+        return dict(bucket)
 
 MODELS = {
     'claude': os.environ.get('CLAUDE_MODEL', 'claude-opus-4-7'),
@@ -490,35 +525,42 @@ class BrainHandler(BaseHTTPRequestHandler):
             })
 
         elif p == '/api/token':
-            # Issue a PQC-signed rate-limit token for this session
-            agent  = d.get('agent','anon')
-            import base64 as _b64
-            sig, ed_pub, _ = _SIGNER(agent.encode())
-            session_id = ed_pub[:16].hex()
-            token = _pqc_sign_token(session_id)
-            bucket = _TOKEN_BUCKETS.get(session_id, {'tokens': _BUCKET_LIMIT})
+            # Issue an opaque random token for compatibility. This is not a
+            # signed authorization token and carries no owner/PQC attestation.
+            session_id = secrets.token_hex(16)
+            bucket = _consume_token_issue(session_id)
+            if bucket is None:
+                self.J({'error': 'token issuance rate limit exceeded'}, 429)
+                return
             self.J({
-                'token':        token,
-                'session_id':   session_id,
-                'tokens_remaining': bucket.get('tokens', _BUCKET_LIMIT),
-                'limit':        _BUCKET_LIMIT,
-                'window_s':     _BUCKET_WINDOW,
-                'pqc_algo':     _CRYPTO_STATUS.get('engine','stub'),
-                'merkle_root':  _root,
+                'token': secrets.token_urlsafe(32),
+                'token_type': 'opaque_random',
+                'signature_status': 'not_signed',
+                'pqc_algo': 'none',
+                'authorization_granted': False,
+                'session_id': session_id,
+                'tokens_remaining': bucket['tokens'],
+                'limit': _BUCKET_LIMIT,
+                'window_s': _BUCKET_WINDOW,
+                'merkle_root': _root,
             })
 
         elif p == '/api/token/status':
-            buckets = {k: {
-                'tokens': v['tokens'], 'total_calls': v['total_calls'],
-                'throttled': v['throttled'],
-                'healthy': v['tokens'] > 0,
-            } for k,v in _TOKEN_BUCKETS.items()}
+            with _TOKEN_BUCKET_LOCK:
+                buckets = {k: {
+                    'tokens': v['tokens'],
+                    'total_calls': v['total_calls'],
+                    'throttled': v['throttled'],
+                    'healthy': v['tokens'] > 0,
+                } for k, v in _TOKEN_BUCKETS.items()}
+                throttle_log = list(_THROTTLE_LOG[-10:])
             self.J({
                 'active_sessions': len(buckets),
                 'buckets': buckets,
-                'throttle_log': _THROTTLE_LOG[-10:],
+                'throttle_log': throttle_log,
                 'limit': _BUCKET_LIMIT,
                 'window_s': _BUCKET_WINDOW,
+                'token_signature_status': 'not_signed',
             })
 
         else:

@@ -27,14 +27,6 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }))
 const logger = winston.createLogger({ level: "info", format: winston.format.combine(winston.format.timestamp(), winston.format.errors({ stack: true }), winston.format.json()), defaultMeta: { service: "devassist-api" }, transports: [new winston.transports.File({ filename: "error.log", level: "error" }), new winston.transports.File({ filename: "combined.log" })] })
 if (process.env.NODE_ENV !== "production") logger.add(new winston.transports.Console({ format: winston.format.simple() }))
 
-function composeLiveResponse(message, overrides = {}) {
-  const runtimeMode = overrides.runtimeMode || stateStore.state.runtimeMode
-  const selectedModel = overrides.modelId ? stateStore.supportedModels.find((model) => model.id === overrides.modelId) || stateStore.selectedModel : stateStore.selectedModel
-  const maxTokens = overrides.maxTokens || stateStore.state.maxTokens
-  const tokens = Math.min(maxTokens, Math.max(1, Math.ceil(message.length / 4)))
-  return [`Live local runtime: ${runtimeMode}.`, `Active model: ${selectedModel.label} (${selectedModel.id}).`, `Token budget: ${tokens}/${maxTokens}.`, `Memory entries: ${stateStore.state.memory.length}.`].join(" ")
-}
-
 const validateChatInput = [body().custom((value) => { const message = value?.message; const messages = value?.messages; const validMessage = typeof message === "string" && message.trim().length > 0 && message.length <= 1000; const validMessages = Array.isArray(messages) && messages.length > 0 && messages.length <= 32 && messages.every((entry) => entry && ["system", "user", "assistant"].includes(entry.role) && typeof entry.content === "string" && entry.content.trim().length > 0 && entry.content.length <= 10000) && messages.some((entry) => entry.role === "user"); if (!validMessage && !validMessages) throw new Error("Provide message or a bounded messages array containing a user message"); if (value?.stream !== undefined && value.stream !== false) throw new Error("Streaming is not supported"); if (value?.context !== undefined && (!value.context || typeof value.context !== "object" || Array.isArray(value.context) || Buffer.byteLength(JSON.stringify(value.context)) > 65536)) throw new Error("context must be an object no larger than 64 KiB"); return true }), body("deviceId").optional().isUUID(), body("timestamp").optional().isNumeric(), body("maxTokens").optional().isInt({ min: 1, max: 8192 }), body("max_tokens").optional().isInt({ min: 1, max: 8192 }), body("modelId").optional().isString().trim().isLength({ min: 1, max: 120 }), body("runtimeMode").optional().isIn(["offline", "hybrid", "online"])]
 function handleHealthCheck(req, res) { res.json({ status: "healthy", timestamp: new Date().toISOString(), version: "4.2.0", localOnly: HOST === "127.0.0.1" || HOST === "localhost" }) }
 function handleSecurityReport(req, res) { res.json(stateStore.getSecurityReport()) }
@@ -113,7 +105,7 @@ app.get(["/api/v1/memory", "/api/memory"], handleMemoryList)
 app.post(["/api/v1/memory", "/api/memory"], handleMemoryCreate)
 app.delete(["/api/v1/memory/:id", "/api/memory/:id"], handleMemoryDelete)
 app.post(["/api/v1/chat", "/api/chat"], validateChatInput, handleChat)
-app.post("/api/v1/shortcut/route", createShortcutRoute({ composeResponse: composeLiveResponse, stateStore, logger }))
+app.post("/api/v1/shortcut/route", createShortcutRoute({ executeInference: ({ text, modelId, maxTokens }) => infer({ messages: [{ role: "user", content: text }], maxTokens, modelId, context: { source: "shortcut" } }), stateStore, logger }))
 app.use((error, req, res, _next) => { logger.error("Unhandled error", { error: error.message, stack: error.stack }); res.status(500).json({ error: "Internal server error" }) })
 app.use("*", (req, res) => res.status(404).json({ error: "Not found" }))
 if (require.main === module) app.listen(PORT, HOST, () => console.log(`DevAssist API server running on ${HOST}:${PORT}`))
