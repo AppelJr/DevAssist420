@@ -24,7 +24,7 @@ class Configuration {
         guard let components = URLComponents(string: value),
               let scheme = components.scheme?.lowercased(),
               ["http", "https"].contains(scheme),
-              let host = components.host?.lowercased(),
+              let host = components.host?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]")),
               ["127.0.0.1", "localhost", "::1"].contains(host),
               components.user == nil,
               components.password == nil,
