@@ -1,7 +1,7 @@
 [![CI](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist-runtime.yml)
 ## DevAssist420 - Professional iOS Development Assistant
 
-A secure, production-ready iOS application that combines video streaming with local-only chat functionality.
+Local-first iOS application with a Node.js API and loopback inference adapter. This repository is not production-authenticated; see the runtime integration document for verified boundaries and remaining blockers.
 
 ## 🔒 Security Features
 

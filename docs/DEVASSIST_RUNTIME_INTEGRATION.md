@@ -103,3 +103,28 @@ provider responses are explicitly marked as loopback network access. No
 ML-DSA signature is produced by this route: its verdict is marked
 `unattested` with `signature_status: not_implemented` until a real signer and
 verification path are integrated.
+
+
+## Remaining production blockers found during source review
+
+- **Owner identity:** no trusted Gate/Keycloak middleware currently mounts
+  `req.sovereigntyIdentity`. Shortcut requests therefore fail closed with
+  `OWNER_IDENTITY_UNVERIFIED`. Caller-provided actor, scope, confirmation, and
+  override fields are not identity proof.
+- **JWT:** the Python client can forward a bearer token, but the Node API does
+  not verify its signature, issuer, audience, expiry, or claims.
+- **Audit durability:** `recordEvidence` appends JSONL to a local file. It does
+  not currently provide a cryptographic hash chain, signature, fsync durability,
+  external anchor, or immutable storage. A successful append is not an
+  immutable SCAR receipt.
+- **State integrity/confidentiality:** the Node state store writes JSON state
+  without encryption. Its loader catches parse/read failures and silently
+  returns defaults, which can conceal corruption and appear as data loss.
+  HMAC-SHA256 memory tags provide integrity checks only; they are not encryption
+  or owner identity authentication.
+- **PQC:** the Shortcut/SafetyGovernor response now explicitly reports
+  `algorithm: none` and `signature_status: not_implemented`; no ML-DSA
+  signature is claimed.
+
+These are explicit blockers, not passing controls. Do not expose the API beyond
+loopback or treat this branch as production authenticated.
