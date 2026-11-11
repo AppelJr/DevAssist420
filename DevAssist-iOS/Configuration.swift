@@ -17,7 +17,7 @@ class Configuration {
             return plistValue
         }
 
-        return ""
+        return "http://127.0.0.1:9897"
     }
 
     var localOnlyMode: Bool { true }
