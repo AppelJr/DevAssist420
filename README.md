@@ -42,7 +42,7 @@ A secure, production-ready iOS application that combines video streaming with lo
 - Node.js 18.0+
 
 ### iOS Setup
-1. Open `DevAssist420.xcodeproj` in Xcode
+1. Open `DevAssist-iOS.xcodeproj` in Xcode
 2. Configure your development team in project settings
 3. Update API endpoints in `Configuration.swift`
 4. Build and run on simulator or device
@@ -114,7 +114,7 @@ Use the local stack as the default foundation for all cryptographic work in this
 ### iOS Testing
 \`\`\`bash
 xcodebuild test \
-  -project DevAssist420.xcodeproj \
+  -project DevAssist-iOS.xcodeproj \
   -scheme DevAssist40 \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro max'
 \`\`\`
@@ -157,7 +157,7 @@ npm run security-audit
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is licensed under the **SOVEREIGNTY LICENSE 2.2.2** — see `LICENSES/SOVEREIGNTY-LICENSE-2.2.2.md` for the full text. Commercial exploitation requires a completed Commercial Royalty Schedule (Schedule A). The MIT License no longer applies.
 
 ## 🤝 Contributing
 
