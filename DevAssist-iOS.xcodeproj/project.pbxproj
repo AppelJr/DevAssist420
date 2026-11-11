@@ -7,21 +7,21 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		1A2B3C4D5E6F7890 /* DevAssistApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7891 /* DevAssistApp.swift */; };
+		F1A2B3C4D5E6F7890 /* DevAssistApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7891 /* DevAssistApp.swift */; };
 		1A2B3C4D5E6F7892 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7893 /* ContentView.swift */; };
-		1A2B3C4D5E6F7894 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7895 /* APIClient.swift */; };
-		1A2B3C4D5E6F789A /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F789B /* MainTabView.swift */; };
-		1A2B3C4D5E6F78B1 /* DevAssistCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C1 /* DevAssistCore.swift */; };
-		1A2B3C4D5E6F78B2 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C2 /* SettingsView.swift */; };
-		1A2B3C4D5E6F78B3 /* ChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C3 /* ChatViewModel.swift */; };
-		1A2B3C4D5E6F78B4 /* VideoViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C4 /* VideoViewModel.swift */; };
-		1A2B3C4D5E6F78B5 /* DataAnalysisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C5 /* DataAnalysisView.swift */; };
-		1A2B3C4D5E6F78B6 /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C6 /* NetworkMonitor.swift */; };
-		1A2B3C4D5E6F78B7 /* DeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C7 /* DeviceManager.swift */; };
-		1A2B3C4D5E6F78B8 /* Configuration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C8 /* Configuration.swift */; };
-		1A2B3C4D5E6F78B9 /* SecurityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C9 /* SecurityManager.swift */; };
-		1A2B3C4D5E6F78BA /* SecureAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78CA /* SecureAPIClient.swift */; };
-		1A2B3C4D5E6F78BB /* KeychainManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78CB /* KeychainManager.swift */; };
+		F1A2B3C4D5E6F7894 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7895 /* APIClient.swift */; };
+		F1A2B3C4D5E6F789A /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F789B /* MainTabView.swift */; };
+		F1A2B3C4D5E6F78B1 /* DevAssistCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C1 /* DevAssistCore.swift */; };
+		F1A2B3C4D5E6F78B2 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C2 /* SettingsView.swift */; };
+		F1A2B3C4D5E6F78B3 /* ChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C3 /* ChatViewModel.swift */; };
+		F1A2B3C4D5E6F78B4 /* VideoViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C4 /* VideoViewModel.swift */; };
+		F1A2B3C4D5E6F78B5 /* DataAnalysisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C5 /* DataAnalysisView.swift */; };
+		F1A2B3C4D5E6F78B6 /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C6 /* NetworkMonitor.swift */; };
+		F1A2B3C4D5E6F78B7 /* DeviceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C7 /* DeviceManager.swift */; };
+		F1A2B3C4D5E6F78B8 /* Configuration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C8 /* Configuration.swift */; };
+		F1A2B3C4D5E6F78B9 /* SecurityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C9 /* SecurityManager.swift */; };
+		F1A2B3C4D5E6F78BA /* SecureAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78CA /* SecureAPIClient.swift */; };
+		F1A2B3C4D5E6F78BB /* KeychainManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78CB /* KeychainManager.swift */; };
 		1A2B3C4D5E6F7896 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7897 /* Assets.xcassets */; };
 		1A2B3C4D5E6F7898 /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7899 /* Info.plist */; };
 /* End PBXBuildFile section */
@@ -61,7 +61,7 @@
 		1A2B3C4D5E6F7887 = {
 			isa = PBXGroup;
 			children = (
-				1A2B3C4D5E6F7892 /* DevAssist420-iOS */,
+				A1A2B3C4D5E6F7002 /* DevAssist420-iOS */,
 				1A2B3C4D5E6F7891 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -74,7 +74,7 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		1A2B3C4D5E6F7892 /* DevAssist420-iOS */ = {
+		A1A2B3C4D5E6F7002 /* DevAssist420-iOS */ = {
 			isa = PBXGroup;
 			children = (
 				1A2B3C4D5E6F7891 /* DevAssistApp.swift */,
@@ -142,7 +142,7 @@
 				Base,
 			);
 			mainGroup = 1A2B3C4D5E6F7887;
-			productRefGroup = 1A2B3C4D5E6F7891 /* Products */;
+			productRefGroup = A1A2B3C4D5E6F7001 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -169,20 +169,20 @@
 			buildActionMask = 2147483647;
 			files = (
 				1A2B3C4D5E6F7892 /* ContentView.swift in Sources */,
-				1A2B3C4D5E6F7894 /* APIClient.swift in Sources */,
-				1A2B3C4D5E6F7890 /* DevAssistApp.swift in Sources */,
-				1A2B3C4D5E6F789A /* MainTabView.swift in Sources */,
-				1A2B3C4D5E6F78B1 /* DevAssistCore.swift in Sources */,
-				1A2B3C4D5E6F78B2 /* SettingsView.swift in Sources */,
-				1A2B3C4D5E6F78B3 /* ChatViewModel.swift in Sources */,
-				1A2B3C4D5E6F78B4 /* VideoViewModel.swift in Sources */,
-				1A2B3C4D5E6F78B5 /* DataAnalysisView.swift in Sources */,
-				1A2B3C4D5E6F78B6 /* NetworkMonitor.swift in Sources */,
-				1A2B3C4D5E6F78B7 /* DeviceManager.swift in Sources */,
-				1A2B3C4D5E6F78B8 /* Configuration.swift in Sources */,
-				1A2B3C4D5E6F78B9 /* SecurityManager.swift in Sources */,
-				1A2B3C4D5E6F78BA /* SecureAPIClient.swift in Sources */,
-				1A2B3C4D5E6F78BB /* KeychainManager.swift in Sources */,
+				F1A2B3C4D5E6F7894 /* APIClient.swift in Sources */,
+				F1A2B3C4D5E6F7890 /* DevAssistApp.swift in Sources */,
+				F1A2B3C4D5E6F789A /* MainTabView.swift in Sources */,
+				F1A2B3C4D5E6F78B1 /* DevAssistCore.swift in Sources */,
+				F1A2B3C4D5E6F78B2 /* SettingsView.swift in Sources */,
+				F1A2B3C4D5E6F78B3 /* ChatViewModel.swift in Sources */,
+				F1A2B3C4D5E6F78B4 /* VideoViewModel.swift in Sources */,
+				F1A2B3C4D5E6F78B5 /* DataAnalysisView.swift in Sources */,
+				F1A2B3C4D5E6F78B6 /* NetworkMonitor.swift in Sources */,
+				F1A2B3C4D5E6F78B7 /* DeviceManager.swift in Sources */,
+				F1A2B3C4D5E6F78B8 /* Configuration.swift in Sources */,
+				F1A2B3C4D5E6F78B9 /* SecurityManager.swift in Sources */,
+				F1A2B3C4D5E6F78BA /* SecureAPIClient.swift in Sources */,
+				F1A2B3C4D5E6F78BB /* KeychainManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
