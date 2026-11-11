@@ -38,11 +38,11 @@ A secure, production-ready iOS application that combines video streaming with lo
 
 ### Prerequisites
 - Xcode 15.0+
-- iOS 15.0+
+- iOS 18.0+
 - Node.js 18.0+
 
 ### iOS Setup
-1. Open `DevAssist4-2-0.xcodeproj` in Xcode
+1. Open `DevAssist420.xcodeproj` in Xcode
 2. Configure your development team in project settings
 3. Update API endpoints in `Configuration.swift`
 4. Build and run on simulator or device
@@ -114,9 +114,9 @@ Use the local stack as the default foundation for all cryptographic work in this
 ### iOS Testing
 \`\`\`bash
 xcodebuild test \
-  -project DevAssist4-2-0.xcodeproj \
-  -scheme DevAssist4-2-0 \
-  -destination 'platform=iOS Simulator,name=iPhone 15 Pro'
+  -project DevAssist420.xcodeproj \
+  -scheme DevAssist40 \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro max'
 \`\`\`
 
 ### Backend Testing
