@@ -1,4 +1,4 @@
-name: Swift (Manual Xcode Build)
+name: DevAssist420 Swift iOS Build
 
 on:
   workflow_dispatch:
@@ -7,15 +7,16 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  ios-build:
+    name: Build DevAssist420 iOS app
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Build iOS application
-        run: >-
-          xcodebuild
-          -project DevAssist-iOS.xcodeproj
-          -scheme DevAssist-iOS
-          -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO
-          build
+        run: |
+          xcodebuild \
+            -project DevAssist-iOS.xcodeproj \
+            -scheme DevAssist420-iOS \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
