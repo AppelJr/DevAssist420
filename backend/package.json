@@ -9,7 +9,7 @@
     "test": "jest",
     "lint": "eslint node",
     "security-audit": "npm audit",
-    "test:runtime": "node --test node/inference-provider.test.js"
+    "test:runtime": "node --test node/inference-provider.node-test.js"
   },
   "dependencies": {
     "express": "^4.18.2",
