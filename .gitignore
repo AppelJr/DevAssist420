@@ -1,3 +1,42 @@
+# Dependencies
+backend/node_modules/
+
+# Logs
+backend/*.log
+backend/logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+
 # Local runtime artifacts
 backend/node/.devassist-evidence.jsonl
 backend/node/.devassist-state.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Build
+DerivedData/
+build/
+*.ipa
+*.app
+
+# Test coverage
+coverage/
+.nyc_output/
