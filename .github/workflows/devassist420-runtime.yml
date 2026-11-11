@@ -2,46 +2,96 @@ name: DevAssist420 Runtime Verification
 
 on:
   workflow_dispatch:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
 
 permissions:
   contents: read
 
 jobs:
-  runtime-and-ios-build:
-    runs-on: macos-latest
+  backend-compose:
+    name: Docker Compose backend integration
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Generate isolated ephemeral state-signing secret
+        run: |
+          echo "DEVASSIST_STATE_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Validate Docker Compose configuration
+        env:
+          DEVASSIST420_PORT: "9897"
+        run: docker compose -f backend/docker-compose.yml config --quiet
+      - name: Build and start backend container
+        env:
+          DEVASSIST420_PORT: "9897"
+        run: docker compose -f backend/docker-compose.yml up --build --detach
+      - name: Verify backend health through loopback-published port
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:9897/api/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -f backend/docker-compose.yml logs
+          exit 1
+      - name: Stop backend container
+        if: always()
+        env:
+          DEVASSIST420_PORT: "9897"
+        run: docker compose -f backend/docker-compose.yml down --volumes --remove-orphans
 
+  backend-tests:
+    name: Backend Node and Python tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: backend/package-lock.json
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-
-      - name: Install backend dependencies
+      - name: Install Node dependencies
         run: npm ci --prefix backend
-
       - name: Test local inference adapter
         run: npm run test:runtime --prefix backend
-
       - name: Test backend API
         run: npm test --prefix backend -- --runInBand
-
       - name: Test Python provider client
         run: PYTHONPATH=backend/python python3 -m unittest discover -s backend/python/tests -v
 
-      - name: Build iOS application
-        run: >-
-          xcodebuild
-          -project DevAssist420-iOS.xcodeproj
-          -scheme DevAssist420-iOS
-          -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO
-          build
+  ios-build:
+    name: DevAssist420 iOS simulator build
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Select Xcode
+        run: |
+          xcode-select -p
+          xcodebuild -version
+      - name: Validate DevAssist420 project and scheme
+        run: |
+          PROJECT="DevAssist420-iOS.xcodeproj"
+          SCHEME="DevAssist420-iOS"
+          test -d "$PROJECT"
+          test -f "$PROJECT/project.pbxproj"
+          xcodebuild -list -project "$PROJECT"
+          xcodebuild -showBuildSettings -project "$PROJECT" -scheme "$SCHEME" -destination "generic/platform=iOS Simulator" >/dev/null
+      - name: Build DevAssist420 for iOS Simulator
+        run: |
+          xcodebuild \
+            -project "DevAssist420-iOS.xcodeproj" \
+            -scheme "DevAssist420-iOS" \
+            -destination "generic/platform=iOS Simulator" \
+            CODE_SIGNING_ALLOWED=NO \
+            build

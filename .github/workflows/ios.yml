@@ -1,4 +1,4 @@
-name: iOS simulator build
+name: DevAssist420 iOS Simulator Build
 
 on:
   push:
@@ -10,24 +10,25 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  ios-build:
     name: Build DevAssist420 iOS app
     runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Select Xcode
         run: |
           xcode-select -p
           xcodebuild -version
-
-      - name: Validate project and scheme
+      - name: Validate DevAssist420 project and scheme
         run: |
-          test -d "DevAssist420-iOS.xcodeproj"
-          xcodebuild -list -project "DevAssist420-iOS.xcodeproj"
-
-      - name: Build for iOS Simulator
+          PROJECT="DevAssist420-iOS.xcodeproj"
+          SCHEME="DevAssist420-iOS"
+          test -d "$PROJECT"
+          test -f "$PROJECT/project.pbxproj"
+          xcodebuild -list -project "$PROJECT"
+          xcodebuild -showBuildSettings -project "$PROJECT" -scheme "$SCHEME" -destination "generic/platform=iOS Simulator" >/dev/null
+      - name: Build DevAssist420 for iOS Simulator
         run: |
           xcodebuild \
             -project "DevAssist420-iOS.xcodeproj" \
