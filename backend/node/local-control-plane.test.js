@@ -116,13 +116,13 @@ describe("authorization-aware Shortcut route", () => {
   test("owner override authorizes only the inference request and does not claim command execution", async () => {
     const before = inferenceCalls
     const result = await post({ text: "run this", actor_type: "owner", capability: "execute_local_command", risk_level: "high", confirmation: true, override: true })
-    expect(result.statusCode).toBe(200)
+    expect(result.statusCode).toBe(503)
     expect(result.body.authorization.decision).toBe("OWNER_OVERRIDE")
     expect(result.body.authorization.override_scope).toBe("single_action")
     expect(result.body.authorization.policy_modified).toBe(false)
-    expect(result.body.final_output).toBe("actual loopback inference response")
-    expect(result.body.verdict.action).toBe("unattested")
-    expect(inferenceCalls).toBe(before + 1)
+    expect(result.body.code).toBe("CAPABILITY_EXECUTOR_NOT_CONFIGURED")
+    expect(result.body.execution_performed).toBe(false)
+    expect(inferenceCalls).toBe(before)
   })
 
   test("model actor cannot authorize or trigger inference", async () => {

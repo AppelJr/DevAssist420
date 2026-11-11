@@ -96,8 +96,7 @@ A successful file write or static inspection is not a build/test result.
 
 ## Shortcut route execution truth
 
-The Shortcut route dispatches through the configured loopback inference provider.
-It does not synthesize a response from runtime metadata. If
+The Shortcut route dispatches the `speak_response` capability through the configured loopback inference provider. Other capabilities (including command execution, memory mutation, and policy changes) remain unavailable even when an owner authorization override is present; no command or mutation executor is wired. The route does not synthesize a response from runtime metadata. If
 `DEVASSIST_INFERENCE_URL` is absent or the provider fails, the route returns
 an unavailable error and does not report execution as completed. Successful
 provider responses are explicitly marked as loopback network access. No

@@ -84,6 +84,19 @@ function createShortcutRoute({ executeInference, stateStore, logger, circuit = n
     if (safety.decision !== "allow") {
       return res.status(403).json({ request_id: requestId, status: "blocked", authorization, safety, user_alert: true, execution_performed: false, network_accessed: false })
     }
+    if (capability !== "speak_response") {
+      return res.status(503).json({
+        request_id: requestId,
+        status: "unavailable",
+        code: "CAPABILITY_EXECUTOR_NOT_CONFIGURED",
+        capability,
+        execution_performed: false,
+        network_accessed: false,
+        external_network_accessed: false,
+        authorization,
+        safety,
+      })
+    }
     if (typeof executeInference !== "function") {
       return res.status(503).json({ request_id: requestId, status: "unavailable", code: "LOCAL_INFERENCE_NOT_CONFIGURED", execution_performed: false, network_accessed: false, external_network_accessed: false, authorization, safety })
     }
