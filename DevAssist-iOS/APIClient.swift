@@ -103,7 +103,7 @@ class APIClient {
         runtimeMode: RuntimeMode? = nil,
         completion: @escaping (Result<String, Error>) -> Void
     ) {
-        guard let url = URL(string: "\(baseURL)/chat") else {
+        guard let url = URL(string: "\(baseURL)/api/v1/chat") else {
             completion(.failure(APIError.invalidURL))
             return
         }
@@ -169,7 +169,7 @@ class APIClient {
     }
 
     static func healthCheck(completion: @escaping (Result<Bool, Error>) -> Void) {
-        guard let url = URL(string: "\(baseURL)/health") else {
+        guard let url = URL(string: "\(baseURL)/api/v1/health") else {
             completion(.failure(APIError.invalidURL))
             return
         }
@@ -268,7 +268,7 @@ class APIClient {
         signature: String,
         completion: @escaping (Result<Void, Error>) -> Void
     ) {
-        guard let url = URL(string: "\(baseURL)/memory/\(id)") else {
+        guard let url = URL(string: "\(baseURL)/api/v1/memory/\(id)") else {
             completion(.failure(APIError.invalidURL))
             return
         }
@@ -304,7 +304,7 @@ class APIClient {
         path: String,
         completion: @escaping (Result<Value, Error>) -> Void
     ) {
-        guard let url = URL(string: "\(baseURL)\(path)") else {
+        guard let url = URL(string: "\(baseURL)/api/v1\(path)") else {
             completion(.failure(APIError.invalidURL))
             return
         }
@@ -345,7 +345,7 @@ class APIClient {
         body: [String: Any],
         completion: @escaping (Result<Value, Error>) -> Void
     ) {
-        guard let url = URL(string: "\(baseURL)\(path)") else {
+        guard let url = URL(string: "\(baseURL)/api/v1\(path)") else {
             completion(.failure(APIError.invalidURL))
             return
         }
