@@ -23,7 +23,6 @@
 		F1A2B3C4D5E6F78BA /* SecureAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78CA /* SecureAPIClient.swift */; };
 		F1A2B3C4D5E6F78BB /* KeychainManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78CB /* KeychainManager.swift */; };
 		1A2B3C4D5E6F7896 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7897 /* Assets.xcassets */; };
-		1A2B3C4D5E6F7898 /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7899 /* Info.plist */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -62,11 +61,11 @@
 			isa = PBXGroup;
 			children = (
 				A1A2B3C4D5E6F7002 /* DevAssist420-iOS */,
-				1A2B3C4D5E6F7891 /* Products */,
+				A1A2B3C4D5E6F7001 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		1A2B3C4D5E6F7891 /* Products */ = {
+		A1A2B3C4D5E6F7001 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				1A2B3C4D5E6F7890 /* DevAssist420-iOS.app */,
@@ -157,7 +156,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				1A2B3C4D5E6F7896 /* Assets.xcassets in Resources */,
-				1A2B3C4D5E6F7898 /* Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -320,7 +318,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = "DevAssist420-iOS/Info.plist";
+				INFOPLIST_FILE = "DevAssist-iOS/Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -350,8 +348,8 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "Appel420";
 				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "DevAssist420-iOS/Info.plist";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "DevAssist-iOS/Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
