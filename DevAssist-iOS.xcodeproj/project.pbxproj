@@ -22,7 +22,6 @@
 		F1A2B3C4D5E6F78B9 /* SecurityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C9 /* SecurityManager.swift */; };
 		F1A2B3C4D5E6F78BA /* SecureAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78CA /* SecureAPIClient.swift */; };
 		F1A2B3C4D5E6F78BB /* KeychainManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78CB /* KeychainManager.swift */; };
-		1A2B3C4D5E6F7896 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7897 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -42,7 +41,6 @@
 		1A2B3C4D5E6F78C9 /* SecurityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityManager.swift; sourceTree = "<group>"; };
 		1A2B3C4D5E6F78CA /* SecureAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureAPIClient.swift; sourceTree = "<group>"; };
 		1A2B3C4D5E6F78CB /* KeychainManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainManager.swift; sourceTree = "<group>"; };
-		1A2B3C4D5E6F7897 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1A2B3C4D5E6F7899 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -91,7 +89,6 @@
 				1A2B3C4D5E6F78C9 /* SecurityManager.swift */,
 				1A2B3C4D5E6F78CA /* SecureAPIClient.swift */,
 				1A2B3C4D5E6F78CB /* KeychainManager.swift */,
-				1A2B3C4D5E6F7897 /* Assets.xcassets */,
 				1A2B3C4D5E6F7899 /* Info.plist */,
 			);
 			path = "DevAssist-iOS";
@@ -155,7 +152,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1A2B3C4D5E6F7896 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
