@@ -135,7 +135,8 @@ struct ContentView: View {
 }
 
 
-\n
+
+
 
 
 struct MessageView: View {
