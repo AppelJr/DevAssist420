@@ -47,13 +47,11 @@ describe("authorization-aware Shortcut route", () => {
   const statePath = path.join(os.tmpdir(), `devassist-shortcut-test-${process.pid}.json`)
 
   beforeAll(async () => {
-    inferenceServer = http.createServer((req, res) => {
-      req.on("end", () => {
-        inferenceCalls += 1
-        const body = JSON.stringify({ choices: [{ message: { content: "actual loopback inference response" } }] })
-        res.writeHead(200, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) })
-        res.end(body)
-      })
+    inferenceServer = http.createServer((_req, res) => {
+      inferenceCalls += 1
+      const body = JSON.stringify({ choices: [{ message: { content: "actual loopback inference response" } }] })
+      res.writeHead(200, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) })
+      res.end(body)
     })
     const address = await listen(inferenceServer)
     process.env.DEVASSIST_INFERENCE_URL = `http://127.0.0.1:${address.port}/v1/chat`
