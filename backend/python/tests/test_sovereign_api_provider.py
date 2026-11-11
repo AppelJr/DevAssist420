@@ -18,6 +18,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.endswith("/redirect"):
+            self.send_response(302)
+            self.send_header("Location", "http://example.invalid/redirect-target")
+            self.end_headers()
+            return
         body = b'{"status":"healthy"}'
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -70,6 +75,11 @@ class SovereignAPIProviderTests(unittest.TestCase):
     def test_rejects_credentialed_loopback_url(self):
         with self.assertRaises(ValueError):
             SovereignAPIProvider(api_url="http://user:pass@127.0.0.1:9897/api/v1")
+
+    def test_does_not_follow_redirects(self):
+        provider = SovereignAPIProvider(api_url=self.base_url)
+        with self.assertRaises(RuntimeError):
+            provider._request("/redirect")
 
     def test_rejects_credentialed_loopback_url(self):
         with self.assertRaises(ValueError):
