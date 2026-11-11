@@ -1,0 +1,47 @@
+name: DevAssist Runtime Verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime-and-ios-build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Test local inference adapter
+        run: npm run test:runtime --prefix backend
+
+      - name: Test backend API
+        run: npm test --prefix backend -- --runInBand
+
+      - name: Test Python provider client
+        run: PYTHONPATH=backend/python python3 -m unittest discover -s backend/python/tests -v
+
+      - name: Build iOS application
+        run: >-
+          xcodebuild
+          -project DevAssist-iOS.xcodeproj
+          -scheme DevAssist-iOS
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO
+          build
