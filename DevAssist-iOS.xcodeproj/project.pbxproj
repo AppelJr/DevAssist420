@@ -7,11 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		F1A2B3C4D5E6F7890 /* DevAssistApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7891 /* DevAssistApp.swift */; };
+		F1A2B3C4D5E6F7890 /* DevAssist420App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7891 /* DevAssist420App.swift */; };
 		1A2B3C4D5E6F7892 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7893 /* ContentView.swift */; };
 		F1A2B3C4D5E6F7894 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F7895 /* APIClient.swift */; };
 		F1A2B3C4D5E6F789A /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F789B /* MainTabView.swift */; };
-		F1A2B3C4D5E6F78B1 /* DevAssistCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C1 /* DevAssistCore.swift */; };
+		F1A2B3C4D5E6F78B1 /* DevAssist420Core.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C1 /* DevAssist420Core.swift */; };
 		F1A2B3C4D5E6F78B2 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C2 /* SettingsView.swift */; };
 		F1A2B3C4D5E6F78B3 /* ChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C3 /* ChatViewModel.swift */; };
 		F1A2B3C4D5E6F78B4 /* VideoViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F78C4 /* VideoViewModel.swift */; };
@@ -77,11 +77,11 @@
 		A1A2B3C4D5E6F7002 /* DevAssist420-iOS */ = {
 			isa = PBXGroup;
 			children = (
-				1A2B3C4D5E6F7891 /* DevAssistApp.swift */,
+				1A2B3C4D5E6F7891 /* DevAssist420App.swift */,
 				1A2B3C4D5E6F7893 /* ContentView.swift */,
 				1A2B3C4D5E6F7895 /* APIClient.swift */,
 				1A2B3C4D5E6F789B /* MainTabView.swift */,
-				1A2B3C4D5E6F78C1 /* DevAssistCore.swift */,
+				1A2B3C4D5E6F78C1 /* DevAssist420Core.swift */,
 				1A2B3C4D5E6F78C2 /* SettingsView.swift */,
 				1A2B3C4D5E6F78C3 /* ChatViewModel.swift */,
 				1A2B3C4D5E6F78C4 /* VideoViewModel.swift */,
@@ -129,12 +129,12 @@
 				LastUpgradeCheck = 1500;
 				TargetAttributes = {
 					1A2B3C4D5E6F788F = {
-						CreatedOnToolsVersion = 15.0;
+						CreatedOnToolsVersion = 26.0;
 					};
 				};
 			};
 			buildConfigurationList = 1A2B3C4D5E6F788B /* Build configuration list for PBXProject "DevAssist420-iOS" */;
-			compatibilityVersion = "Xcode 14.0";
+			compatibilityVersion = "Xcode 26.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -170,7 +170,7 @@
 			files = (
 				1A2B3C4D5E6F7892 /* ContentView.swift in Sources */,
 				F1A2B3C4D5E6F7894 /* APIClient.swift in Sources */,
-				F1A2B3C4D5E6F7890 /* DevAssistApp.swift in Sources */,
+				F1A2B3C4D5E6F7890 /* DevAssist420App.swift in Sources */,
 				F1A2B3C4D5E6F789A /* MainTabView.swift in Sources */,
 				F1A2B3C4D5E6F78B1 /* DevAssistCore.swift in Sources */,
 				F1A2B3C4D5E6F78B2 /* SettingsView.swift in Sources */,
@@ -226,7 +226,8 @@
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+                ENABLE_USER_SCRIPT_PLAYGROUND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -241,7 +242,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.1;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -289,7 +290,8 @@
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+                ENABLE_USER_SCRIPT_PLAYGROUND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -325,7 +327,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
