@@ -1,4 +1,5 @@
-# DevAssist420 - Professional iOS Development Assistant
+[![CI](https://github.com/AppelJr/DevAssist420/actions/workflows/blank.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/blank.yml)
+## DevAssist420 - Professional iOS Development Assistant
 
 A secure, production-ready iOS application that combines video streaming with local-only chat functionality.
 
