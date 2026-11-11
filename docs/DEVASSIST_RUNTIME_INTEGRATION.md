@@ -48,10 +48,13 @@ implemented.
 
 ## Build authority
 
-The Xcode project is the canonical iOS application build. The nested
-`swift package/package.swift` is an AppleProductTypes application manifest,
-not a root SwiftPM library package. Do not run root-level `swift build` as a
-substitute for the Xcode build.
+The Xcode project is the canonical iOS application build and currently sets an
+iOS 15.0 deployment target. The nested `swift package/package.swift` is an
+AppleProductTypes application manifest with a target path local to its own
+folder; that folder has no application Swift sources. It is not a usable root
+SwiftPM package in this repository state. Do not run root-level `swift build` as
+a substitute for the Xcode build. The Xcode build is the supported build path;
+the nested manifest remains an unresolved cleanup item.
 
 The runtime verification, Swift build, Xcode analyze, and placeholder workflows
 are manual-only (`workflow_dispatch`). Their previous push/pull-request triggers
