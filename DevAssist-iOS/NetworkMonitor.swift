@@ -1,4 +1,5 @@
 import Network
+import Combine
 import os.log
 
 class NetworkMonitor: ObservableObject {
@@ -6,7 +7,7 @@ class NetworkMonitor: ObservableObject {
     
     private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "NetworkMonitor")
-    private let logger = Logger(subsystem: "com.devassist.app", category: "Network")
+    private let logger = Logger(subsystem: "com.devassist420.app", category: "Network")
     
     @Published var isConnected = false
     @Published var connectionType: ConnectionType = .unknown
