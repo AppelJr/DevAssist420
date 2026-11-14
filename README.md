@@ -107,8 +107,8 @@ The repository contains cryptographic design references, but this README does no
 ### iOS Testing
 \`\`\`bash
 xcodebuild test \
-  -project DevAssist-iOS.xcodeproj \
-  -scheme DevAssist40 \
+  -project DevAssist420-iOS.xcodeproj \
+  -scheme DevAssist420 \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro max'
 \`\`\`
 
