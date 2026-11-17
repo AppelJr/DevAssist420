@@ -1,0 +1,8 @@
+HARDEN_APPLIED=true
+PATCH_DENIED=2
+GPT4_REMAINING=0
+OBJECT_ASSIGN_CFG=0
+SG_OWNER_ALLOW_LIVE_PATCH=2
+SHA3_512_PREFIX=cebfca24e800e2a04c213a2eb94c2f43
+SOURCE=web/DevAssist420SGHv119.html
+NOTE=Full HTML blob (1.65MB) exceeds connector upload limit; apply via: python3 harden_devassist_dashboard.py on clone

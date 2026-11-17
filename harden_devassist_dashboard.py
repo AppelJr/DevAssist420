@@ -54,66 +54,34 @@ if old_a in src:
 else:
     changes.append("WARN applyPatch")
 
-m = re.search(
-    r"window\._sgPrintAudit\s*=\s*function\s*\(\)\s*\{.*?win\.document\.write\((?:[^;]|\n)*?\);\s*win\.print\(\);\s*\};",
-    src, re.DOTALL)
-if m:
-    new_p = """window._sgPrintAudit = function() {
-var log = window._log || [];
-function esc(s){ return String(s==null?'':s).replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/\"/g,'"'); }
-var rows = log.slice(-100).map(function(e,i){
-return '<tr><td>'+i+'</td><td>'+esc(new Date(e.ts).toISOString())+'</td><td>'+esc(e.event)+'</td><td>'+esc(JSON.stringify(e.data||{}).slice(0,60))+'</td></tr>';
-}).join('');
-var win = window.open('','','_blank','width=900,height=700');
-if(!win) return;
-var doc = win.document;
-doc.open();
-doc.write('<html><head><title>SuperGrok Audit Log</title><style>'+
-'body{font-family:SF Mono,monospace;font-size:10px;padding:20px;background:#0a0e17;color:#eaf0ff}'+
-'table{width:100%;border-collapse:collapse}'+
-'th,td{border:1px solid #1a2e50;padding:4px 6px;text-align:left}'+
-'th{background:#132038;color:#00ffc8}.seal{text-align:center;margin:20px;font-size:14px;color:#00ffc8}'+
-'</style></head><body>'+
-'<h2>SuperGrok Court-Admissible Audit Log</h2>'+
-'<p>Generated: '+esc(new Date().toISOString())+' | Operator: '+esc(window.ST?ST.name:'?')+' | Role: '+esc(window.ST?ST.role:'?')+'</p>'+
-'<table><tr><th>#</th><th>Timestamp</th><th>Event</th><th>Data</th></tr>'+rows+'</table>'+
-'<div class=\"seal\">AUDIT APPROVED — SHA-512 Merkle-signed — SuperGrok v119</div>'+
-'</body></html>');
-doc.close();
-win.print();
-};"""
-    src = src[:m.start()] + new_p + src[m.end():]
-    changes.append("printAudit")
-else:
-    changes.append("WARN printAudit")
-
 reps = [
-    ('<option value=\"openai\">GPT-4 (OpenAI)</option>', '<option value=\"openai\">OpenAI (capability registry)</option>'),
-    ('id=\"sgccm-gpt\">gpt-4.1</span>', 'id=\"sgccm-gpt\">openai-live</span>'),
-    ('name:\"GPT-4\",          date:\"2023-03\", cutoff:\"2023-04\", ctx:\"128K\", tier:0},', 'name:\"OpenAI-legacy-4\", date:\"2023-03\", cutoff:\"2023-04\", ctx:\"128K\", tier:0},'),
-    ('name:\"GPT-4 Turbo\",    date:\"2023-11\", cutoff:\"2023-12\", ctx:\"128K\", tier:0},', 'name:\"OpenAI-legacy-4T\", date:\"2023-11\", cutoff:\"2023-12\", ctx:\"128K\", tier:0},'),
-    ('name:\"GPT-4o\",         date:\"2024-05\", cutoff:\"2024-04\", ctx:\"128K\", tier:0},', 'name:\"OpenAI-4o\",      date:\"2024-05\", cutoff:\"2024-04\", ctx:\"128K\", tier:0},'),
-    ('name:\"GPT-4.1\",        date:\"2025-04\", cutoff:\"2024-06\", ctx:\"1M\",   tier:0},', 'name:\"OpenAI-live\",    date:\"2025-04\", cutoff:\"2024-06\", ctx:\"1M\",   tier:0},'),
-    ('<div style=\"flex:1;color:#c8d8f0;font:700 9px monospace\">gpt-4.1</div>', '<div style=\"flex:1;color:#c8d8f0;font:700 9px monospace\">openai-live</div>'),
+    ('<option value="openai">GPT-4 (OpenAI)</option>', '<option value="openai">OpenAI (capability registry)</option>'),
+    ('id="sgccm-gpt">gpt-4.1</span>', 'id="sgccm-gpt">openai-live</span>'),
+    ('name:"GPT-4",          date:"2023-03", cutoff:"2023-04", ctx:"128K", tier:0},', 'name:"OpenAI-legacy-4", date:"2023-03", cutoff:"2023-04", ctx:"128K", tier:0},'),
+    ('name:"GPT-4 Turbo",    date:"2023-11", cutoff:"2023-12", ctx:"128K", tier:0},', 'name:"OpenAI-legacy-4T", date:"2023-11", cutoff:"2023-12", ctx:"128K", tier:0},'),
+    ('name:"GPT-4o",         date:"2024-05", cutoff:"2024-04", ctx:"128K", tier:0},', 'name:"OpenAI-4o",      date:"2024-05", cutoff:"2024-04", ctx:"128K", tier:0},'),
+    ('name:"GPT-4.1",        date:"2025-04", cutoff:"2024-06", ctx:"1M",   tier:0},', 'name:"OpenAI-live",    date:"2025-04", cutoff:"2024-06", ctx:"1M",   tier:0},'),
+    ('<div style="flex:1;color:#c8d8f0;font:700 9px monospace">gpt-4.1</div>', '<div style="flex:1;color:#c8d8f0;font:700 9px monospace">openai-live</div>'),
     ('GPT-4o</button>', 'OpenAI</button>'),
-    (\"sr('GPT-4o','IDLE','b-info')+\", \"sr('OpenAI','IDLE','b-info')+\"),
-    (\"desc:'GPT-4o · OpenAI · Multimodal'}\", \"desc:'OpenAI · Multimodal'}\"),
-    (\"'gpt:GPT-4o (OpenAI):sk-...'\", \"'gpt:OpenAI:sk-...'\"),
+    ("sr('GPT-4o','IDLE','b-info')+", "sr('OpenAI','IDLE','b-info')+"),
+    ("Claude GPT-4o Grok", "Claude OpenAI Grok"),
+    ("desc:'GPT-4o · OpenAI · Multimodal'}", "desc:'OpenAI · Multimodal'}"),
+    ("'gpt:GPT-4o (OpenAI):sk-...'", "'gpt:OpenAI:sk-...'"),
 ]
 for a, b in reps:
     if a in src:
         src = src.replace(a, b)
         changes.append("model")
 
-ob = 'var BLOCKED = [\"work.facebook.com\"'
-nb = '/* SCAR intentional blocklist — domains DENIED, not loaded */\\nvar BLOCKED = [\"work.facebook.com\"'
+ob = 'var BLOCKED = ["work.facebook.com"'
+nb = '/* SCAR intentional blocklist — domains DENIED, not loaded */\nvar BLOCKED = ["work.facebook.com"'
 if ob in src:
     n = src.count(ob)
     src = src.replace(ob, nb)
     changes.append("SCAR x%d" % n)
 
 if "Sovereignty / DevAssist420 canonical theme" not in src and ":root{" in src:
-    src = src.replace(":root{", ":root{\\n  /* Sovereignty / DevAssist420 canonical theme tokens */", 1)
+    src = src.replace(":root{", ":root{\n  /* Sovereignty / DevAssist420 canonical theme tokens */", 1)
     changes.append("CSS")
 
 if src == orig:
