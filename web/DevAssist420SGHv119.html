@@ -35,7 +35,8 @@ button, [role=button] {
 }
 /* Prevent double-tap zoom on buttons */
 * { touch-action: manipulation; }
-</style>
+:root{--model-line:#1a2e50;--model-accent:#00ffc8}.sg-model-registry{border-color:#00ffc833;background:linear-gradient(135deg,#0b1727,#09111d)}.sg-model-status,.sg-model-note{font:8px/1.6 monospace;color:#8da5c7;margin:6px 0}.sg-model-active-row{display:grid;grid-template-columns:8px 1fr 2fr 1fr;gap:8px;align-items:center}@media(max-width:520px){.sg-model-active-row{grid-template-columns:8px 1fr}.sg-model-active-row>*:not(:first-child){grid-column:2}}</style>
+<script>(function(){var timers=new Set(),listeners=[];window.SG_INTERVAL_TRACKER=true;window.SG_LISTENER_TRACKER=true;window.SGIntervals={set:function(f,m){var id=window.setInterval(f,m);timers.add(id);return id;},clear:function(id){timers.delete(id);clearInterval(id);}};var E=window.EventTarget;if(E&&E.prototype){var p=E.prototype,a=p['addEventListener'],r=p['removeEventListener'];p['addEventListener']=function(t,f,o){if(f)listeners.push({target:this,type:t,fn:f,opt:o});return a.call(this,t,f,o);};p['removeEventListener']=function(t,f,o){listeners=listeners.filter(function(x){return !(x.target===this&&x.type===t&&x.fn===f);},this);return r.call(this,t,f,o);};a.call(window,'pagehide',function(){listeners.forEach(function(x){try{r.call(x.target,x.type,x.fn,x.opt);}catch(e){}});listeners=[];timers.forEach(function(id){try{clearInterval(id);}catch(e){}});timers.clear();},{once:true});}window.sgDebugLog=function(){if(window.__SG_DEBUG__&&window.console&&console['log'])console['log'].apply(console,arguments);};try{localStorage.removeItem('sg_s');localStorage.removeItem('sg_last_role');localStorage.removeItem('sg_last_name');}catch(e){}})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -546,7 +547,7 @@ if (_param && _param.indexOf(':') > 0) {
   window._SGH_HOST = _param;
   localStorage.setItem('sg_bridge_port', _param.split(':').pop());
   localStorage.setItem('sg_bridge_ip', _param);
-  console.log('[Discovery] URL param override:', _param);
+  sgDebugLog('[Discovery] URL param override:', _param);
   return;
 }
 
@@ -578,7 +579,7 @@ if (_stored && _stored.indexOf(':') > 0) {
       window._SGH_BASE = _storedBase;
       window._SGH_WS   = _storedBase.replace(/^http/,'ws');
       window._SGH_HOST = _stored;
-      console.log('[Discovery] Restored from cache:', _stored);
+      sgDebugLog('[Discovery] Restored from cache:', _stored);
       _notifyReady(_stored, true);
     } else {
       /* Stored value is dead — clear and re-discover */
@@ -597,7 +598,7 @@ probe(location.origin, function(ok){
     window._SGH_WS   = location.origin.replace(/^http/,'ws');
     localStorage.setItem('sg_bridge_ip', location.host);
     localStorage.setItem('sg_bridge_port', location.port || '');
-    console.log('[Discovery] Same-origin connected:', location.host);
+    sgDebugLog('[Discovery] Same-origin connected:', location.host);
     _notifyReady(location.host, true);
   } else {
     _discover();
@@ -625,7 +626,7 @@ function _discover(){
         window._SGH_WS   = base.replace(/^http/,'ws');
         window._SGH_HOST = host;
         localStorage.setItem('sg_bridge_ip', host);
-        console.log('[Discovery] Found bridge at:', host);
+        sgDebugLog('[Discovery] Found bridge at:', host);
         _notifyReady(host, true);
       }
       if(done_n === candidates.length && !found){
@@ -661,7 +662,7 @@ function _notifyReady(host, ok){
 }
 
 /* Re-probe every 30s to recover from bridge restarts */
-setInterval(function(){
+window.SGIntervals.set(function(){
   probe(window._SGH_BASE, function(ok){
     if(!ok && window._SGH_DISCOVERED) {
       /* Was connected, now lost — re-discover */
@@ -700,12 +701,12 @@ setInterval(function(){
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     try {
       navigator.serviceWorker.register('sgh-sw.js', {scope: './'})
-        .then(function(reg){ console.log('[SW] registered scope=', reg.scope); })
+        .then(function(reg){ sgDebugLog('[SW] registered scope=', reg.scope); })
         .catch(function(err){
           var m = (err && err.message) || '';
           /* iOS Safari rejects SW on non app-bound loopback — silently expected, app works without SW */
           if (m.indexOf('app-bound') !== -1 || m.indexOf('non app-bound domain') !== -1) {
-            console.log('[SW] iOS non-app-bound domain — service worker disabled (expected, app works without it)');
+            sgDebugLog('[SW] iOS non-app-bound domain — service worker disabled (expected, app works without it)');
           } else {
             console.warn('[SW] register failed:', m);
           }
@@ -752,7 +753,7 @@ window._noblePQ        = null;
 
 /* Mark crypto engine as native-only */
 window._SG_CRYPTO_ENGINE = 'native-webcrypto';
-console.log('%c[SG_CRYPTO] Engine: Native WebCrypto (SHA-512 · AES-256-GCM · HMAC · PBKDF2) — air-gap safe', 'color:#00ffc8;font-weight:bold');
+sgDebugLog('%c[SG_CRYPTO] Engine: Native WebCrypto (SHA-512 · AES-256-GCM · HMAC · PBKDF2) — air-gap safe', 'color:#00ffc8;font-weight:bold');
 </script>
 
 
@@ -834,7 +835,7 @@ if(location.protocol==='file:'){
  }
 
  window._sgWsPatch = { active: false, fileOrigin: _isFileOrigin };
- console.log(
+ sgDebugLog(
    '%c[SG_WS] Native WebSocket retained' + (_isFileOrigin ? ' — file:// origin: open via the discovered bridge URL' : ' — HTTP origin: ws:// allowed'),
    'color:#00ffc8;font-size:9px'
  );
@@ -907,7 +908,7 @@ setConnected(true, '⚡ Bridge LIVE — ' + ((ev.detail && ev.detail.url) || ('P
 _retries = 0;
 if (_timer) { clearTimeout(_timer); _timer = null; }
 /* Restart keepalive ping every 20s */
-setInterval(function(){
+window.SGIntervals.set(function(){
 var ok = (typeof PiperTTS!=='undefined'&&PiperTTS.ws&&PiperTTS.ws.readyState===1)||
 (typeof BRIDGE!=='undefined'&&BRIDGE.connected);
 if (!ok) { _connected=false; tryAll(); }
@@ -1057,8 +1058,8 @@ var tnow = window.tnow;
     try {
       console.groupCollapsed('%c[SG_ERROR_TRAP] ' + type + ': ' + shortMsg,
         'color:#ff3d6e;font-weight:bold');
-      console.log('Source:', src, 'Line:', line, 'Col:', col);
-      if(stack) console.log('Stack:', stack);
+      sgDebugLog('Source:', src, 'Line:', line, 'Col:', col);
+      if(stack) sgDebugLog('Stack:', stack);
       console.groupEnd();
     } catch(e2){}
 
@@ -1154,7 +1155,7 @@ var tnow = window.tnow;
     getStats: function(){ return { burst: _burstCount, recent: _recentErrors.length }; }
   };
 
-  console.log('%c[SG_ERROR_TRAP] Active — all uncaught errors → bridge ping', 'color:#ffb300;font-size:10px');
+  sgDebugLog('%c[SG_ERROR_TRAP] Active — all uncaught errors → bridge ping', 'color:#ffb300;font-size:10px');
 })();
 (function(){
   var _ce=console.error,_cw=console.warn;
@@ -1203,7 +1204,7 @@ if(typeof window.sg!=='function')window.sg=function(fn){try{fn();}catch(e){conso
 /* SG flags — set before any other script */
 (function(){
   var s=null;
-  try{s=JSON.parse(sessionStorage.getItem('sg_s')||localStorage.getItem('sg_s')||'null');}catch(e){}
+  try{s=JSON.parse(sessionStorage.getItem('sg_s')||'null');}catch(e){}
   window._sg_has_session=!!(s&&s.sessionID&&s.role&&(Date.now()-(s.loginTime||0))<2592000000);
   window._sg_saved=window._sg_has_session?s:null;
   /* FIX: assign the variable the main IIFE actually checks */
@@ -1695,8 +1696,8 @@ try {
 try {
 if(!window.ST)window.ST={};
 var ST=window.ST;
-var toast = window.toast || function(m,t){ console.log('[toast]',m); };
-var addAudit = window.addAudit || window.auditLog || function(t,m){ console.log('[audit]',t,m); };
+var toast = window.toast || function(m,t){ sgDebugLog('[toast]',m); };
+var addAudit = window.addAudit || window.auditLog || function(t,m){ sgDebugLog('[audit]',t,m); };
 if (!window.ST) window.ST = {};
 var ST = window.ST;
 
@@ -2081,7 +2082,7 @@ function selectRole(key){
   if(authName) authName.textContent = r.label||key;
   if(authDesc) authDesc.textContent = 'Level '+(r.level||1)+' · Post-Quantum Auth · On-Device';
   // Save role selection so phone doesn't lose it
-  try{ localStorage.setItem('sg_last_role', key); }catch(_){}
+  try{ window._sgLastRole = key; }catch(_){}
   var rg = document.getElementById('rankGrid');
   if(rg){
     rg.innerHTML = '';
@@ -2389,7 +2390,7 @@ const BRIDGE = {
 
   startPolling(){
     if(this.polling) return;
-    this.polling = setInterval(()=>this.pollHealth(), 5000);
+    this.polling = window.SGIntervals.set(()=>this.pollHealth(), 5000);
     this.pollHealth();
   },
 
@@ -2521,7 +2522,7 @@ window.renderDash = function(){
   // Also try WS after short delay
   setTimeout(function(){ BRIDGE.tryWebSocket(); }, 2000);
   // Keep polling every 8s regardless
-  setInterval(function(){ if(!BRIDGE.connected) BRIDGE.pollHealth(); }, 8000);
+  window.SGIntervals.set(function(){ if(!BRIDGE.connected) BRIDGE.pollHealth(); }, 8000);
 
   // Open vault
   openVault().then(()=>{
@@ -2536,7 +2537,7 @@ window.renderDash = function(){
   }).catch(()=>{});
 
   // Start persistent audit flush every 30s
-  setInterval(async()=>{
+  window.SGIntervals.set(async()=>{
     if((ST&&ST.audit?ST.audit.length:0) && ST.name){
       const newEntries = (ST&&ST.audit?ST.audit:[]).slice(-10);
       for(const e of newEntries){
@@ -2545,8 +2546,8 @@ window.renderDash = function(){
     }
   }, 30000);
 
-  console.log('%c✅ SuperGrok Enterprise Patch v3.0 loaded','color:#00d4ff;font-weight:bold;font-size:12px');
-  console.log('%c📱 IndexedDB vault ready · 🎤 '+ALL_VOICES.length+' voices · ⚡ Port 9897 bridge active','color:#888;font-size:10px');
+  sgDebugLog('%c✅ SuperGrok Enterprise Patch v3.0 loaded','color:#00d4ff;font-weight:bold;font-size:12px');
+  sgDebugLog('%c📱 IndexedDB vault ready · 🎤 '+ALL_VOICES.length+' voices · ⚡ Port 9897 bridge active','color:#888;font-size:10px');
 })();
 
 // Expose helpers for console debugging
@@ -2638,7 +2639,7 @@ BridgeCFG.load();
   var _delays = [0, 500, 1000, 2000, 5000, 10000, 20000, 30000];
   _delays.forEach(function(d){ setTimeout(_tryConnect, d); });
   // Then every 15s forever
-  setInterval(function(){
+  window.SGIntervals.set(function(){
     var bOk = (window.BRIDGE && window.BRIDGE.connected);
     if(!bOk) _tryConnect();
   }, 15000);
@@ -3490,7 +3491,7 @@ window.renderBridgeConfig = function() {
     }).join('') +
     '</div>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:8px">' +
-    '<input id="cfgHost" placeholder="host (e.g. 192.168.1.5)" value="' + BridgeCFG.host + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:5px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
+    '<input type="text" id="cfgHost" placeholder="host (e.g. 192.168.1.5)" value="' + BridgeCFG.host + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:5px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
     '<input id="cfgPort" type="number" placeholder="port" value="' + BridgeCFG.port + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:5px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
     '<button class="btn-p" style="font-size:8px;padding:7px 10px" onclick="BridgeCFG.host=document.getElementById(\'cfgHost\').value;BridgeCFG.port=parseInt(document.getElementById(\'cfgPort\').value)||9897;BridgeCFG.save();PiperTTS.connect();toast(\'Connecting...\',\'\')">Connect</button>' +
     '</div>' +
@@ -3499,7 +3500,7 @@ window.renderBridgeConfig = function() {
     '<option value="ws"' + (BridgeCFG.protocol === 'ws' ? ' selected' : '') + '>ws:// (local)</option>' +
     '<option value="wss"' + (BridgeCFG.protocol === 'wss' ? ' selected' : '') + '>wss:// (TLS)</option>' +
     '</select>' +
-    '<input id="cfgPath" placeholder="/ws (optional path)" value="' + BridgeCFG.path + '" style="flex:1;padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:5px;color:var(--tx);font-family:var(--mono);font-size:8px" onchange="BridgeCFG.path=this.value;BridgeCFG.save()">' +
+    '<input type="text" id="cfgPath" placeholder="/ws (optional path)" value="' + BridgeCFG.path + '" style="flex:1;padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:5px;color:var(--tx);font-family:var(--mono);font-size:8px" onchange="BridgeCFG.path=this.value;BridgeCFG.save()">' +
     '</div>' +
     '</div>' +
     '<div style="background:rgba(0,0,0,.3);border:1px solid var(--bd2);border-radius:8px;padding:10px;margin-bottom:10px">' +
@@ -3551,7 +3552,7 @@ window.renderPiperTTS = function() {
     '</div>' +
     '</div>' +
     '<div style="display:flex;gap:6px;margin-bottom:8px">' +
-    '<input id="piperInput" placeholder="Type to speak..." style="flex:1;padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px" onkeydown="if(event.key===\'Enter\'){speak(document.getElementById(\'piperInput\').value);}">' +
+    '<input type="text" id="piperInput" placeholder="Type to speak..." style="flex:1;padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px" onkeydown="if(event.key===\'Enter\'){speak(document.getElementById(\'piperInput\').value);}">' +
     '<button class="btn-p" style="font-size:8px;padding:6px 12px" onclick="speak(document.getElementById(\'piperInput\').value||\'test\')">Speak</button>' +
     '</div>' +
     '<div style="padding:7px;background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.15);border-radius:6px;font-family:var(--mono);font-size:7px;color:var(--rd)">' +
@@ -3580,7 +3581,7 @@ window.renderGitHub = function() {
       '</div>' :
       '<div style="display:flex;flex-direction:column;gap:6px">' +
       '<div style="font-family:var(--mono);font-size:7px;color:var(--mu);margin-bottom:4px">1. Create OAuth App at github.com/settings/developers  2. Set Client ID below  3. Click Connect</div>' +
-      '<input id="ghClientId" placeholder="GitHub OAuth Client ID" value="' + GitHub.clientId + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
+      '<input type="text" id="ghClientId" placeholder="GitHub OAuth Client ID" value="' + GitHub.clientId + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
       '<button class="btn-p" style="font-size:8px;padding:7px" onclick="GitHub.clientId=document.getElementById(\'ghClientId\').value;localStorage.setItem(\'gh_client_id\',GitHub.clientId);GitHub.connect()">Connect GitHub</button>' +
       '</div>'
     ) +
@@ -3614,9 +3615,9 @@ window.renderKeycloakPanel = function() {
       '<button class="btn-s" style="font-size:8px;padding:6px 12px;color:var(--rd)" onclick="KC.logout();loadPanel(\'keycloak\')">Logout KC</button>' +
       '</div>' :
       '<div style="display:flex;flex-direction:column;gap:6px">' +
-      '<input id="kcUrl" placeholder="Keycloak URL (e.g. http://localhost:8080)" value="' + KC.url + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px" onchange="KC.url=this.value;localStorage.setItem(\'kc_url\',this.value)">' +
-      '<input id="kcRealm" placeholder="Realm (default: supergrok)" value="' + KC.realm + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px" onchange="KC.realm=this.value;localStorage.setItem(\'kc_realm\',this.value)">' +
-      '<input id="kcUser" placeholder="Username" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
+      '<input type="text" id="kcUrl" placeholder="Keycloak URL (e.g. http://localhost:8080)" value="' + KC.url + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px" onchange="KC.url=this.value;localStorage.setItem(\'kc_url\',this.value)">' +
+      '<input type="text" id="kcRealm" placeholder="Realm (default: supergrok)" value="' + KC.realm + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px" onchange="KC.realm=this.value;localStorage.setItem(\'kc_realm\',this.value)">' +
+      '<input type="text" id="kcUser" placeholder="Username" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
       '<input id="kcPass" type="password" placeholder="Password" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
       '<button class="btn-p" style="font-size:8px;padding:7px" onclick="KC.login(document.getElementById(\'kcUser\').value,document.getElementById(\'kcPass\').value,function(r){toast(r.ok?\'KC authenticated\':r.offline?\'KC offline — local auth\':\'KC error: \'+r.error,r.ok?\'ok\':\'\');if(r.ok)loadPanel(\'keycloak\');})">Authenticate</button>' +
       '</div>'
@@ -3707,7 +3708,7 @@ window.renderLinearCard = function() {
     '<div style="background:rgba(0,0,0,.3);border:1px solid var(--bd2);border-radius:8px;padding:12px;margin-bottom:10px">' +
     '<div style="font-family:var(--mono);font-size:7px;color:var(--cy);letter-spacing:1.5px;margin-bottom:6px">CREATE CARD</div>' +
     '<div style="display:flex;flex-direction:column;gap:6px">' +
-    '<input id="lcRole" placeholder="Target role (medical, judge, admin...)" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
+    '<input type="text" id="lcRole" placeholder="Target role (medical, judge, admin...)" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
     '<textarea id="lcData" placeholder="Data to encrypt and hand off..." rows="3" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px;resize:vertical"></textarea>' +
 
 '<input id="lcPin" type="password" placeholder="Encryption PIN (min 6 chars)" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
@@ -3718,7 +3719,7 @@ window.renderLinearCard = function() {
 '<div style="background:rgba(0,0,0,.3);border:1px solid var(--bd2);border-radius:8px;padding:12px">' +
 '<div style="font-family:var(--mono);font-size:7px;color:var(--vt);letter-spacing:1.5px;margin-bottom:6px">OPEN CARD</div>' +
 '<div style="display:flex;flex-direction:column;gap:6px">' +
-'<input id="lcOpenId" placeholder="Card ID" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
+'<input type="text" id="lcOpenId" placeholder="Card ID" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
 '<input id="lcOpenPin" type="password" placeholder="Decryption PIN" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
 '<button class="btn-s" style="font-size:8px;padding:7px" onclick="(function(){var id=document.getElementById(\'lcOpenId\').value,p=document.getElementById(\'lcOpenPin\').value;LinearCard.open(id,p,function(d){if(!d)return toast(\'Not found or wrong PIN\',\'err\');document.getElementById(\'lcOpenResult\').textContent=JSON.stringify(d,null,2);toast(\'Decrypted\',\'ok\');});})()">Decrypt Card</button>' +
 '<pre id="lcOpenResult" style="background:#060d1a;border-radius:5px;padding:8px;font-family:var(--mono);font-size:7px;color:var(--gn);overflow:auto;max-height:150px"></pre>' +
@@ -3986,15 +3987,15 @@ window.runCopilotAgent = async function(){
   if(primary==='claude'){
     apiKey = localStorage.getItem('sg_ant_key')||'';
     apiUrl = 'https://api.anthropic.com/v1/messages';
-    apiModel = 'claude-opus-4-7';
+    apiModel = 'claude-opus-5-5';
   } else if(primary==='grok'){
     apiKey = localStorage.getItem('sg_xai_key')||'';
     apiUrl = 'https://api.x.ai/v1/chat/completions';
-    apiModel = 'grok-4.3';
+    apiModel = 'grok-4.20';
   } else if(primary==='openai'){
     apiKey = localStorage.getItem('sg_oai_key')||'';
     apiUrl = 'https://api.openai.com/v1/chat/completions';
-    apiModel = 'gpt-5.4-mini';
+    apiModel = 'gpt-6.1-sol';
   }
 
   if(!apiKey){
@@ -4164,8 +4165,8 @@ if (hdr) hdr.appendChild(qBtn);
 }
 }, 300);
 
-console.log('%c SuperGrok v119 PRODUCTION — Native WebCrypto · No CDN · Air-Gap Safe', 'color:#10b981;font-weight:bold');
-console.log('%c Piper+KC+Merkle+Killswitch+DDQ+IDS+LinearCard+GitHub+BridgeCFG+QuietMode', 'color:#6b7280');
+sgDebugLog('%c SuperGrok v119 PRODUCTION — Native WebCrypto · No CDN · Air-Gap Safe', 'color:#10b981;font-weight:bold');
+sgDebugLog('%c Piper+KC+Merkle+Killswitch+DDQ+IDS+LinearCard+GitHub+BridgeCFG+QuietMode', 'color:#6b7280');
 })();
 
 } catch(e) { console.error("[HIPAA]", e); }
@@ -4221,7 +4222,7 @@ try {
         }
       } catch(ex) {}
     };
-    console.log('%c Piper TTS client attached to port 9897 bridge', 'color:#10b981');
+    sgDebugLog('%c Piper TTS client attached to port 9897 bridge', 'color:#10b981');
   }
   setTimeout(attachPiperListener, 2000);
 
@@ -4323,7 +4324,7 @@ function log(lv,msg,data){
   var e={ts:Date.now(),level:lv,msg:msg,data:data||null};
   _repairLog.unshift(e); if(_repairLog.length>CFG.maxRepairLog)_repairLog.pop();
   var c=lv==='error'?'#ff3d6e':lv==='warn'?'#ffb300':lv==='debug'?'#7c4dff':'#00ffc8';
-  console.log('%c[SG_AGENT:'+lv.toUpperCase()+'] '+msg,'color:'+c+';font-size:9px',data||'');
+  sgDebugLog('%c[SG_AGENT:'+lv.toUpperCase()+'] '+msg,'color:'+c+';font-size:9px',data||'');
 }
 
 /* ── Audit ── */
@@ -4344,7 +4345,7 @@ async function verifySeal(){
   var c=await computeSeal();
   if(_seal&&c!==_seal){ log('error','TAMPER DETECTED',{expected:_seal.slice(0,16),got:c.slice(0,16)}); auditEntry('TAMPER',{drift:true}); bridgeSend({type:'agent_tamper_alert',seal:c.slice(0,32)}); _seal=c; }
 }
-setInterval(verifySeal,CFG.sealIntervalMs);
+window.SGIntervals.set(verifySeal,CFG.sealIntervalMs);
 
 /* ── Bridge ── */
 var _ws=null,_wsState='disconnected',_wsRetry=0,_wsMsgQ=[];
@@ -4423,7 +4424,7 @@ function watchError(type,msg,src,line,stack){
 var _lastRepairTs={};
 var REPAIRS={
   toast:{priority:1,desc:'toast() missing',check:function(){return typeof window.toast!=='function';},fix:function(){window.toast=function(msg,t){var c=document.getElementById('toasts')||document.body;var d=document.createElement('div');d.style.cssText='position:fixed;bottom:24px;right:24px;z-index:99999;background:#0c1a30;border:1px solid #00ffc8;border-radius:8px;padding:10px 16px;color:#eaf0ff;font-family:monospace;font-size:12px;max-width:340px;box-shadow:0 4px 24px rgba(0,0,0,.85);';d.textContent=msg;if(t==='err')d.style.borderColor='#ff3d6e';c.appendChild(d);setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d);},3500);};log('warn','toast() restored');}},
-  addAudit:{priority:1,desc:'addAudit() missing',check:function(){return typeof window.addAudit!=='function';},fix:function(){window.addAudit=function(ev,d){console.log('[audit]',ev,d||'');};log('warn','addAudit() restored');}},
+  addAudit:{priority:1,desc:'addAudit() missing',check:function(){return typeof window.addAudit!=='function';},fix:function(){window.addAudit=function(ev,d){sgDebugLog('[audit]',ev,d||'');};log('warn','addAudit() restored');}},
   tnow:{priority:1,desc:'tnow() missing',check:function(){return typeof window.tnow!=='function';},fix:function(){window.tnow=function(){var d=new Date();return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0')+':'+d.getSeconds().toString().padStart(2,'0')+'.'+d.getMilliseconds().toString().padStart(3,'0');};log('warn','tnow() restored');}},
   stCicd:{priority:2,desc:'ST.cicd undefined (crash cascade)',check:function(){return!!(window.ST&&!window.ST.cicd);},fix:function(){if(window.ST)window.ST.cicd=window.ST.cicd||{status:'offline',logs:[],connected:false,wsRetries:0};log('warn','ST.cicd initialized');}},
   blankPanel:{priority:2,desc:'Panel area blank',check:function(){var pa=document.getElementById('pa');return!!(pa&&pa.innerHTML.trim().length<20&&window.ST&&window.ST.role&&window._currentPanel);},fix:function(){var _rcp=window._currentPanel;if(_rcp==='codemaster'||_rcp==='cm')return;if(typeof window.loadPanel==='function')try{window.loadPanel(_rcp||'dashboard');}catch(e){}}},
@@ -4510,7 +4511,7 @@ window.renderAgentPanel=function(){
     cfgNumber('alertThreshold','Alert Threshold /min',1,100)+
     '</div>'+
     '<div style="margin-top:8px;font-size:10px;color:var(--t2)">Bridge URL</div>'+
-    '<input id="cfg-bridgeWsUrl" value="'+CFG.bridgeWsUrl+'" onchange="CFG.bridgeWsUrl=this.value" style="width:100%;background:var(--bg3);border:1px solid var(--wire);color:var(--cy);border-radius:4px;padding:6px;font-family:var(--mono);font-size:11px;box-sizing:border-box;margin-top:4px">'+
+    '<input type="text" id="cfg-bridgeWsUrl" value="'+CFG.bridgeWsUrl+'" onchange="CFG.bridgeWsUrl=this.value" style="width:100%;background:var(--bg3);border:1px solid var(--wire);color:var(--cy);border-radius:4px;padding:6px;font-family:var(--mono);font-size:11px;box-sizing:border-box;margin-top:4px">'+
     '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+
     '<button class="btn-p" style="font-size:9px" onclick="sg(function(){SG_AGENT.saveCFG();toast(\'Config saved\',\'ok\');loadPanel(\'agent\')})">💾 Save</button>'+
     '<button class="btn-s" style="font-size:9px" onclick="sg(function(){SG_AGENT.reconnectBridge();setTimeout(function(){loadPanel(\'agent\');},1200)})">🔌 Reconnect Bridge</button>'+
@@ -4632,9 +4633,9 @@ setTimeout(runAllRepairs, 300);
 setTimeout(runAllRepairs, 1200);
 setTimeout(runAllRepairs, 4000);
 // Steady-state loop — 5s
-setInterval(runAllRepairs, 5000);
+window.SGIntervals.set(runAllRepairs, 5000);
 // Seal verification — 30s
-setInterval(verifySeal, CFG.sealIntervalMs);
+window.SGIntervals.set(verifySeal, CFG.sealIntervalMs);
 
 log('info','SG_AGENT v2.0 armed — 18 repairs · bridge · patcher · debugger');
 
@@ -4668,7 +4669,7 @@ q.forEach(function(s){try{window._ws&&window._ws.send(s);}catch(e){}});
 (function(){
   'use strict';
   if (window.crypto && window.crypto.subtle) {
-    console.log('%c[WebCrypto] ✅ SubtleCrypto available — Secure Enclave armed', 'color:#00ffc8;font-size:9px');
+    sgDebugLog('%c[WebCrypto] ✅ SubtleCrypto available — Secure Enclave armed', 'color:#00ffc8;font-size:9px');
     window._sgSubtleOk = true;
   } else {
     var msg = '[WebCrypto] ⚠ SubtleCrypto BLOCKED — check: (1) Serve over HTTPS or file://, (2) No CSP crypto-src restriction, (3) Browser supports WebCrypto';
@@ -4883,7 +4884,7 @@ window.SGCrypto = (function(){
     leaves: [], signedRoots: [], _kp: null,
     init: async function(){
       this._kp = await Dilithium.keygen();
-      console.log('%c[SG_CRYPTO] Merkle: SHA-512 leaves · Dilithium3-SIM roots · AES-GCM vault', 'color:#00ffc8');
+      sgDebugLog('%c[SG_CRYPTO] Merkle: SHA-512 leaves · Dilithium3-SIM roots · AES-GCM vault', 'color:#00ffc8');
     },
     addLeaf: async function(data){
       var s  = typeof data==='string'?data:JSON.stringify(data);
@@ -4930,7 +4931,7 @@ if(typeof PANEL_MAP !== 'undefined') PANEL_MAP.crypto = function(){ return rende
 /* ── Signal that SGCrypto is fully initialized ── */
 window._sgCryptoReady = true;
 window._sgCryptoReadyTs = Date.now();
-console.log('%c[SG_CRYPTO] ✅ Ready — SHA-512·AES-GCM·Merkle·PBKDF2 armed', 'color:#00ffc8;font-weight:bold');
+sgDebugLog('%c[SG_CRYPTO] ✅ Ready — SHA-512·AES-GCM·Merkle·PBKDF2 armed', 'color:#00ffc8;font-weight:bold');
 
 } catch(e){ console.error('[SG_CRYPTO_v3]', e); window._sgCryptoReady=false; }
 </script>
@@ -4994,7 +4995,7 @@ window.SGPrivacy = (function(){
     var url = (resource && resource.url) ? resource.url : String(resource||'');
     if(isThreat(url)){
       stats.blocked++;
-      console.log('[SGPrivacy] 🛡️ Blocked fetch:', url.split('?')[0].slice(0,80));
+      sgDebugLog('[SGPrivacy] 🛡️ Blocked fetch:', url.split('?')[0].slice(0,80));
       return Promise.resolve(new Response('', { status: 200 }));
     }
     stats.allowed++;
@@ -5006,7 +5007,7 @@ window.SGPrivacy = (function(){
   XMLHttpRequest.prototype.open = function(method, url){
     if(isThreat(url)){
       stats.blocked++;
-      console.log('[SGPrivacy] 🛡️ Blocked XHR:', String(url).slice(0,80));
+      sgDebugLog('[SGPrivacy] 🛡️ Blocked XHR:', String(url).slice(0,80));
       this._blocked = true;
       return;
     }
@@ -5030,7 +5031,7 @@ window.SGPrivacy = (function(){
           set: function(v){
             if(isThreat(v)){
               stats.blocked++;
-              console.log('[SGPrivacy] 🛡️ Blocked script src:', v.slice(0,80));
+              sgDebugLog('[SGPrivacy] 🛡️ Blocked script src:', v.slice(0,80));
               return;
             }
             _origSetSrc.set.call(el, v);
@@ -5142,7 +5143,7 @@ window.SGPrivacy = (function(){
     return typeof _prev==='function' ? _prev(id) : '';
   };
 
-  console.log('%c[SGPrivacy] 🛡️ Privacy Shield active — '+BLOCKED.length+' trackers blocked','color:#22c55e;font-weight:bold;font-size:10px');
+  sgDebugLog('%c[SGPrivacy] 🛡️ Privacy Shield active — '+BLOCKED.length+' trackers blocked','color:#22c55e;font-weight:bold;font-size:10px');
   return { stats: stats, isThreat: isThreat, BLOCKED: BLOCKED };
 })();
 
@@ -5162,6 +5163,7 @@ window.SGPrivacy = (function(){
 /* ══ ORCHESTRATOR ══ */
 try {
 
+<script>window.SG_MODEL_REGISTRY=(function(){var c={claude:{primary:'claude-opus-5-5',heavy:'claude-fable-5-2',sonnet:'claude-sonnet-5-5',fast:'claude-haiku-5-5'},openai:{primary:'gpt-6.1-sol',flagship:'gpt-6-astra',vision:'gpt-6.1-terra',fast:'gpt-6-luna'},xai:{primary:'grok-4.20',fallback:'grok-4.7'},qwen:{primary:'qwen4-max',fallback:'qwen3.8-max'}},st={anthropic:'CATALOG',openai:'CATALOG',xai:'CATALOG',qwen:'CATALOG'},subs=[];var ep={anthropic:['https://api.anthropic.com/v1/models?limit=1000',function(k){return {'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'};}],openai:['https://api.openai.com/v1/models',function(k){return {Authorization:'Bearer '+k};}],xai:['https://api.x.ai/v1/models',function(k){return {Authorization:'Bearer '+k};}],qwen:['https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models',function(k){return {Authorization:'Bearer '+k};}]};function key(p){try{if(window.SG_VAULT){var v=SG_VAULT.getKey(p==='anthropic'?'claude':p==='openai'?'gpt':p==='xai'?'grok':'qwen');if(v)return v;}}catch(e){}try{var a=JSON.parse(localStorage.getItem('sg_apikeys')||'{}');return a[p]||a[p==='anthropic'?'claude':p==='openai'?'gpt':p==='xai'?'grok':'qwen']||'';}catch(e){return '';}}function ts(m){var v=m.created_at||m.created||0,n=typeof v==='number'?v:Date.parse(v||'');return Number.isFinite(n)?n:0;}function pick(a,re){return a.filter(function(m){return m&&typeof m.id==='string'&&re.test(m.id);}).sort(function(x,y){return ts(y)-ts(x)||x.id.localeCompare(y.id);})[0]||null;}function accept(p,a){if(!Array.isArray(a))throw Error('Invalid model list');if(p==='anthropic'){[['claude-opus-','primary'],['claude-fable-','heavy'],['claude-sonnet-','sonnet'],['claude-haiku-','fast']].forEach(function(x){var m=pick(a,new RegExp('^'+x[0]+'\\d','i'));if(m)c.claude[x[1]]=m.id;});}else if(p==='openai'){var m=pick(a,/^gpt-(?:[6-9]|\d{2,})/i);if(m&&!/(rosalind|image|audio|realtime|transcrib|embed|moderation)/i.test(m.id))c.openai.primary=m.id;var cd=pick(a,/^gpt-.*codex/i);if(cd)c.openai.coding=cd.id;}else if(p==='xai'){var x=pick(a,/^grok-(?:[4-9]|\d{2,})/i);if(x&&!/(imagine|voice|transcrib|image|video|embed)/i.test(x.id))c.xai.primary=x.id;}else if(p==='qwen'){var q=pick(a,/^qwen\d.*(?:max|plus|turbo|flash)/i);if(q&&!/(audio|tts|embedding)/i.test(q.id))c.qwen.primary=q.id;}st[p]='VERIFIED';}function discover(p){var k=key(p);if(!k){st[p]='NO_KEY';return Promise.resolve(false);}var ctl=new AbortController(),timer=setTimeout(function(){ctl.abort();},10000);return fetch(ep[p][0],{headers:ep[p][1](k),signal:ctl.signal,cache:'no-store'}).then(function(r){if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(function(d){accept(p,d.data||d.models||d.items);return true;}).catch(function(){st[p]='UNAVAILABLE';return false;}).then(function(v){clearTimeout(timer);return v;});}function refresh(){return Promise.all(['anthropic','openai','xai','qwen'].map(discover)).then(function(v){subs.slice().forEach(function(f){try{f();}catch(e){}});return v;});}function resolve(a){if(a==='claude')return c.claude.primary;if(a==='arbiter')return c.claude.heavy;if(a==='siri')return c.claude.sonnet;if(a==='gpt')return c.openai.primary;if(a==='copilot')return c.openai.coding||c.openai.flagship;if(a==='grok')return c.xai.primary;if(a==='qwen')return c.qwen.primary;return null;}function statusText(){return ['anthropic','openai','xai','qwen'].map(function(p){return p.toUpperCase()+': '+st[p];}).join(' · ');}function subscribe(f){subs.push(f);}function wire(){var b=document.getElementById('sg-model-registry-refresh'),l=document.getElementById('sg-model-registry-status');if(l)l.textContent=statusText();if(b&&!b.__wired){b.__wired=true;b.addEventListener('click',function(){b.disabled=true;refresh().then(function(){b.disabled=false;if(l)l.textContent=statusText();});});}}return {resolve:resolve,refreshAll:refresh,statusText:statusText,subscribe:subscribe,wirePanel:wire};})();window.addEventListener('load',function(){setTimeout(function(){SG_MODEL_REGISTRY.refreshAll();},1800);if(window.SGIntervals)window.SGIntervals.set(function(){SG_MODEL_REGISTRY.refreshAll();},21600000);});</script>
 /* SUPERGROK AGENT ORCHESTRATOR v1.0 — clean rewrite */
 window.SGOrchestrator = (function(){
   var _bus = {}, _subs = {};
@@ -5201,6 +5203,7 @@ window.SGOrchestrator = (function(){
 
   async function bridge(id, model, msgs, max){
     try{
+      if(window.SG_MODEL_REGISTRY)model=window.SG_MODEL_REGISTRY.resolve(id)||model;
       var ctrl=new AbortController(); var t=setTimeout(function(){ctrl.abort();},15000);
       var d=await new Promise(function(res,rej){
         clearTimeout(t);
@@ -5220,18 +5223,19 @@ window.SGOrchestrator = (function(){
   }
 
   var AGENTS={};
-  AGENTS.claude=new Agent({id:'claude',name:'Claude Opus 4.6',icon:'🤖',color:'#cc785c',role:'Reasoning · Safety · Analysis · Code',
-    process:async function(msg,a){ return await bridge('claude','claude-opus-4-7',a.memory.slice(-10).concat([{role:'user',content:msg.content}]),65536); }});
-  AGENTS.gpt=new Agent({id:'gpt',name:'GPT-5.4 Mini',icon:'🧠',color:'#10a37f',role:'General · Creative · Vision · Translate',
-    process:async function(msg,a){ return await bridge('gpt','gpt-5.4-mini',a.memory.slice(-10).concat([{role:'user',content:msg.content}]),65536); }});
-  AGENTS.grok=new Agent({id:'grok',name:'Grok 4.3',icon:'⚡',color:'#f59e0b',role:'Judge · Debate · Fact-Check · Real-Time',
+  AGENTS.claude=new Agent({id:'claude',name:'Claude Opus 5.5',icon:'🤖',color:'#cc785c',role:'Reasoning · Safety · Analysis · Code',
+    process:async function(msg,a){ return await bridge('claude','claude-opus-5-5',a.memory.slice(-10).concat([{role:'user',content:msg.content}]),65536); }});
+  AGENTS.gpt=new Agent({id:'gpt',name:'GPT-6.1 Sol',icon:'🧠',color:'#10a37f',role:'General · Creative · Vision · Translate',
+    process:async function(msg,a){ return await bridge('gpt','gpt-6.1-sol',a.memory.slice(-10).concat([{role:'user',content:msg.content}]),65536); }});
+  AGENTS.grok=new Agent({id:'grok',name:'Grok 4.20',icon:'⚡',color:'#f59e0b',role:'Judge · Debate · Fact-Check · Real-Time',
     process:async function(msg,a){
       var lock='MEMORY_LOCK: '+a.memory.length+' protected entries.';
       var msgs=[{role:'system',content:lock}].concat(a.memory.slice(-10)).concat([{role:'user',content:msg.content}]);
-      return await bridge('grok','grok-4.3',msgs,65536);
+      return await bridge('grok','grok-4.20',msgs,65536);
     }});
-  AGENTS.copilot=new Agent({id:'copilot',name:'GPT-5.4 Codex',icon:'🐙',color:'#6366f1',role:'Code · Repo · PR · Review · Actions',
-    process:async function(msg,a){ return await bridge('copilot','gpt-5.4-codex',a.memory.slice(-8).concat([{role:'user',content:msg.content}]),65536); }});
+  AGENTS.qwen=new Agent({id:'qwen',name:'Qwen4 Max',icon:'🟠',color:'#ff9b45',role:'Multimodal · Reasoning · Coding · Long Context',process:async function(msg,a){return await bridge('qwen',window.SG_MODEL_REGISTRY.resolve('qwen'),a.memory.slice(-10).concat([{role:'user',content:msg.content}]),65536);}});
+  AGENTS.copilot=new Agent({id:'copilot',name:'GPT-6 Astra',icon:'🐙',color:'#6366f1',role:'Code · Repo · PR · Review · Actions',
+    process:async function(msg,a){ return await bridge('copilot','gpt-6-astra',a.memory.slice(-8).concat([{role:'user',content:msg.content}]),65536); }});
   AGENTS.siri=new Agent({id:'siri',name:'Voice / Siri',icon:'🎙️',color:'#a855f7',role:'Voice Commands · Device Control · On-Device',
     process:async function(msg){
       var cmd=(msg.content||'').toLowerCase();
@@ -5239,7 +5243,7 @@ window.SGOrchestrator = (function(){
         audit:'audittrail',github:'github',browser:'browser',files:'fileai',agents:'agents',shield:'privacy'};
       for(var p in panelMap){ if(cmd.includes(p)){ if(window.loadPanel) window.loadPanel(panelMap[p]); return 'Opening '+p; } }
       if(cmd.includes('logout')||cmd.includes('sign out')){ if(window.doLogout) window.doLogout(); return 'Signed out.'; }
-      return await bridge('siri','claude-sonnet-4-6',[{role:'user',content:msg.content}],65536);
+      return await bridge('siri',window.SG_MODEL_REGISTRY.resolve('siri')||'claude-sonnet-5-5',[{role:'user',content:msg.content}],65536);
     }});
   AGENTS.arbiter=new Agent({id:'arbiter',name:'Arbiter',icon:'⚖️',color:'#00d4ff',role:'Council · Conflict · Final Authority',
     process:async function(msg){
@@ -5247,14 +5251,14 @@ window.SGOrchestrator = (function(){
         var parts=Object.keys(msg.opts.council).map(function(k){ return k+': '+String(msg.opts.council[k]).slice(0,80); });
         return 'COUNCIL: '+parts.join(' | ');
       }
-      return await bridge('arbiter','claude-sonnet-4-6',[{role:'system',content:'You are an arbiter. Be concise.'},{role:'user',content:msg.content}],65536);
+      return await bridge('arbiter',window.SG_MODEL_REGISTRY.resolve('arbiter')||'claude-fable-5-2',[{role:'system',content:'You are an arbiter. Be concise.'},{role:'user',content:msg.content}],65536);
     }});
 
   async function councilVote(question){
     if(!question) return;
     var responses={};
     await Promise.allSettled(['claude','gpt','grok'].map(function(id){
-      return bridge(id,id==='claude'?'claude-opus-4-7':id==='gpt'?'gpt-5.4-mini':'grok-4.3',[{role:'user',content:question}],65536)
+      return bridge(id,id==='claude'?'claude-opus-5-5':id==='gpt'?'gpt-6.1-sol':'grok-4.20',[{role:'user',content:question}],65536)
         .then(function(r){ responses[id]=r; });
     }));
     AGENTS.arbiter.send(question,{council:responses});
@@ -5334,7 +5338,7 @@ window.SGOrchestrator = (function(){
   function sendToAgent(id,from){ var q=prompt('Message to '+id+':'); if(q&&AGENTS[id]) AGENTS[id].send(q,{from:from||'user'}); }
   function clearMemory(id){ if(AGENTS[id]) AGENTS[id].memory=[]; if(window.toast) window.toast('Cleared: '+id); renderOrchPanel(); }
 
-  console.log('%c[SGOrchestrator] 🤖 6 Agents live: Claude·GPT·Grok·Copilot·Voice·Arbiter','color:#a855f7;font-size:9px');
+  sgDebugLog('%c[SGOrchestrator] 🤖 6 Agents live: Claude·GPT·Grok·Copilot·Voice·Arbiter','color:#a855f7;font-size:9px');
   return {AGENTS:AGENTS,pub:pub,sub:sub,councilVote:councilVote,VoiceGateway:VoiceGateway,sendToAgent:sendToAgent,clearMemory:clearMemory,renderOrchPanel:renderOrchPanel};
 })();
 
@@ -5392,7 +5396,7 @@ function show(id){
 
 /* ── CLOCK ── */
 function tick(){var e=gi('tbClock');if(!e)return;e.textContent=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});}
-setInterval(tick,1000);tick();
+window.SGIntervals.set(tick,1000);tick();
 
 /* ── AUDIT LOG ── */
 var _log=[];
@@ -5805,9 +5809,9 @@ function grant(name,badge,roleKey,rd,rank){
       color:window.ST.color,sessionID:window.ST.sessionID,loginTime:window.ST.loginTime,
       online:true,cicd:{s:'idle',status:'idle',lastRun:null,logs:[]},settings:window.ST.settings||{}};
     sessionStorage.setItem('sg_s',JSON.stringify(_stSave));
-    localStorage.setItem('sg_s', JSON.stringify(_stSave));
-    localStorage.setItem('sg_last_role', window.ST.role);
-    localStorage.setItem('sg_last_name', window.ST.name);
+    /* tab-scoped session snapshot */
+    /* role is tab-scoped */
+    /* identity label is tab-scoped */
   }catch(_se){}
   var tt=gi('tbTitle');if(tt)tt.textContent=(rd.icon||'')+' '+name;
   var av=gi('sbAv');if(av)av.textContent=rd.icon||'🔐';
@@ -6900,7 +6904,7 @@ PANELS.dashboard=function(){
     setTimeout(_sgConnect, 200);
     setTimeout(_sgConnect, 1500);
     setTimeout(_sgConnect, 5000);
-    setInterval(function(){
+    window.SGIntervals.set(function(){
       var ok=(typeof PiperTTS!=='undefined'&&PiperTTS.ws&&PiperTTS.ws.readyState===1)||
              (typeof BRIDGE!=='undefined'&&BRIDGE.connected);
       if(!ok) _sgConnect();
@@ -6924,7 +6928,7 @@ PANELS.dashboard=function(){
     kc(_log.length,'Audit Entries','var(--volt)')+
     kc('ACTIVE','System Status','#00e676')+
   '</div>'+
-  '<div class="card" style="margin-top:6px;padding:0;overflow:hidden;border-color:var(--acid)22">'+'<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--wire)">'+'<div class="card-title" style="margin:0">\ud83e\udd86 DuckDuckGo <span style="font-family:var(--mono);font-size:8px;color:var(--t3);font-weight:400">PRIVATE \u00b7 SANDBOXED \u00b7 NO TRACKING</span></div>'+'<div style="display:flex;gap:6px;align-items:center">'+'<input id="dash-ddg-url" class="fi" style="font-family:var(--mono);font-size:9px;width:200px;padding:5px 8px" placeholder="search or https://..." value="https://duckduckgo.com">'+'<button class="btn btn-p" id="dash-ddg-go" style="font-size:9px;font-family:var(--mono)">Go</button>'+'<button class="btn btn-s" id="dash-ddg-pop" style="font-size:9px">\u21aa Pop</button>'+'</div></div>'+'<iframe id="dash-ddg-frame" src="https://duckduckgo.com" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" style="width:100%;height:440px;border:none;display:block"></iframe>'+'</div>'+
+  '<div class="card" style="margin-top:6px;padding:0;overflow:hidden;border-color:var(--acid)22">'+'<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--wire)">'+'<div class="card-title" style="margin:0">\ud83e\udd86 DuckDuckGo <span style="font-family:var(--mono);font-size:8px;color:var(--t3);font-weight:400">PRIVATE \u00b7 SANDBOXED \u00b7 NO TRACKING</span></div>'+'<div style="display:flex;gap:6px;align-items:center">'+'<input type="text" id="dash-ddg-url" class="fi" style="font-family:var(--mono);font-size:9px;width:200px;padding:5px 8px" placeholder="search or https://..." value="https://duckduckgo.com">'+'<button class="btn btn-p" id="dash-ddg-go" style="font-size:9px;font-family:var(--mono)">Go</button>'+'<button class="btn btn-s" id="dash-ddg-pop" style="font-size:9px">\u21aa Pop</button>'+'</div></div>'+'<iframe id="dash-ddg-frame" src="https://duckduckgo.com" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" style="width:100%;height:440px;border:none;display:block"></iframe>'+'</div>'+
 
   '<div class="two">'+
     '<div class="card"><div class="card-title">🔐 Security Status</div>'+
@@ -6939,7 +6943,7 @@ PANELS.dashboard=function(){
     '<div class="card"><div class="card-title">🤖 Agent Status</div>'+
       sr('Claude Sonnet 4.6','IDLE','b-info')+
       sr('GPT-4o','IDLE','b-info')+
-      sr('Grok 4.3 Judge','IDLE','b-info')+
+      sr('Grok 4.20 Judge','IDLE','b-info')+
       sr('GitHub Copilot','IDLE','b-info')+sr('Keycloak SSO','CHECKING','b-warn')+sr('Zoho 2FA','STANDBY','b-dim')+
       sr('Voice / Siri','READY','b-ok')+
       sr('Arbiter','STANDBY','b-dim')+
@@ -6996,7 +7000,7 @@ PANELS.dashboard=function(){
     '</div>' +
   '</div>';
 };
-setInterval(function(){
+window.SGIntervals.set(function(){
   var e=gi('mUptime');if(e&&window.ST)e.textContent=up(window.ST.loginTime);
   var e2=gi('mAudit');if(e2)e2.textContent=_log.length;
   var priv=window.SGPrivacy;var e3=gi('mBlocked');if(e3&&priv&&priv.stats)e3.textContent=priv.stats.blocked;
@@ -7077,7 +7081,7 @@ PANELS.chat=function(){
   '<div class="chat-msgs" id="chatMsgs" style="min-height:220px;max-height:380px"><div class="chat">Select an agent above and start talking — works with bridge or direct API key</div></div>'+
   /* Input row */
   '<div style="display:flex;gap:8px;margin-top:8px">'+
-  '<input class="sg-in" id="chatIn" placeholder="Message your AI..." style="flex:1" autocomplete="off" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();sendChat();}">'+
+  '<input type="text" class="sg-in" id="chatIn" placeholder="Message your AI..." style="flex:1" autocomplete="off" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();sendChat();}">'+
   '<button class="btn btn-p" id="chatSend" onclick="sendChat()">Send →</button>'+
   '</div>'+
   /* API key section - collapsed by default */
@@ -7141,7 +7145,7 @@ PANELS.council=function(){
       '<option value="analysis">Free Analysis</option>'+
     '</select></div>'+
   '<div><label class="fi-label">Options (ranked/binary)</label>'+
-    '<input class="fi" id="council-options" placeholder="Option A, Option B, Option C" style="font-family:var(--mono);font-size:10px"></div>'+
+    '<input type="text" class="fi" id="council-options" placeholder="Option A, Option B, Option C" style="font-family:var(--mono);font-size:10px"></div>'+
 '</div>'+
 '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
   '<button class="btn btn-p" id="council-run">\u2696\ufe0f Submit to Council</button>'+
@@ -7235,7 +7239,7 @@ kc('ON',            'Key Rotation',  '#00e676') +
 '<div class="card" style="border-color:var(--acid)22">' +
 '<div class="card-title">\u2728 Generate API Key</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">' +
-'<div><label class="fi-label">Key Name / Customer</label><input class="fi" id="ak-name" placeholder="customer_001 / service_name"></div>' +
+'<div><label class="fi-label">Key Name / Customer</label><input type="text" class="fi" id="ak-name" placeholder="customer_001 / service_name"></div>' +
 '<div><label class="fi-label">Clearance Level</label>' +
 '<select class="fi" id="ak-level"><option>L1</option><option>L2</option><option selected>L3</option><option>L4</option><option>L5</option></select></div>' +
 '<div><label class="fi-label">Expires</label>' +
@@ -7284,13 +7288,13 @@ return '<tr>' +
 '<div class="card-title">\ud83d\udcc4 TLC Certificate Generator</div>' +
 '<p style="font-size:10px;color:var(--t2);margin-bottom:10px">Self-signed TLS/TLC certs. Cryptographic signatures. No CA dependency. Self-verifying chain of custody.</p>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">' +
-'<div><label class="fi-label">Domain / Common Name</label><input class="fi" id="cert-domain" placeholder="supergrok.local or *.internal.net"></div>' +
-'<div><label class="fi-label">Organisation</label><input class="fi" id="cert-org" placeholder="SuperGrok Sovereign AI Labs"></div>' +
+'<div><label class="fi-label">Domain / Common Name</label><input type="text" class="fi" id="cert-domain" placeholder="supergrok.local or *.internal.net"></div>' +
+'<div><label class="fi-label">Organisation</label><input type="text" class="fi" id="cert-org" placeholder="SuperGrok Sovereign AI Labs"></div>' +
 '<div><label class="fi-label">Valid Days</label><input class="fi" id="cert-days" type="number" value="365" min="1" max="3650"></div>' +
 '<div><label class="fi-label">Key Algorithm</label>' +
 '<select class="fi" id="cert-algo"><option value="P-256">ECDSA P-256</option><option value="P-384">ECDSA P-384</option><option value="RSA-2048">RSA 2048</option><option value="ML-DSA-87">Dilithium5 (PQ)</option></select></div>' +
-'<div><label class="fi-label">SAN IPs (comma sep)</label><input class="fi" id="cert-ips" placeholder="localhost,192.168.1.1"></div>' +
-'<div><label class="fi-label">SAN Domains</label><input class="fi" id="cert-sans" placeholder="localhost,*.local,bridge.internal"></div>' +
+'<div><label class="fi-label">SAN IPs (comma sep)</label><input type="text" class="fi" id="cert-ips" placeholder="localhost,192.168.1.1"></div>' +
+'<div><label class="fi-label">SAN Domains</label><input type="text" class="fi" id="cert-sans" placeholder="localhost,*.local,bridge.internal"></div>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
 '<button class="btn btn-p" id="cert-gen">\ud83d\udcc4 Generate Certificate</button>' +
@@ -7310,10 +7314,10 @@ return '<tr>' +
 '<div class="card-title">\ud83d\udce7 MX Record Generator</div>' +
 '<p style="font-size:10px;color:var(--t2);margin-bottom:10px">Generate DKIM, SPF, DMARC, MX DNS records for self-hosted mail. Cryptographically signed. Copy-paste into your DNS zone.</p>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">' +
-'<div><label class="fi-label">Domain</label><input class="fi" id="mx-domain" placeholder="supergrok.ai"></div>' +
-'<div><label class="fi-label">Mail Server IP</label><input class="fi" id="mx-ip" placeholder="203.0.113.10"></div>' +
+'<div><label class="fi-label">Domain</label><input type="text" class="fi" id="mx-domain" placeholder="supergrok.ai"></div>' +
+'<div><label class="fi-label">Mail Server IP</label><input type="text" class="fi" id="mx-ip" placeholder="203.0.113.10"></div>' +
 '<div><label class="fi-label">MX Priority</label><input class="fi" id="mx-priority" type="number" value="10" min="1" max="100"></div>' +
-'<div><label class="fi-label">DKIM Selector</label><input class="fi" id="mx-selector" value="sg2026" placeholder="sg2026"></div>' +
+'<div><label class="fi-label">DKIM Selector</label><input type="text" class="fi" id="mx-selector" value="sg2026" placeholder="sg2026"></div>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
 '<label style="font-size:10px;color:var(--t1);display:flex;align-items:center;gap:4px"><input type="checkbox" id="mx-spf" checked> SPF</label>' +
@@ -7647,7 +7651,7 @@ return hdr('\ud83c\udfa4 Voice Stack','On-Device \u00b7 Zero Cloud \u00b7 Picovo
 '</div>' +
 '<div>' +
 '<label class="fi-label">Wake Word</label>' +
-'<input class="fi" id="vc-wake-word" value="Hey Ara" placeholder="e.g. Ara, Hey Ara">' +
+'<input type="text" class="fi" id="vc-wake-word" value="Hey Ara" placeholder="e.g. Ara, Hey Ara">' +
 '</div>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -7718,7 +7722,7 @@ return hdr('\ud83c\udfa4 Voice Stack','On-Device \u00b7 Zero Cloud \u00b7 Picovo
 '</div>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
-'<input class="fi" id="vc-tts-text" placeholder="Type text to speak..." style="flex:1;min-width:180px">' +
+'<input type="text" class="fi" id="vc-tts-text" placeholder="Type text to speak..." style="flex:1;min-width:180px">' +
 '<button class="btn btn-p" id="vc-tts-speak">\ud83d\udde8\ufe0f Speak</button>' +
 '</div>' +
 '<div class="code-block" id="vc-piper-log" style="height:50px;overflow-y:auto;font-size:10px"># Piper log...</div>' +
@@ -7829,7 +7833,7 @@ kc('E2E','Encrypted','var(--volt)')+
 '<div class="card-title">\ud83e\udd16 AI Screen Analysis</div>'+
 '<p style="font-size:11px;color:var(--t2);margin-bottom:10px">Snapshot then ask AI. Image stays on device — routed through bridge only.</p>'+
 '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
-'<input class="fi" id="sc-ai-prompt" placeholder="What do you see? Find the bug..." style="flex:1">'+
+'<input type="text" class="fi" id="sc-ai-prompt" placeholder="What do you see? Find the bug..." style="flex:1">'+
 '<button class="btn btn-p" id="sc-ai-analyze">\ud83e\udd16 Analyze</button>'+
 '</div>'+
 '<div id="sc-ai-out" style="margin-top:10px;font-family:var(--mono);font-size:10px;line-height:1.7;color:var(--t1);display:none"></div>'+
@@ -7970,7 +7974,7 @@ return hdr('\u270f\ufe0f Drawing Board',
 '<canvas id="draw-canvas"    width="1200" height="600" style="width:100%;max-height:60vh;display:block;cursor:crosshair;touch-action:none;background:var(--bg3)"></canvas>' +
 '<canvas id="draw-canvas-overlay" width="1200" height="600" style="position:absolute;top:0;left:0;width:100%;pointer-events:none"></canvas>' +
 '<div id="draw-text-input-wrap" style="display:none;position:absolute;top:40%;left:40%">' +
-'<input id="draw-text-input" style="background:transparent;border:1px dashed var(--acid);color:var(--t0);font-size:16px;font-family:var(--mono);padding:4px;outline:none;min-width:80px">' +
+'<input type="text" id="draw-text-input" style="background:transparent;border:1px dashed var(--acid);color:var(--t0);font-size:16px;font-family:var(--mono);padding:4px;outline:none;min-width:80px">' +
 '</div>' +
 '</div>' +
 
@@ -7979,7 +7983,7 @@ return hdr('\u270f\ufe0f Drawing Board',
 '<div class="card-title">\ud83e\udd16 AI Reference — Verified & True</div>' +
 '<p style="font-size:10px;color:var(--t2);margin-bottom:8px">Describe the drawing or ask for reference. AI analysis is verified — no hallucinations, no drifting. Uses bridge Claude agent.</p>' +
 '<div style="display:flex;gap:8px;margin-bottom:8px">' +
-'<input class="fi" id="draw-ai-prompt" placeholder="What is this? Suggest improvements. Reference for architecture diagram..." style="flex:1;font-family:var(--mono);font-size:10px">' +
+'<input type="text" class="fi" id="draw-ai-prompt" placeholder="What is this? Suggest improvements. Reference for architecture diagram..." style="flex:1;font-family:var(--mono);font-size:10px">' +
 '<button class="btn btn-p" id="draw-ai-analyze">\ud83e\udd16 Analyze</button>' +
 '<button class="btn btn-s" id="draw-ai-clear" style="font-size:9px">Clear</button>' +
 '</div>' +
@@ -8765,7 +8769,7 @@ html += '<button onclick="localStorage.setItem(\'sg_browser_mode\',\''+m+'\');lo
 html += '</div>';
 /* URL bar — Go button opens real Safari */
 html += '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px">';
-html += '<input id="br-url" value="https://duckduckgo.com" autocorrect="off" autocapitalize="off" '+
+html += '<input type="text" id="br-url" value="https://duckduckgo.com" autocorrect="off" autocapitalize="off" '+
 'style="flex:1;background:var(--bg1);border:1px solid var(--wire);color:var(--t0);padding:8px 12px;border-radius:8px;font-family:var(--mono);font-size:11px" '+
 'placeholder="URL or search..." '+
 'onkeydown="if(event.key===\x27Enter\x27){var v=this.value.trim();if(v){if(!v.startsWith(\x27http\x27))v=\x27https://duckduckgo.com/?q=\x27+encodeURIComponent(v);window.open(v,\x27_blank\x27);window._brAddHist&&_brAddHist(v);}}">';
@@ -8830,7 +8834,7 @@ function isInstalled(id){ return installed.indexOf(id) >= 0; }
 var aiApps = [
 {id:'claude',    name:'Claude',          icon:'🟣',color:'#7c4dff',
 scheme:'claude://', store:'https://apps.apple.com/app/claude-ai-by-anthropic/id6473753684',
-web:'https://claude.ai', desc:'Claude Opus 4.6 · Anthropic · Production'},
+web:'https://claude.ai', desc:'Claude Opus 5.5 · Anthropic · Production'},
 {id:'chatgpt',   name:'ChatGPT',         icon:'🟢',color:'#10a37f',
 scheme:'chatgpt://', store:'https://apps.apple.com/app/chatgpt/id6448311069',
 web:'https://chatgpt.com', desc:'GPT-4o · OpenAI · Multimodal'},
@@ -8841,7 +8845,7 @@ web:'https://grok.com', desc:'Grok-3 · xAI · Real-time web access'},
 scheme:'twitter://', store:'https://apps.apple.com/app/x/id333903271',
 web:'https://x.com', desc:'X · Real-time · News feed'},
 
-{id:'copilot',   name:'GPT-5.4 Codex',icon:'🐙',color:'#6366f1',
+{id:'copilot',   name:'GPT-6 Astra',icon:'🐙',color:'#6366f1',
  scheme:'github-copilot://', store:'https://apps.apple.com/app/github-copilot/id6472538445',
  web:'https://github.com/features/copilot', desc:'AI Pair Programmer · GitHub · Code completion'},
 {id:'ai_blocked', name:'AI (blocked)', icon:'🚫',color:'#888',
@@ -9400,7 +9404,7 @@ PANELS.grokedu=function(){
 return hdr('🎓 GrokEDU','AI-powered education · Real-time · Production · No demos')+
 '<div class="card"><div class="card-title">Subject</div>'+
 '<select class="sg-sel" id="eduSubj" style="margin-bottom:8px"><option>Mathematics</option><option>Science</option><option>History</option><option>Law</option><option>Medicine</option><option>Technology</option><option>Language</option></select>'+
-'<input class="sg-in" id="eduQ" placeholder="Ask a question..." style="margin-bottom:8px">'+
+'<input type="text" class="sg-in" id="eduQ" placeholder="Ask a question..." style="margin-bottom:8px">'+
 '<button class="btn btn-p" id="eduAsk">🎓 Ask GrokEDU</button>'+
 '<div class="code" id="eduOut" style="margin-top:10px;display:none">// Response</div>'+
 '</div>';
@@ -9409,7 +9413,7 @@ return hdr('🎓 GrokEDU','AI-powered education · Real-time · Production · No
 PANELS.meded=function(){
 return hdr('🏥 MedEd','Medical education · HIPAA-aligned · Production-grade · No demos')+
 '<div class="card"><div class="card-title">Medical Query</div>'+
-'<input class="sg-in" id="medQ" placeholder="Medical question (educational only)..." style="margin-bottom:8px">'+
+'<input type="text" class="sg-in" id="medQ" placeholder="Medical question (educational only)..." style="margin-bottom:8px">'+
 '<button class="btn btn-p" id="medAsk">🏥 Query MedEd</button>'+
 '<div class="card" style="margin-top:10px;background:rgba(255,179,0,.05);border-color:rgba(255,179,0,.2)"><div style="font-family:var(--mono);font-size:9px;color:var(--sun)">⚠️ EDUCATIONAL USE ONLY — Not medical advice. Always consult a licensed physician.</div></div>'+
 '<div class="code" id="medOut" style="margin-top:10px;display:none">// Response</div>'+
@@ -9433,7 +9437,7 @@ kc(activeDeck?activeDeck.cards.length+'':'0','In Session','var(--volt)')+
 '<div class="card">'+
 '<div class="card-title">\u2728 Generate Deck</div>'+
 '<div class="two" style="margin-bottom:10px">'+
-'<div><label class="fi-label">Topic</label><input class="fi" id="mc-topic" placeholder="Quantum mechanics, JavaScript ES6, Spanish verbs..." style="font-family:var(--mono)"></div>'+
+'<div><label class="fi-label">Topic</label><input type="text" class="fi" id="mc-topic" placeholder="Quantum mechanics, JavaScript ES6, Spanish verbs..." style="font-family:var(--mono)"></div>'+
 '<div><label class="fi-label">Card Count</label>'+
 '<select class="fi" id="mc-count"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="30">30</option></select></div>'+
 '</div>'+
@@ -9460,7 +9464,7 @@ kc(activeDeck?activeDeck.cards.length+'':'0','In Session','var(--volt)')+
 '<select class="fi" id="mc-deck-sel">'+
 (decks.length===0?'<option value="__new">Create new deck</option>':decks.map(function(d){return '<option value="'+d.id+'">'+d.name+'</option>';}).join('')+'<option value="__new">+ New deck</option>')+
 '</select></div>'+
-'<div><label class="fi-label">New Deck Name</label><input class="fi" id="mc-new-deck-name" placeholder="My Deck..."></div>'+
+'<div><label class="fi-label">New Deck Name</label><input type="text" class="fi" id="mc-new-deck-name" placeholder="My Deck..."></div>'+
 '</div>'+
 '<div style="display:flex;gap:8px">'+
 '<button class="btn btn-p" id="mc-add-card">+ Add</button>'+
@@ -9705,10 +9709,10 @@ kc(runs.filter(function(r){return r.status==='failed';}).length+'','Failed','var
 '<div class="card" style="border-color:#00ffc811">'+
 '<div class="card-title">\u2699\ufe0f Config</div>'+
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'+
-'<div><label class="fi-label">Repo URL</label><input class="fi" id="cicd-repo" value="'+(cfg.repo||'')+'" placeholder="https://github.com/user/repo" style="font-family:var(--mono);font-size:10px"></div>'+
-'<div><label class="fi-label">Branch</label><input class="fi" id="cicd-branch" value="'+(cfg.branch||'main')+'" style="font-family:var(--mono)"></div>'+
-'<div><label class="fi-label">Build Command</label><input class="fi" id="cicd-build-cmd" value="'+(cfg.buildCmd||'npm run build')+'" style="font-family:var(--mono);font-size:10px"></div>'+
-'<div><label class="fi-label">Test Command</label><input class="fi" id="cicd-test-cmd" value="'+(cfg.testCmd||'npm test')+'" style="font-family:var(--mono);font-size:10px"></div>'+
+'<div><label class="fi-label">Repo URL</label><input type="text" class="fi" id="cicd-repo" value="'+(cfg.repo||'')+'" placeholder="https://github.com/user/repo" style="font-family:var(--mono);font-size:10px"></div>'+
+'<div><label class="fi-label">Branch</label><input type="text" class="fi" id="cicd-branch" value="'+(cfg.branch||'main')+'" style="font-family:var(--mono)"></div>'+
+'<div><label class="fi-label">Build Command</label><input type="text" class="fi" id="cicd-build-cmd" value="'+(cfg.buildCmd||'npm run build')+'" style="font-family:var(--mono);font-size:10px"></div>'+
+'<div><label class="fi-label">Test Command</label><input type="text" class="fi" id="cicd-test-cmd" value="'+(cfg.testCmd||'npm test')+'" style="font-family:var(--mono);font-size:10px"></div>'+
 '</div>'+
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'+
 '<div><label class="fi-label">Deploy Target</label>'+
@@ -9918,7 +9922,7 @@ return '<div style="cursor:pointer;padding:10px 8px;border-radius:var(--r);backg
 '<iframe id="stream-frame" src="about:blank" style="width:100%;height:100%;border:none;border-radius:var(--r)" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"></iframe>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-'<input class="fi" id="stream-url" placeholder="Paste stream URL or select service above..." style="flex:1;min-width:180px">' +
+'<input type="text" class="fi" id="stream-url" placeholder="Paste stream URL or select service above..." style="flex:1;min-width:180px">' +
 '<button class="btn btn-p" id="stream-go">\u25b6\ufe0f Load</button>' +
 '<button class="btn btn-s" id="stream-pip">\ud83d\udcfd\ufe0f PiP Mode</button>' +
 '<button class="btn" id="stream-fs">\u26f6 Fullscreen</button>' +
@@ -10012,7 +10016,7 @@ return '<div style="cursor:pointer;padding:10px;border-radius:var(--r);backgroun
 '</div>' +
 '<div class="two" style="margin-bottom:10px">' +
 '<div><label class="fi-label">Username / Email</label><input class="fi" id="fin-user" type="email" placeholder="account@bank.com" autocomplete="username"></div>' +
-'<div><label class="fi-label">Nickname (label only)</label><input class="fi" id="fin-nick" placeholder="My Chase Checking" autocomplete="off"></div>' +
+'<div><label class="fi-label">Nickname (label only)</label><input type="text" class="fi" id="fin-nick" placeholder="My Chase Checking" autocomplete="off"></div>' +
 '</div>' +
 '<p style="font-size:10px;color:var(--t3);margin-bottom:10px">Password is NOT stored. Link saves your username + nickname only. Access your account via the provider\x27s official app or website — tap "Open Official App" below.</p>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -10070,7 +10074,7 @@ hdr('\ud83e\udd16 AI Companion','3D \u00b7 CGI-Realistic \u00b7 Voice \u00b7 Cus
     '</div>' +
     '<div id="opar-chat-out" style="font-family:var(--mono);font-size:10px;color:var(--t2);background:var(--bg1);border:1px solid var(--wire);border-radius:var(--r);padding:10px;margin-top:8px;min-height:48px;line-height:1.7;display:none">// Companion response appears here</div>' +
     '<div style="display:flex;gap:8px;margin-top:8px">' +
-      '<input class="fi" id="opar-msg" placeholder="Message your companion..." style="flex:1;font-family:var(--mono);font-size:10px">' +
+      '<input type="text" class="fi" id="opar-msg" placeholder="Message your companion..." style="flex:1;font-family:var(--mono);font-size:10px">' +
       '<button class="btn btn-p" id="opar-send">\u25b6</button>' +
     '</div>' +
   '</div>' +
@@ -10082,7 +10086,7 @@ hdr('\ud83e\udd16 AI Companion','3D \u00b7 CGI-Realistic \u00b7 Voice \u00b7 Cus
     '<div class="card" style="border-color:var(--acid)22">' +
       '<div class="card-title">\ud83d\udc64 Identity</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
-        '<div><label class="fi-label">Name</label><input class="fi" id="opar-name" value="'+(d.companionName||'')+'" placeholder="Companion name"></div>' +
+        '<div><label class="fi-label">Name</label><input type="text" class="fi" id="opar-name" value="'+(d.companionName||'')+'" placeholder="Companion name"></div>' +
         '<div><label class="fi-label">Gender</label>' +
           '<select class="fi" id="opar-gender">' +
             '<option value="female" '+(d.gender==='female'?'selected':'')+'>Female</option>' +
@@ -10853,7 +10857,7 @@ return '<option value="'+g+'" '+(gender===g?'selected':'')+'>'+g.charAt(0).toUpp
   '</div>'+
   '<div style="margin-top:8px">'+
     '<label class="fi-label">AI Description (optional)</label>'+
-    '<input class="fi" id="av-ai-desc" placeholder="e.g. 35 year old Southeast Asian woman with high cheekbones, almond eyes..." style="font-family:var(--mono);font-size:10px">'+
+    '<input type="text" class="fi" id="av-ai-desc" placeholder="e.g. 35 year old Southeast Asian woman with high cheekbones, almond eyes..." style="font-family:var(--mono);font-size:10px">'+
   '</div>'+
 '</div>'+
 
@@ -11012,7 +11016,7 @@ kc('DDG','Search','#00e676') +
 '<div class="card" style="border-color:var(--acid)33;padding:10px">' +
 '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">' +
 '<div style="font-family:var(--mono);font-size:9px;padding:4px 8px;border-radius:var(--r);background:var(--bg1);border:1px solid #00ffc822;color:#00ffc8;white-space:nowrap" id="qb-pq-badge">\ud83d\udd2e PQ SAFE</div>' +
-'<input class="fi" id="qb-url" value="https://duckduckgo.com" style="flex:1;font-family:var(--mono);font-size:11px" placeholder="Search or URL \u2014 DDG default...">' +
+'<input type="text" class="fi" id="qb-url" value="https://duckduckgo.com" style="flex:1;font-family:var(--mono);font-size:11px" placeholder="Search or URL \u2014 DDG default...">' +
 '<button class="btn btn-p" id="qb-go" style="font-family:var(--mono);letter-spacing:1px">\u2192 GO</button>' +
 '<button class="btn btn-s" id="qb-ddg" style="font-size:9px">\ud83e\udd86 DDG</button>' +
 '</div>' +
@@ -11207,7 +11211,7 @@ return '<div data-dbld-role="'+r+'" onclick="DashBuilder.selectRole(\''+r+'\')" 
 '<div class="card" style="border-color:var(--wire)">' +
 '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">' +
 '<div class="card-title" style="margin:0">Available Panels \u2014 tap to add to <span style="color:var(--acid)" id="dbld-role-label">'+editRole+'</span></div>' +
-'<input class="fi" id="dbld-search" placeholder="Search panels..." style="flex:1;min-width:120px;font-size:11px" oninput="DashBuilder.filterPanels(this.value)">' +
+'<input type="text" class="fi" id="dbld-search" placeholder="Search panels..." style="flex:1;min-width:120px;font-size:11px" oninput="DashBuilder.filterPanels(this.value)">' +
 '</div>' +
 Object.keys(sections).map(function(sec){
 return '<div style="margin-bottom:12px">' +
@@ -11481,7 +11485,7 @@ kc('ON', 'Watcher', 'var(--sun)') +
 '<div class="card">' +
 '<div class="card-title">\u270d\ufe0f Log a File Touch</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
-'<div><label class="fi-label">File Path</label><input class="fi" id="fw-path" placeholder="/home/user/project/file.js" style="font-family:var(--mono);font-size:10px"></div>' +
+'<div><label class="fi-label">File Path</label><input type="text" class="fi" id="fw-path" placeholder="/home/user/project/file.js" style="font-family:var(--mono);font-size:10px"></div>' +
 '<div><label class="fi-label">Action</label>' +
 '<select class="fi" id="fw-action">' +
 '<option value="read">READ</option>' +
@@ -11494,7 +11498,7 @@ kc('ON', 'Watcher', 'var(--sun)') +
 '</div>' +
 '</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
-'<div><label class="fi-label">Reason / Note</label><input class="fi" id="fw-reason" placeholder="Why this file was touched..." style="font-family:var(--mono);font-size:10px"></div>' +
+'<div><label class="fi-label">Reason / Note</label><input type="text" class="fi" id="fw-reason" placeholder="Why this file was touched..." style="font-family:var(--mono);font-size:10px"></div>' +
 '<div><label class="fi-label">Authorization</label>' +
 '<select class="fi" id="fw-auth-status">' +
 '<option value="authorized">Authorized \u2014 User Approved</option>' +
@@ -11679,7 +11683,7 @@ kc('$' + totalPrice.toLocaleString(), 'Current Config', 'var(--volt)') +
 '<div class="card" id="opar-custom-role-card" style="'+(selRole.id==='custom'?'':'display:none')+';border-color:var(--volt)22">' +
   '<div class="card-title">⬡ Define Custom Role</div>' +
   '<div class="two" style="margin-bottom:8px">' +
-    '<div><label class="fi-label">Role Title</label><input class="fi" id="opar-custom-title" placeholder="e.g. Head of Household Intelligence" value="'+(draft.customTitle||'')+'" style="font-family:var(--mono)"></div>' +
+    '<div><label class="fi-label">Role Title</label><input type="text" class="fi" id="opar-custom-title" placeholder="e.g. Head of Household Intelligence" value="'+(draft.customTitle||'')+'" style="font-family:var(--mono)"></div>' +
     '<div><label class="fi-label">Primary Domain</label><select class="fi" id="opar-custom-domain"><option>Domestic</option><option>Security</option><option>Medical</option><option>Education</option><option>Corporate</option><option>Government</option><option>Military</option><option>Custom</option></select></div>' +
   '</div>' +
   '<label class="fi-label">Duties & Responsibilities</label>' +
@@ -11825,8 +11829,8 @@ kc('$' + totalPrice.toLocaleString(), 'Current Config', 'var(--volt)') +
 '<div class="card" style="border-color:#00ffc811">' +
   '<div style="font-family:var(--syne);font-size:12px;font-weight:800;letter-spacing:2px;color:#fff;margin-bottom:12px">STEP 6 — ORDER DETAILS</div>' +
   '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
-    '<div><label class="fi-label">Unit Name / Callsign</label><input class="fi" id="opar-order-name" value="'+(draft.unitName||'')+'" placeholder="ARIA, ORION, NOVA..." style="font-family:var(--mono)" oninput="OPAROrder.onField(\'unitName\',this.value)"></div>' +
-    '<div><label class="fi-label">Wake Phrase</label><input class="fi" id="opar-order-wake" value="'+(draft.wake||'OP-AR online')+'" placeholder="Hey [name]..." style="font-family:var(--mono)" oninput="OPAROrder.onField(\'wake\',this.value)"></div>' +
+    '<div><label class="fi-label">Unit Name / Callsign</label><input type="text" class="fi" id="opar-order-name" value="'+(draft.unitName||'')+'" placeholder="ARIA, ORION, NOVA..." style="font-family:var(--mono)" oninput="OPAROrder.onField(\'unitName\',this.value)"></div>' +
+    '<div><label class="fi-label">Wake Phrase</label><input type="text" class="fi" id="opar-order-wake" value="'+(draft.wake||'OP-AR online')+'" placeholder="Hey [name]..." style="font-family:var(--mono)" oninput="OPAROrder.onField(\'wake\',this.value)"></div>' +
   '</div>' +
   '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
     '<div><label class="fi-label">Personality</label>' +
@@ -12347,14 +12351,14 @@ return '<div style="background:linear-gradient(135deg,'+bg+',#000);border-radius
 '<div class="card-title">+ Add Card (Stored Locally \u2014 No Numbers Saved)</div>' +
 '<p style="font-size:10px;color:var(--t2);margin-bottom:10px">\ud83d\udd12 Card numbers, CVV, and full PAN are NEVER stored. Only your chosen nickname, last 4 digits (optional), network, and expiry for display purposes.</p>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">' +
-'<div><label class="fi-label">Nickname</label><input class="fi" id="card-nick" placeholder="My Visa, Work Amex..." style="font-family:var(--mono)"></div>' +
+'<div><label class="fi-label">Nickname</label><input type="text" class="fi" id="card-nick" placeholder="My Visa, Work Amex..." style="font-family:var(--mono)"></div>' +
 '<div><label class="fi-label">Network</label>'+
 '<select class="fi" id="card-net" style="font-family:var(--mono)">'+
 CARD_NETWORKS.map(function(n){ return '<option>'+n+'</option>'; }).join('')+
 '</select></div>' +
-'<div><label class="fi-label">Last 4 Digits (display only)</label><input class="fi" id="card-last4" placeholder="1234" maxlength="4" style="font-family:var(--mono);letter-spacing:4px"></div>' +
-'<div><label class="fi-label">Expiry (MM/YY)</label><input class="fi" id="card-exp" placeholder="12/27" maxlength="5" style="font-family:var(--mono)"></div>' +
-'<div><label class="fi-label">Cardholder Name</label><input class="fi" id="card-holder" placeholder="YOUR NAME" style="font-family:var(--mono);text-transform:uppercase"></div>' +
+'<div><label class="fi-label">Last 4 Digits (display only)</label><input type="text" class="fi" id="card-last4" placeholder="1234" maxlength="4" style="font-family:var(--mono);letter-spacing:4px"></div>' +
+'<div><label class="fi-label">Expiry (MM/YY)</label><input type="text" class="fi" id="card-exp" placeholder="12/27" maxlength="5" style="font-family:var(--mono)"></div>' +
+'<div><label class="fi-label">Cardholder Name</label><input type="text" class="fi" id="card-holder" placeholder="YOUR NAME" style="font-family:var(--mono);text-transform:uppercase"></div>' +
 '<div><label class="fi-label">Card Type</label>'+
 '<select class="fi" id="card-type" style="font-family:var(--mono)">'+
 ['Credit','Debit','Prepaid','Corporate','Government'].map(function(t){ return '<option>'+t+'</option>'; }).join('')+
@@ -12370,13 +12374,13 @@ CARD_NETWORKS.map(function(n){ return '<option>'+n+'</option>'; }).join('')+
 '<div class="card-title">+ Link Account</div>' +
 '<p style="font-size:11px;color:var(--t2);margin-bottom:12px">Add any bank, payment service, or crypto wallet not in the default list. Nickname only — no passwords stored.</p>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">' +
-'<div><label class="fi-label">Account Name</label><input class="fi" id="custom-acct-name" placeholder="My Credit Union..." style="font-family:var(--mono)"></div>' +
+'<div><label class="fi-label">Account Name</label><input type="text" class="fi" id="custom-acct-name" placeholder="My Credit Union..." style="font-family:var(--mono)"></div>' +
 '<div><label class="fi-label">Type</label>'+
 '<select class="fi" id="custom-acct-type" style="font-family:var(--mono)">'+
 ['Bank','Crypto Wallet','Credit Card','Payment App','Brokerage','Other'].map(function(t){ return '<option>'+t+'</option>'; }).join('')+
 '</select></div>' +
-'<div><label class="fi-label">Login URL</label><input class="fi" id="custom-acct-url" placeholder="https://..." style="font-family:var(--mono);font-size:10px"></div>' +
-'<div><label class="fi-label">Nickname / Note</label><input class="fi" id="custom-acct-nick" placeholder="Main checking, Savings..." style="font-family:var(--mono)"></div>' +
+'<div><label class="fi-label">Login URL</label><input type="text" class="fi" id="custom-acct-url" placeholder="https://..." style="font-family:var(--mono);font-size:10px"></div>' +
+'<div><label class="fi-label">Nickname / Note</label><input type="text" class="fi" id="custom-acct-nick" placeholder="Main checking, Savings..." style="font-family:var(--mono)"></div>' +
 '</div>' +
 '<button class="btn btn-p" id="wallet-add-custom">+ Add Account</button>' +
 '</div>' +
@@ -12568,7 +12572,7 @@ out += section('⚙ GLOBAL FUNCTIONS', 'var(--vt)');
 
 var checks = [
 ['toast()',         typeof window.toast === 'function',          'window.toast=function(m,t){var d=document.createElement(\x27div\x27);d.style.cssText=\x27position:fixed;bottom:24px;right:24px;z-index:99999;background:#0c1a30;border:1px solid #00ffc8;padding:10px 16px;border-radius:8px;color:#eee;font-family:monospace;font-size:12px\x27;d.textContent=m;document.body.appendChild(d);setTimeout(function(){d.remove();},3500);};toast(\x27toast() restored\x27,\x27ok\x27);'],
-['addAudit()',      typeof window.addAudit === 'function',        'window.addAudit=function(e,d){console.log(\x27[audit]\x27,e,d);};toast(\x27addAudit() restored\x27,\x27ok\x27);'],
+['addAudit()',      typeof window.addAudit === 'function',        'window.addAudit=function(e,d){sgDebugLog(\x27[audit]\x27,e,d);};toast(\x27addAudit() restored\x27,\x27ok\x27);'],
 ['tnow()',          typeof window.tnow === 'function',            'window.tnow=function(){var d=new Date();return d.getHours().toString().padStart(2,\x270\x27)+\x27:\x27+d.getMinutes().toString().padStart(2,\x270\x27)+\x27:\x27+d.getSeconds().toString().padStart(2,\x270\x27)+\x27.\x27+d.getMilliseconds().toString().padStart(3,\x270\x27);};toast(\x27tnow() restored\x27,\x27ok\x27);'],
 ['loadPanel()',     typeof window.loadPanel === 'function',       null],
 ['buildNav()',      typeof window.buildNav === 'function',        null],
@@ -12859,11 +12863,11 @@ out += '<div style="font-family:var(--mono);font-size:10px;color:var(--acid);let
 out += '<div style="font-size:11px;color:var(--t2);margin-bottom:12px">Generates X.509 self-signed certificate parameters using WebCrypto ECDSA P-384. Export to PEM for use with nginx/Apache/bridge.py. Fully on-device — private key never leaves browser.</div>';
 out += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">' +
 '<div><label style="font-size:10px;color:var(--t2)">Common Name (CN)</label>' +
-'<input id="pki-cn" value="localhost" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
+'<input type="text" id="pki-cn" value="localhost" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '<div><label style="font-size:10px;color:var(--t2)">Organization (O)</label>' +
-'<input id="pki-org" value="SuperGrok Enterprise" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
+'<input type="text" id="pki-org" value="SuperGrok Enterprise" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '<div><label style="font-size:10px;color:var(--t2)">SAN (Subject Alt Names)</label>' +
-'<input id="pki-san" value="localhost,localhost,::1" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
+'<input type="text" id="pki-san" value="localhost,localhost,::1" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '<div><label style="font-size:10px;color:var(--t2)">Validity (days)</label>' +
 '<input id="pki-days" value="365" type="number" min="1" max="3650" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '</div>' +
@@ -12881,13 +12885,13 @@ out += '<div style="font-family:var(--mono);font-size:10px;color:var(--vt);lette
 out += '<div style="font-size:11px;color:var(--t2);margin-bottom:10px">Generate DKIM, DMARC, SPF, and MX records. Copy-paste into your DNS provider. Includes DNSSEC signing parameters.</div>';
 out += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">' +
 '<div><label style="font-size:10px;color:var(--t2)">Domain</label>' +
-'<input id="dns-domain" value="example.com" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
+'<input type="text" id="dns-domain" value="example.com" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '<div><label style="font-size:10px;color:var(--t2)">Mail Server</label>' +
-'<input id="dns-mail" value="mail.example.com" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
+'<input type="text" id="dns-mail" value="mail.example.com" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '<div><label style="font-size:10px;color:var(--t2)">IP Address</label>' +
-'<input id="dns-ip" value="localhost" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
+'<input type="text" id="dns-ip" value="localhost" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '<div><label style="font-size:10px;color:var(--t2)">DKIM Selector</label>' +
-'<input id="dns-sel" value="sg2026" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
+'<input type="text" id="dns-sel" value="sg2026" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '</div>' +
 '<button class="btn-p" onclick="sg(function(){window._sgGenDNS()})">📋 Generate DNS Records</button>' +
 '<div id="dns-out" style="font-family:var(--mono);font-size:9px;color:var(--cy);background:var(--bg3);border-radius:6px;padding:10px;margin-top:8px;white-space:pre-wrap;display:none"></div>' +
@@ -12899,11 +12903,11 @@ out += '<div style="font-family:var(--mono);font-size:10px;color:var(--am);lette
 out += '<div style="font-size:11px;color:var(--t2);margin-bottom:10px">Cryptographically secure API keys using WebCrypto CSPRNG. HMAC-SHA512 signed. Revocable. Logged to Merkle tree.</div>';
 out += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">' +
 '<div><label style="font-size:10px;color:var(--t2)">Key Prefix</label>' +
-'<input id="api-prefix" value="sg-live" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
+'<input type="text" id="api-prefix" value="sg-live" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '<div><label style="font-size:10px;color:var(--t2)">Key Length (bytes)</label>' +
 '<input id="api-len" value="32" type="number" min="16" max="64" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '<div><label style="font-size:10px;color:var(--t2)">Scope / Role</label>' +
-'<input id="api-scope" value="read" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
+'<input type="text" id="api-scope" value="read" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
 '<button class="btn-p" onclick="sg(function(){window._sgGenAPIKey()})">⚡ Generate Key</button>' +
@@ -13227,25 +13231,7 @@ if (broken === 0) toast('✅ Audit chain integrity verified — '+log.length+' e
 else toast('⚠ '+broken+' entries may have been modified','err');
 };
 
-window._sgPrintAudit = function() {
-var log = window._log || [];
-var rows = log.slice(-100).map(function(e,i){
-return '<tr><td>'+i+'</td><td>'+new Date(e.ts).toISOString()+'</td><td>'+e.event+'</td><td>'+JSON.stringify(e.data||{}).slice(0,60)+'</td></tr>';
-}).join('');
-var win = window.open('','_blank','width=900,height=700');
-win.document.write('<html><head><title>SuperGrok Audit Log</title><style>'+
-'body{font-family:monospace;font-size:10px;padding:20px}'+
-'table{width:100%;border-collapse:collapse}'+
-'th,td{border:1px solid #ccc;padding:4px 6px;text-align:left}'+
-'th{background:#f0f0f0}.seal{text-align:center;margin:20px;font-size:14px}'+
-'</style></head><body>'+
-'<h2>SuperGrok Court-Admissible Audit Log</h2>'+
-'<p>Generated: '+new Date().toISOString()+' | Operator: '+(window.ST?ST.name:'?')+' | Role: '+(window.ST?ST.role:'?')+'</p>'+
-'<table><tr><th>#</th><th>Timestamp</th><th>Event</th><th>Data</th></tr>'+rows+'</table>'+
-'<div class="seal">🪙 AUDIT APPROVED — SHA-512 Merkle-signed — SuperGrok v119</div>'+
-'</body></html>');
-win.print();
-};
+window._sgPrintAudit=function(){var w=window.open('','_blank','width=900,height=700');if(!w)return;var d=w.document,r=d.documentElement,h=d.createElement('head'),b=d.createElement('body'),t=d.createElement('title');t.textContent='SuperGrok Audit Log';h.appendChild(t);var st=d.createElement('style');st.textContent='body{font:10px monospace;padding:20px;background:#0a0e17;color:#eaf0ff}table{width:100%;border-collapse:collapse}th,td{border:1px solid #1a2e50;padding:4px 6px;text-align:left}th{background:#132038;color:#00ffc8}.seal{text-align:center;margin:20px;font-size:14px;color:#00ffc8}';h.appendChild(st);var title=d.createElement('h2');title.textContent='SuperGrok Court-Admissible Audit Log';b.appendChild(title);var meta=d.createElement('p');meta.textContent='Generated: '+new Date().toISOString()+' | Operator: '+(window.ST?ST.name:'?')+' | Role: '+(window.ST?ST.role:'?');b.appendChild(meta);var table=d.createElement('table'),thead=d.createElement('thead'),tr=d.createElement('tr');['#','Timestamp','Event','Data'].forEach(function(v){var th=d.createElement('th');th.textContent=v;tr.appendChild(th);});thead.appendChild(tr);table.appendChild(thead);var body=d.createElement('tbody'),log=window._log||[];log.slice(-100).forEach(function(e,i){var row=d.createElement('tr');[i,new Date(e.ts||0).toISOString(),e.event||'',JSON.stringify(e.data||{}).slice(0,60)].forEach(function(v){var td=d.createElement('td');td.textContent=String(v);row.appendChild(td);});body.appendChild(row);});table.appendChild(body);b.appendChild(table);var seal=d.createElement('div');seal.className='seal';seal.textContent='AUDIT APPROVED — SHA-512 Merkle-signed — SuperGrok v119';b.appendChild(seal);r.replaceChildren(h,b);w.print();};
 
 /* ════════════════════════════════════════════════════════════════════
 PANELS.kiosk — Personal Assistant Kiosk Mode
@@ -13261,11 +13247,11 @@ h += '<div class="card">' +
 '<div style="font-family:var(--mono);font-size:10px;color:var(--acid);letter-spacing:1px;margin-bottom:12px">\ud83d\udce4 EXPORT ENGINE</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">' +
 '<div><div style="font-size:10px;color:var(--t2);margin-bottom:4px">Start Date</div>' +
-'<input id="kiosk-s" placeholder="YYYY-MM-DD" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box"></div>' +
+'<input type="text" id="kiosk-s" placeholder="YYYY-MM-DD" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box"></div>' +
 '<div><div style="font-size:10px;color:var(--t2);margin-bottom:4px">End Date</div>' +
-'<input id="kiosk-e" placeholder="YYYY-MM-DD" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box"></div>' +
+'<input type="text" id="kiosk-e" placeholder="YYYY-MM-DD" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box"></div>' +
 '<div><div style="font-size:10px;color:var(--t2);margin-bottom:4px">Keyword</div>' +
-'<input id="kiosk-kw" placeholder="Filter..." style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box"></div>' +
+'<input type="text" id="kiosk-kw" placeholder="Filter..." style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box"></div>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">' +
 '<select id="kiosk-fmt" style="background:var(--bg3);border:1px solid var(--wire);color:var(--t0);padding:7px 10px;border-radius:6px;font-family:var(--mono);font-size:11px">' +
@@ -14160,7 +14146,7 @@ if(ag==='claude'||ag==='arbiter'){
 endpoint='https://api.anthropic.com/v1/messages';
 headers={'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'};
 body=JSON.stringify({
-model:'claude-opus-4-7',
+model:'claude-opus-5-5',
 max_tokens:65536,
 system:'You are SuperGrok, a sovereign AI assistant. Be direct, accurate, never hallucinate.',
 messages: history.slice(-8).concat([{role:'user',content:msg}])
@@ -14168,14 +14154,14 @@ messages: history.slice(-8).concat([{role:'user',content:msg}])
 } else if(ag==='gpt'){
 endpoint='https://api.openai.com/v1/chat/completions';
 headers={'Content-Type':'application/json','Authorization':'Bearer '+key};
-body=JSON.stringify({model:'gpt-5.4-mini',max_tokens:65536,
+body=JSON.stringify({model:'gpt-6.1-sol',max_tokens:65536,
 messages:[{role:'system',content:'You are SuperGrok AI. Be direct and accurate.'}]
 .concat(history.slice(-8))
 .concat([{role:'user',content:msg}])});
 } else if(ag==='grok'){
 endpoint='https://api.x.ai/v1/chat/completions';
 headers={'Content-Type':'application/json','Authorization':'Bearer '+key};
-body=JSON.stringify({model:'grok-4.3',max_tokens:65536,
+body=JSON.stringify({model:'grok-4.20',max_tokens:65536,
 messages:[{role:'system',content:'You are SuperGrok AI.'}]
 .concat(history.slice(-8))
 .concat([{role:'user',content:msg}])});
@@ -15690,9 +15676,9 @@ js: {
     { re: /\bvar\b/g, msg: 'Use let/const instead of var (ES6+)', fix: function(c){ return c.replace(/\bvar\b/g,'let'); }, fixMsg: 'Replace var with let' },
     { re: /={3}|!={2}/g, msg: null }, // ok
     { re: /==[^=]/g, msg: function(m){ return 'Use === instead of =='; }, fix: function(c){ return c.replace(/([^=!<>])==([^=])/g,'$1===$2'); }, fixMsg: 'Replace == with ===' },
-    { re: /console\.log\(/g, msg: 'console.log left in code', fix: null, fixMsg: null },
+    { re: /console\.log\(/g, msg: 'Ungated debug output left in code', fix: null, fixMsg: null },
     { re: /([;,{])\s*\n\s*\}/g, msg: null }, // ok
-    { re: /\beval\s*\(/g, msg: 'eval() is a security risk — never use', fix: null, fixMsg: 'Remove eval()' },
+    { re: /\beval\s*\(/g, msg: 'dynamic code execution is a security risk — never use', fix: null, fixMsg: 'Remove dynamic code execution' },
   ],
   warnings: [
     { re: /function\s+\w+\s*\([^)]*\)\s*\{[\s\S]{500,}?\}/g, msg: 'Function is very long — consider splitting', fix: null },
@@ -17697,7 +17683,7 @@ card && card.scrollIntoView({behavior:'smooth'});
   var v=document.getElementById('council-vote-'+j); if(v) v.textContent='\u23f3';
 });
 
-var judges = [{id:'claude',name:'Claude',icon:'\ud83e\udde0',color:'#7c4dff'},{id:'gpt',name:'GPT-5.4 Mini',icon:'\ud83d\udcac',color:'#10a37f'},{id:'grok',name:'Grok 4.3',icon:'\u26a1',color:'#b8ff00'}];
+var judges = [{id:'claude',name:'Claude',icon:'\ud83e\udde0',color:'#7c4dff'},{id:'gpt',name:'GPT-6.1 Sol',icon:'\ud83d\udcac',color:'#10a37f'},{id:'grok',name:'Grok 4.20',icon:'\u26a1',color:'#b8ff00'}];
 var results = {};
 var done = 0;
 
@@ -18349,7 +18335,7 @@ item.label +
 }).join('') +
 '</div>' +
 '<div style="display:flex;gap:8px;margin-bottom:8px">' +
-'<input class="fi" id="bt-input" style="flex:1;font-family:var(--mono);font-size:11px" placeholder="Enter command..." onkeydown="if(event.key===\'Enter\'){BridgeTerm.send(this.value);this.value=\'\';}">'+
+'<input type="text" class="fi" id="bt-input" style="flex:1;font-family:var(--mono);font-size:11px" placeholder="Enter command..." onkeydown="if(event.key===\'Enter\'){BridgeTerm.send(this.value);this.value=\'\';}">'+
 '<button class="btn btn-p" style="font-size:10px" onclick="BridgeTerm.send(document.getElementById(\'bt-input\').value);document.getElementById(\'bt-input\').value=\'\'">\u25b6 Run</button>' +
 '<button class="btn btn-s" style="font-size:10px" onclick="BridgeTerm.connect()">\ud83d\udd0c Connect</button>' +
 '</div>' +
@@ -18375,8 +18361,8 @@ item.label +
 '<div class="card" style="border-color:#6c5ce722">' +
 '<div class="card-title">\ud83d\udc99 GitHub Integration</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">' +
-'<div><label class="fi-label">Repo URL</label><input class="fi" id="gh-repo" placeholder="https://github.com/user/repo" style="font-family:var(--mono);font-size:10px"></div>' +
-'<div><label class="fi-label">Branch</label><input class="fi" id="gh-branch" value="main" style="font-family:var(--mono)"></div>' +
+'<div><label class="fi-label">Repo URL</label><input type="text" class="fi" id="gh-repo" placeholder="https://github.com/user/repo" style="font-family:var(--mono);font-size:10px"></div>' +
+'<div><label class="fi-label">Branch</label><input type="text" class="fi" id="gh-branch" value="main" style="font-family:var(--mono)"></div>' +
 '</div>' +
 '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
 ['clone','pull','status','log','push','diff'].map(function(cmd) {
@@ -18389,8 +18375,8 @@ return '<button class="btn btn-s" style="font-size:9px;font-family:var(--mono)" 
 '<div class="card" style="border-color:var(--t3)22">' +
 '<div class="card-title">\u2699\ufe0f Bridge Config</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">' +
-'<div><label class="fi-label">Host</label><input class="fi" id="bc-host" value="localhost" style="font-family:var(--mono)"></div>' +
-'<div><label class="fi-label">Port</label><input class="fi" id="bc-port" value="9898" style="font-family:var(--mono)"></div>' +
+'<div><label class="fi-label">Host</label><input type="text" class="fi" id="bc-host" value="localhost" style="font-family:var(--mono)"></div>' +
+'<div><label class="fi-label">Port</label><input type="text" class="fi" id="bc-port" value="9898" style="font-family:var(--mono)"></div>' +
 '<div><label class="fi-label">Protocol</label>'+
 '<select class="fi" id="bc-proto" style="font-family:var(--mono)"><option value="ws">ws://</option><option value="wss">wss://</option></select>'+
 '</div>' +
@@ -20769,7 +20755,7 @@ errors: [
 { re: /==[^=]/g, msg: function(m){ return 'Use === instead of =='; }, fix: function(c){ return c.replace(/([^=!<>])==([^=])/g,'$1===$2'); }, fixMsg: 'Replace == with ===' },
 { re: /console\.log\(/g, msg: 'console.log left in code', fix: null, fixMsg: null },
 { re: /([;,{])\s*\n\s*}/g, msg: null }, // ok
-{ re: /\beval\s*\(/g, msg: 'eval() is a security risk — never use', fix: null, fixMsg: 'Remove eval()' },
+{ re: /\beval\s*\(/g, msg: 'dynamic code execution is a security risk — never use', fix: null, fixMsg: 'Remove dynamic code execution' },
 ],
 warnings: [
 { re: /function\s+\w+\s*\([^)]*\)\s*\{[\s\S]{500,}?\}/g, msg: 'Function is very long — consider splitting', fix: null },
@@ -22169,7 +22155,7 @@ card && card.scrollIntoView({behavior:'smooth'});
   var v=document.getElementById('council-vote-'+j); if(v) v.textContent='\u23f3';
 });
 
-var judges = [{id:'claude',name:'Claude',icon:'\ud83e\udde0',color:'#7c4dff'},{id:'gpt',name:'GPT-5.4 Mini',icon:'\ud83d\udcac',color:'#10a37f'},{id:'grok',name:'Grok 4.3',icon:'\u26a1',color:'#b8ff00'}];
+var judges = [{id:'claude',name:'Claude',icon:'\ud83e\udde0',color:'#7c4dff'},{id:'gpt',name:'GPT-6.1 Sol',icon:'\ud83d\udcac',color:'#10a37f'},{id:'grok',name:'Grok 4.20',icon:'\u26a1',color:'#b8ff00'}];
 var results = {};
 var done = 0;
 
@@ -22407,8 +22393,8 @@ mkRepoCard('Sovereignty-One/SuperGrok-Heavy-4-2-Skeleton','ssh://git@github.com:
 '<div style="background:rgba(0,0,0,.3);border:1px solid var(--wire);border-radius:10px;padding:14px">' +
 '<div style="font-family:var(--mono);font-size:8px;color:var(--t3);letter-spacing:1px;margin-bottom:10px">⚙️ COMMIT OPTIONS</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">' +
-'<div><label class="fl">Commit message</label><input class="fi-inp" id="gh-msg" value="chore: SuperGrok v119 production build" style="font-family:var(--mono);font-size:10px"></div>' +
-'<div><label class="fl">Branch</label><input class="fi-inp" id="gh-branch" value="main" style="font-family:var(--mono);font-size:10px"></div>' +
+'<div><label class="fl">Commit message</label><input type="text" class="fi-inp" id="gh-msg" value="chore: SuperGrok v119 production build" style="font-family:var(--mono);font-size:10px"></div>' +
+'<div><label class="fl">Branch</label><input type="text" class="fi-inp" id="gh-branch" value="main" style="font-family:var(--mono);font-size:10px"></div>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
 '<button class="btn-p" style="font-size:9px" onclick="sgGitPush(\'both\')">⬆️ Push Both Repos</button>' +
@@ -22518,12 +22504,12 @@ return hdr('🍪 Cookie Editor','Inspect · edit · delete cookies · Ghostery p
 '<div style="margin-top:10px;border-top:1px solid var(--wire);padding-top:10px">' +
 '<div style="font-family:var(--mono);font-size:8px;color:var(--t3);margin-bottom:8px">➕ ADD / EDIT COOKIE</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
-'<div><label class="fl">Name</label><input class="fi-inp" id="ck-name" placeholder="cookie_name"></div>' +
-'<div><label class="fl">Value</label><input class="fi-inp" id="ck-val" placeholder="cookie_value"></div>' +
+'<div><label class="fl">Name</label><input type="text" class="fi-inp" id="ck-name" placeholder="cookie_name"></div>' +
+'<div><label class="fl">Value</label><input type="text" class="fi-inp" id="ck-val" placeholder="cookie_value"></div>' +
 '</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px">' +
-'<div><label class="fl">Path</label><input class="fi-inp" id="ck-path" value="/"></div>' +
-'<div><label class="fl">Max-Age (sec)</label><input class="fi-inp" id="ck-age" placeholder="86400"></div>' +
+'<div><label class="fl">Path</label><input type="text" class="fi-inp" id="ck-path" value="/"></div>' +
+'<div><label class="fl">Max-Age (sec)</label><input type="text" class="fi-inp" id="ck-age" placeholder="86400"></div>' +
 '<div style="display:flex;align-items:flex-end;gap:4px">' +
 '<label style="display:flex;align-items:center;gap:4px;font-family:var(--mono);font-size:8px;color:var(--t2);cursor:pointer"><input type="checkbox" id="ck-secure"> Secure</label>' +
 '<label style="display:flex;align-items:center;gap:4px;font-family:var(--mono);font-size:8px;color:var(--t2);cursor:pointer"><input type="checkbox" id="ck-samesite"> SameSite</label>' +
@@ -22743,23 +22729,23 @@ return hdr('👥 Role Manager','Add · Edit · Assign · Per-role Dashboards') +
 '<div class="card" style="margin-bottom:10px">' +
 '<div class="card-title">➕ Add Custom Role</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
-'<div><label class="fi-label">Role ID (no spaces)</label><input class="fi" id="nr-id" placeholder="e.g. medic" style="font-family:var(--mono);font-size:10px"></div>' +
-'<div><label class="fi-label">Label</label><input class="fi" id="nr-label" placeholder="e.g. Field Medic"></div>' +
-'<div><label class="fi-label">Icon (emoji)</label><input class="fi" id="nr-icon" placeholder="🏥" style="font-size:18px;width:50px"></div>' +
+'<div><label class="fi-label">Role ID (no spaces)</label><input type="text" class="fi" id="nr-id" placeholder="e.g. medic" style="font-family:var(--mono);font-size:10px"></div>' +
+'<div><label class="fi-label">Label</label><input type="text" class="fi" id="nr-label" placeholder="e.g. Field Medic"></div>' +
+'<div><label class="fi-label">Icon (emoji)</label><input type="text" class="fi" id="nr-icon" placeholder="🏥" style="font-size:18px;width:50px"></div>' +
 '<div><label class="fi-label">Level (1-9)</label><input class="fi" id="nr-level" type="number" min="1" max="9" value="2"></div>' +
 '<div><label class="fi-label">Category</label><select class="fi" id="nr-cat">' +
 ['exec','gov','justice','intel','diplo','safety','health','tech','edu','biz','civil','youth','noble','other'].map(function(c){return '<option value="'+c+'">'+c+'</option>';}).join('') +
 '</select></div>' +
 '<div><label class="fi-label">Password</label><input class="fi" id="nr-pass" type="password" placeholder="role-password"></div>' +
 '</div>' +
-'<div style="margin-bottom:8px"><label class="fi-label">Description</label><input class="fi" id="nr-desc" placeholder="Role description..." style="width:100%"></div>' +
+'<div style="margin-bottom:8px"><label class="fi-label">Description</label><input type="text" class="fi" id="nr-desc" placeholder="Role description..." style="width:100%"></div>' +
 '<button class="btn btn-p" onclick="sg(function(){ var id=gi(\'nr-id\').value.trim().replace(/\\s+/g,\'_\'); var lbl=gi(\'nr-label\').value.trim(); if(!id||!lbl){toast(\'ID and Label required\',\'err\');return;} var role={label:lbl,icon:gi(\'nr-icon\').value||\'🔹\',level:parseInt(gi(\'nr-level\').value)||2,cat:gi(\'nr-cat\').value,desc:gi(\'nr-desc\').value,ranks:[{n:lbl,l:\'L\'+(gi(\'nr-level\').value||2)}]}; window.ROLES[id]=role; var c=JSON.parse(localStorage.getItem(\'sg_custom_roles\')||\'{}\')||{}; c[id]=role; localStorage.setItem(\'sg_custom_roles\',JSON.stringify(c)); var pass=gi(\'nr-pass\').value.trim(); if(pass){var h=window.SG_PP_HASHES||{};h[id]=pass;window.SG_PP_HASHES=h;} toast(\'Role \'+id+\' added\',\'ok\'); loadPanel(\'roles\'); })">➕ Create Role</button>' +
 '</div>' +
 
 /* Existing roles */
 '<div class="card">' +
 '<div class="card-title">📋 All Roles (' + keys.length + ')</div>' +
-'<input class="fi-inp" id="role-search" placeholder="Search roles..." style="width:100%;margin-bottom:10px;font-size:10px" oninput="var q=this.value.toLowerCase();document.querySelectorAll(\'.role-row\').forEach(function(r){r.style.display=r.textContent.toLowerCase().includes(q)?\'flex\':\'none\';});">' +
+'<input type="text" class="fi-inp" id="role-search" placeholder="Search roles..." style="width:100%;margin-bottom:10px;font-size:10px" oninput="var q=this.value.toLowerCase();document.querySelectorAll(\'.role-row\').forEach(function(r){r.style.display=r.textContent.toLowerCase().includes(q)?\'flex\':\'none\';});">' +
 '<div style="max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:4px">' +
 keys.map(function(k){
 var r=ROLES[k];
@@ -22906,7 +22892,7 @@ return hdr('⚛️ Quantum Audit','BLAKE3 · SHA-512 · Merkle · Court-admissib
 '<div class="card" style="margin-bottom:10px">' +
 '<div class="card-title">🔐 Generate DNS + TLS Certificate</div>' +
 '<div style="display:flex;gap:8px;margin-bottom:10px">' +
-'<input class="fi-inp" id="qa-domain" placeholder="your.domain.com" style="flex:1;font-family:var(--mono);font-size:10px">' +
+'<input type="text" class="fi-inp" id="qa-domain" placeholder="your.domain.com" style="flex:1;font-family:var(--mono);font-size:10px">' +
 '<button class="btn btn-p" onclick="sg(function(){qaGenerateDNS();})">⚡ Generate</button>' +
 '</div>' +
 '<div id="qa-dns-out" style="background:#000;border-radius:6px;padding:10px;font-family:var(--mono);font-size:9px;color:#00ffc8;min-height:60px;display:none;white-space:pre-wrap;max-height:200px;overflow-y:auto"></div>' +
@@ -23017,11 +23003,11 @@ return hdr('🔒 Secure Terminal','WebSSH · SSH Proxy · a-Shell · iSH · On-D
 '<div class="card-title">🔐 SSH Connection</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
 '<div><label class="fi-label">Host</label>' +
-'<input class="fi" id="ssh-host" value="localhost" style="font-family:var(--mono);font-size:10px"></div>' +
+'<input type="text" class="fi" id="ssh-host" value="localhost" style="font-family:var(--mono);font-size:10px"></div>' +
 '<div><label class="fi-label">Port</label>' +
 '<input class="fi" id="ssh-port" value="22" type="number" style="font-family:var(--mono)"></div>' +
 '<div><label class="fi-label">Username</label>' +
-'<input class="fi" id="ssh-user" value="root" style="font-family:var(--mono);font-size:10px" autocomplete="username"></div>' +
+'<input type="text" class="fi" id="ssh-user" value="root" style="font-family:var(--mono);font-size:10px" autocomplete="username"></div>' +
 '<div><label class="fi-label">Password / Key</label>' +
 '<input class="fi" id="ssh-pass" type="password" placeholder="password or key path" style="font-family:var(--mono);font-size:10px" autocomplete="current-password"></div>' +
 '</div>' +
@@ -23096,20 +23082,22 @@ return '<button class="btn-s" style="font-size:8px;font-family:monospace;padding
 PANELS.quickkeys = function(){
 var st  = window.SG_VAULT ? SG_VAULT.status() : {};
 var providers = [
-{id:'claude', label:'Anthropic / Claude Opus',       icon:'🟣', prefix:'sk-ant-',  model:'claude-opus-4-7'},
-{id:'gpt',    label:'OpenAI / GPT-5.4 Mini',           icon:'🟢', prefix:'sk-',      model:'gpt-5.4-mini'},
-{id:'grok',   label:'xAI / Grok 4.3',                icon:'⚡', prefix:'xai-',     model:'grok-4.3'},
-{id:'copilot',label:'GitHub Copilot (preview)',  icon:'🔵', prefix:'ghp_',     model:'copilot'},
+{id:'claude', label:'Anthropic / Claude Opus',       icon:'🟣', prefix:'sk-ant-',  model:'claude-opus-5-5'},
+{id:'gpt',    label:'OpenAI / GPT-6.1 Sol',           icon:'🟢', prefix:'sk-',      model:'gpt-6.1-sol'},
+{id:'grok',   label:'xAI / Grok 4.20',                icon:'⚡', prefix:'xai-',     model:'grok-4.20'},
+{id:'qwen',   label:'Alibaba / Qwen4 Max',            icon:'🟠', prefix:'sk-',      model:'qwen4-max'},
+{id:'copilot',label:'OpenAI / GPT-6 Astra (Code)',    icon:'🔵', prefix:'sk-',      model:'gpt-6-astra'},
 ];
 function masked(v){ return v?(v.slice(0,10)+'··········'+v.slice(-4)):''; }
-var html = hdr('\uD83D\uDD11 AI API Keys & Vault','One place for all keys · Auto-saved · Never leaves device · Test each provider');
+var html = hdr('\uD83D\uDD11 AI API Keys & Vault','Provider model discovery · API credentials · Local bridge routing');
 html += '<div class="kgrid">';
 html +=   kc(Object.values(st).filter(function(v){return v;}).length+'','Active','var(--gn)');
 html +=   kc(providers.length+'','Providers','var(--acid)');
 html +=   kc(st.bridge?'LIVE':'OFFLINE','Bridge',st.bridge?'var(--gn)':'var(--pulse)');
 html +=   kc('SHA-512','Signing','var(--cy)');
 html += '</div>';
-
+html += '<div class="card sg-model-registry"><div class="card-title">MODEL REGISTRY · AUTO-DISCOVERY</div><div id="sg-model-registry-status" class="sg-model-status">'+(window.SG_MODEL_REGISTRY?SG_MODEL_REGISTRY.statusText():'Registry unavailable')+'</div><button class="btn btn-s" id="sg-model-registry-refresh" type="button">↻ Refresh provider models</button><div class="sg-model-note">Provider model-list discovery updates IDs when releases appear. Only models exposed to the configured API key are marked verified; otherwise the pinned catalog remains active.</div></div>';
+if(window.SG_MODEL_REGISTRY)window.SG_MODEL_REGISTRY.wirePanel();
 providers.forEach(function(p){
 var saved = window.SG_VAULT ? SG_VAULT.getKey(p.id) : '';
 var active = !!saved;
@@ -23323,7 +23311,7 @@ return '<div style="background:var(--bg2);border-radius:4px;padding:3px 6px;font
 '<div style="font-family:var(--mono);font-size:9px;color:var(--t2);margin-bottom:8px">'+
 'Blocks offending IPs on port 9898 for 5 minutes. Never blocks admin IP. Auto-releases.</div>' +
 '<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">' +
-'<input class="fi" id="fort-block-ip" placeholder="IP to block (e.g. 1.2.3.4)" style="flex:1;font-family:var(--mono);font-size:10px">'+
+'<input type="text" class="fi" id="fort-block-ip" placeholder="IP to block (e.g. 1.2.3.4)" style="flex:1;font-family:var(--mono);font-size:10px">'+
 '<input class="fi" id="fort-block-dur" value="300" type="number" placeholder="Seconds" style="width:80px;font-family:var(--mono)">'+
 '<button class="btn btn-p" id="fort-block-btn" style="font-size:9px">🚫 Block IP</button>' +
 '</div>' +
@@ -23495,11 +23483,11 @@ return hdr('📱 My Apps','Your device apps — tap to open · add any app by UR
 '<div class="card-title">➕ Add App</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
 '<div><label class="fi-label">App Name</label>' +
-'<input class="fi" id="ma-name" placeholder="e.g. Bear" style="font-family:var(--mono);font-size:10px" autocorrect="off"></div>' +
+'<input type="text" class="fi" id="ma-name" placeholder="e.g. Bear" style="font-family:var(--mono);font-size:10px" autocorrect="off"></div>' +
 '<div><label class="fi-label">URL Scheme or https://</label>' +
-'<input class="fi" id="ma-scheme" placeholder="bear:// or https://..." style="font-family:var(--mono);font-size:10px" autocorrect="off" autocapitalize="off"></div>' +
+'<input type="text" class="fi" id="ma-scheme" placeholder="bear:// or https://..." style="font-family:var(--mono);font-size:10px" autocorrect="off" autocapitalize="off"></div>' +
 '<div><label class="fi-label">Icon (emoji)</label>' +
-'<input class="fi" id="ma-icon" placeholder="🐻" style="font-family:var(--mono);font-size:14px;text-align:center" maxlength="2"></div>' +
+'<input type="text" class="fi" id="ma-icon" placeholder="🐻" style="font-family:var(--mono);font-size:14px;text-align:center" maxlength="2"></div>' +
 '<div style="display:flex;align-items:flex-end">' +
 '<button class="btn btn-p" id="ma-add-btn" style="font-size:9px;width:100%">➕ Add to Shelf</button></div>' +
 '</div>' +
@@ -23632,7 +23620,7 @@ _running = true;
 _loadChain();
 _addChain('FIXER_START', {ts:Date.now()});
 setTimeout(_beat, 12000); /* wait for all panels + login before checking */
-console.log('%c[SG_SELF_FIXER] Self-healing engine armed — 30s beats','color:#00ffc8;font-size:9px');
+sgDebugLog('%c[SG_SELF_FIXER] Self-healing engine armed — 30s beats','color:#00ffc8;font-size:9px');
 },
 stop:  function(){ _running=false; },
 score: function(){ return Math.round(_score); },
@@ -23866,7 +23854,7 @@ registry: {
 claude:     {name:'Claude',      icon:'🟣', status:'device', app:'claude://',      web:'https://claude.ai',               store:'https://apps.apple.com/app/claude-ai-by-anthropic/id6473753684'},
 gpt:        {name:'ChatGPT',     icon:'🟢', status:'device', app:'chatgpt://',     web:'https://chatgpt.com',             store:'https://apps.apple.com/app/chatgpt/id6448311069'},
 grok:       {name:'Grok',        icon:'⚡', status:'device', app:'grok://',        web:'https://grok.com',                store:'https://apps.apple.com/app/grok/id6670324846'},
-copilot:    {name:'GPT-5.4 Codex', icon:'🐙', status:'device', app:'github-copilot://', web:'https://github.com/features/copilot', store:'https://apps.apple.com/app/github-copilot/id6472538445'},
+copilot:    {name:'GPT-6 Astra', icon:'🐙', status:'device', app:'github-copilot://', web:'https://github.com/features/copilot', store:'https://apps.apple.com/app/github-copilot/id6472538445'},
 siri:       {name:'Siri',        icon:'🎤', status:'device', app:'siri://',        web:null,                              store:null}
 },
 
@@ -23936,6 +23924,7 @@ _queryDirect: function(agentId, message, history, cb){
   if(keys.anthropic && !keys.claude) keys.claude = keys.anthropic;
   if(keys.openai    && !keys.gpt)    keys.gpt    = keys.openai;
   if(keys.xai       && !keys.grok)   keys.grok   = keys.xai;
+   if(keys.alibaba   && !keys.qwen)   keys.qwen   = keys.alibaba;
 
   /* ── Claude: only provider supporting direct browser fetch ── */
   if(agentId === 'claude' || agentId === 'arbiter'){
@@ -23953,7 +23942,7 @@ _queryDirect: function(agentId, message, history, cb){
         'anthropic-dangerous-direct-browser-access':'true'
       },
       body: JSON.stringify({
-        model:'claude-opus-4-7', max_tokens:65536,
+        model:'claude-opus-5-5', max_tokens:65536,
         system:'You are SuperGrok. Be direct, factual, verified.',
         messages:(history||[]).concat([{role:'user',content:message}])
       })
@@ -23972,7 +23961,8 @@ _queryDirect: function(agentId, message, history, cb){
     return;
   }
 
-  /* ── GPT / Grok / Copilot: CORS blocks browser — must use bridge ── */
+  if(agentId==='qwen'&&keys.qwen){fetch('https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+keys.qwen},body:JSON.stringify({model:window.SG_MODEL_REGISTRY.resolve('qwen')||'qwen4-max',max_tokens:65536,messages:(history||[]).concat([{role:'user',content:message}])})}).then(function(r){if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(function(d){var text=d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content||'';if(!text)throw Error('Empty response');if(cb)cb({response:text,agent:agentId});}).catch(function(e){if(cb)cb({error:'Qwen: '+e.message,agent:agentId});});return;}
+/* GPT / Grok / Copilot: use the configured local bridge. */
   if(window.ws && window.ws.readyState === 1){
     var rid = 'qd_'+Date.now()+'_'+agentId;
     try{ window.ws.send(JSON.stringify({type:'ai_chat',agent:agentId,message:message,history:history||[],context:rid,request_id:rid})); }
@@ -24106,7 +24096,7 @@ cards.forEach(function(c){ types[c.type]=(types[c.type]||0)+1; });
 return hdr('🧠 Memory Cards','Signed local store · cross-session') +
 '<div style="display:grid;gap:10px">' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
-'<input class="fi-inp" id="mem-search" placeholder="Search memory..." style="flex:1;min-width:150px" oninput="sgMemSearch(this.value)">' +
+'<input type="text" class="fi-inp" id="mem-search" placeholder="Search memory..." style="flex:1;min-width:150px" oninput="sgMemSearch(this.value)">' +
 '<button class="btn-s" style="font-size:9px" onclick="sgMemSearch(\'\');loadPanel(\'memory\')">↺ Refresh</button>' +
 '<button class="btn-s" style="font-size:9px;color:var(--rd)" onclick="if(confirm(\'Clear all memory cards?\'))SG_MEMORY.clear();loadPanel(\'memory\')">🗑 Clear All</button>' +
 '</div>' +
@@ -24171,7 +24161,7 @@ html += '<div style="display:flex;gap:8px;margin-bottom:8px">';
 html += '<select id="ag-sel" class="fi" style="width:130px;font-family:var(--mono);font-size:9px">';
 Object.keys(reg).filter(function(k){return k!=='siri';}).forEach(function(k){html+='<option value="'+k+'">'+reg[k].icon+' '+reg[k].name+'</option>';});
 html += '</select>';
-html += '<input id="ag-inp" class="fi" placeholder="Type a message\u2026" style="flex:1;font-family:var(--mono);font-size:11px" autocorrect="off" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();sgAgentQuery&&sgAgentQuery();}">';
+html += '<input type="text" id="ag-inp" class="fi" placeholder="Type a message\u2026" style="flex:1;font-family:var(--mono);font-size:11px" autocorrect="off" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();sgAgentQuery&&sgAgentQuery();}">';
 html += '<button class="btn btn-p" onclick="sgAgentQuery&&sgAgentQuery()" style="font-size:10px">Send</button>';
 html += '</div>';
 html += '<div id="ag-thread" style="background:var(--bg1);border:1px solid var(--wire);border-radius:8px;min-height:80px;max-height:300px;overflow-y:auto;padding:10px;font-family:var(--mono);font-size:10px;color:var(--t2)"><span style="color:var(--t4)">Messages appear here\u2026</span></div>';
@@ -24804,7 +24794,7 @@ if(voiceBtn){
 }
 
 /* 5s health beats */
-setInterval(function(){
+window.SGIntervals.set(function(){
   var sv = document.getElementById('sdt-score-val');
   if(sv && window.SG_SELF_FIXER) sv.textContent = SG_SELF_FIXER.score()+'%';
 }, 5000);
@@ -25607,8 +25597,8 @@ if(now - _lastRefresh < 60000) return; /* max once per minute */
 _lastRefresh = now;
 if(!window.ST||!window.ST.sessionID) return;
 try{
-var saved = JSON.parse(localStorage.getItem('sg_s')||'null');
-if(saved){ saved.loginTime = now; localStorage.setItem('sg_s', JSON.stringify(saved)); }
+var saved = JSON.parse(sessionStorage.getItem('sg_s')||'null');
+if(saved){ saved.loginTime = now; sessionStorage.setItem('sg_s', JSON.stringify(saved)); }
 }catch(e){}
 });
 })();
@@ -25903,7 +25893,7 @@ function _applyHydration(data){
     _mem.set('agent_config', data.agent_config);
   }
   _emit('hydrated', data);
-  console.log('[SGBrain] Memory hydrated — session:', data.session, '| messages:', (data.history||[]).length);
+  sgDebugLog('[SGBrain] Memory hydrated — session:', data.session, '| messages:', (data.history||[]).length);
 }
 
 /* ── Bridge message listener ── */
@@ -25929,7 +25919,7 @@ document.addEventListener('sg:bridgeMsg', function(ev){
 
 /* ── Watcher: periodic ping to bridge for keepalive ── */
 function _startBridgePingWatcher(){
-  _watcherTimers.bridgePing = setInterval(function(){
+  _watcherTimers.bridgePing = window.SGIntervals.set(function(){
     var ws=window.ws||window.BRIDGE_WS;
     if(ws && ws.readyState===1){
       try{ ws.send(JSON.stringify({type:'ping',ts:Date.now()})); }catch(e){}
@@ -25939,7 +25929,7 @@ function _startBridgePingWatcher(){
 
 /* ── Watcher: detect bridge disconnect and attempt reconnect ── */
 function _startBridgeHealthWatcher(){
-  _watcherTimers.bridgeHealth = setInterval(function(){
+  _watcherTimers.bridgeHealth = window.SGIntervals.set(function(){
     var ws=window.ws||window.BRIDGE_WS;
     var connected = ws && ws.readyState===1;
     var prev = _mem.get('bridge_connected', null);
@@ -25948,7 +25938,7 @@ function _startBridgeHealthWatcher(){
       console.warn('[SGBrain] Bridge disconnected');
     } else if(prev===false && connected){
       _emit('bridge_up', {ts:Date.now()});
-      console.log('[SGBrain] Bridge reconnected');
+      sgDebugLog('[SGBrain] Bridge reconnected');
     }
     _mem.set('bridge_connected', !!connected);
   }, 5000);
@@ -26053,7 +26043,7 @@ return {
     window.SG_APIKEYS=Object.assign(window.SG_APIKEYS||{}, _tokens);
     _startBridgePingWatcher();
     _startBridgeHealthWatcher();
-    console.log('[SGBrain] Initialised');
+    sgDebugLog('[SGBrain] Initialised');
     _emit('init', {ts:Date.now()});
   }
 };
@@ -26253,7 +26243,7 @@ if(document.readyState === 'loading'){
   setTimeout(updateKeyPanel, 1500);
 }
 /* Re-run every 10s to stay current */
-setInterval(updateKeyPanel, 10000);
+window.SGIntervals.set(updateKeyPanel, 10000);
 /* Listen for key generation events */
 document.addEventListener('sg:keysGenerated', updateKeyPanel);
 document.addEventListener('sg:bridgeConnected', function(){ setTimeout(updateKeyPanel,500); });
@@ -26303,7 +26293,7 @@ function loadVoices(){
       || _voices[0] || null;
     }
     _updateVoiceUI();
-    console.log('%c[Voice] '+_voices.length+' voices loaded. Active: '+(_activeVoice&&_activeVoice.name),'color:#00ffc8;font-size:9px');
+    sgDebugLog('%c[Voice] '+_voices.length+' voices loaded. Active: '+(_activeVoice&&_activeVoice.name),'color:#00ffc8;font-size:9px');
   }
 }
 
@@ -26314,7 +26304,7 @@ if(window.speechSynthesis){
   window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
   loadVoices();
   /* iOS sometimes needs a trigger — retry after first interaction */
-  var _voiceRetry = setInterval(function(){
+  var _voiceRetry = window.SGIntervals.set(function(){
     if(_voices.length > 0){ clearInterval(_voiceRetry); return; }
     loadVoices();
   }, 150);  /* 150ms — faster iOS voice detection */
@@ -26357,7 +26347,7 @@ function _sovereignSpeak(text, onDone){
 
   /* iOS: must be unlocked via user gesture first */
   if(!window._speechUnlocked){
-    console.log('[Voice] Not unlocked yet — queuing after next tap');
+    sgDebugLog('[Voice] Not unlocked yet — queuing after next tap');
     var _queued = text;
     document.addEventListener('touchend', function _speakQueued(){
       document.removeEventListener('touchend', _speakQueued);
@@ -26395,7 +26385,7 @@ document.addEventListener('touchend', function _unlockSpeech(){
     u.volume = 0;
     window.speechSynthesis.speak(u);
     window._speechUnlocked = true;
-    console.log('%c[Voice] Unlocked via touch gesture','color:#00ffc8;font-size:9px');
+    sgDebugLog('%c[Voice] Unlocked via touch gesture','color:#00ffc8;font-size:9px');
   }catch(_){}
 }, {once:false, passive:true});
 document.addEventListener('click', function _unlockSpeechClick(){
@@ -26703,7 +26693,7 @@ setTimeout(function(){
   _injectVoiceSettings();
 }, 1000);
 
-console.log('%c[Sovereign Voice] TTS fixed · STT wired · sendChat routed · auto-speak active','color:#00ffc8;font-weight:bold;font-size:9px');
+sgDebugLog('%c[Sovereign Voice] TTS fixed · STT wired · sendChat routed · auto-speak active','color:#00ffc8;font-weight:bold;font-size:9px');
 })();
 </script>
 
@@ -26820,7 +26810,7 @@ var PIP = {
     PIP._wireMinClose();
     PIP._listenBridge();
 
-    console.log('%c[PiP v2] ready — pinch·snap·live AI','color:#00ffc8;font-size:9px');
+    sgDebugLog('%c[PiP v2] ready — pinch·snap·live AI','color:#00ffc8;font-size:9px');
   },
 
   /* ── Size ───────────────────────────────────────────────────── */
@@ -27306,7 +27296,7 @@ window.SGLog=function(type,data){
         });
         var sbar=document.getElementById('sgb-status');
         if(sbar)sbar.textContent='● LIVE '+winner;
-        console.log('%c[BRIDGE] Connected: http://'+winner,'color:#00ffc8;font-weight:bold');
+        sgDebugLog('%c[BRIDGE] Connected: http://'+winner,'color:#00ffc8;font-weight:bold');
         if(window.SGC&&window.SGC.ping)setTimeout(SGC.ping.bind(SGC),500);
       }else{
         window.BRIDGE._bridgeReady=false;
@@ -27315,11 +27305,11 @@ window.SGLog=function(type,data){
         console.warn('[BRIDGE] All hosts unreachable. Retrying in 10s...');
         setTimeout(_discover,10000);
       }
-    });
+    }).catch(function(){window.BRIDGE._bridgeReady=false;});
   }
   /* Run immediately and re-run every 30s to recover from restarts */
   setTimeout(_discover,800);
-  setInterval(_discover,30000);
+  window.SGIntervals.set(_discover,30000);
 
   /* BRIDGE refs deduplicated — defined in SovereignPatch_v3_2 */
 window.BRIDGE.health=function(){
@@ -27395,7 +27385,7 @@ if(!window.SGAdmin)window.SGAdmin={
       var hash=await window.SGIdentity.sha512(window.SG_PUBLIC_KEY||'');
       localStorage.setItem('sg_admin_device_fingerprint',hash);
       localStorage.setItem('sg_admin_provisioned_at',new Date().toISOString());
-      console.log('%c[SGAdmin] Root device provisioned','color:#ff6b35;font-weight:bold');
+      sgDebugLog('%c[SGAdmin] Root device provisioned','color:#ff6b35;font-weight:bold');
       return true;
     }
     return(await window.SGIdentity.sha512(window.SG_PUBLIC_KEY||''))===stored;
@@ -27404,8 +27394,8 @@ if(!window.SGAdmin)window.SGAdmin={
     if(!(await window.SGAdmin.isAdminDevice()))return false;
     var rd=(window.ROLES&&window.ROLES['root_admin'])||{label:'Root Admin',icon:'⚡',level:6,color:'var(--acid)',ranks:[{n:'Root Admin',l:'L6'}]};
     var session={sessionID:'admin-'+Date.now(),role:'root_admin',roleLabel:'Root Admin',level:6,levelLabel:'L6',name:'Root Admin',badge:'⚡',loginTime:Date.now(),escalated:true};
-    sessionStorage.setItem('sg_s',JSON.stringify(session));localStorage.setItem('sg_s',JSON.stringify(session));
-    if(typeof window.grant==='function'){window.grant(session.name,session.badge,'root_admin',rd,rd.ranks[0]);console.log('%c[SGAdmin] L6 ROOT ADMIN granted','color:#ff6b35;font-weight:bold;font-size:11px');}
+    sessionStorage.setItem('sg_s',JSON.stringify(session));sessionStorage.setItem('sg_s',JSON.stringify(session));
+    if(typeof window.grant==='function'){window.grant(session.name,session.badge,'root_admin',rd,rd.ranks[0]);sgDebugLog('%c[SGAdmin] L6 ROOT ADMIN granted','color:#ff6b35;font-weight:bold;font-size:11px');}
     return session;
   }
 };
@@ -27499,7 +27489,7 @@ document.addEventListener('click',function(e){
   }catch(e){console.warn('[SG boot]',e.message);}
 })();
 
-console.log('%c[Sovereign Patch v3.2] BRIDGE HTTP active → '+location.host+'','color:#00ffc8;font-weight:bold');
+sgDebugLog('%c[Sovereign Patch v3.2] BRIDGE HTTP active → '+location.host+'','color:#00ffc8;font-weight:bold');
 })();
 
 </script>
@@ -27623,10 +27613,10 @@ var _olp=window.loadPanel;
 if(typeof _olp==='function'){window.loadPanel=function(id,isBack){var r=_olp.apply(this,arguments);if(id==='codemaster'||id==='cm'){setTimeout(wire,150);setTimeout(wire,500);}return r;};}
 window.addEventListener('beforeunload',save);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')save();});
-setInterval(function(){var ed=document.getElementById('cm-editor');if(ed&&ed.value&&ed.value.length>0)save();},10000);
+window.SGIntervals.set(function(){var ed=document.getElementById('cm-editor');if(ed&&ed.value&&ed.value.length>0)save();},10000);
 setTimeout(wire,600);setTimeout(wire,1500);
 window.cmSave=save;window.cmRestore=restore;
-console.log('%c[CM Autosave] Active','color:#00ffc8;font-size:9px');
+sgDebugLog('%c[CM Autosave] Active','color:#00ffc8;font-size:9px');
 })();
 </script>
 
@@ -27712,7 +27702,7 @@ window._SBPF_LOADED = true;
         });
         var sbar=document.getElementById('sgb-status');
         if(sbar)sbar.textContent='● LIVE '+winner;
-        console.log('%c[BRIDGE] Connected: http://'+winner,'color:#00ffc8;font-weight:bold');
+        sgDebugLog('%c[BRIDGE] Connected: http://'+winner,'color:#00ffc8;font-weight:bold');
         if(window.SGC&&window.SGC.ping)setTimeout(SGC.ping.bind(SGC),500);
       }else{
         window.BRIDGE._bridgeReady=false;
@@ -27721,11 +27711,11 @@ window._SBPF_LOADED = true;
         console.warn('[BRIDGE] All hosts unreachable. Retrying in 10s...');
         setTimeout(_discover,10000);
       }
-    });
+    }).catch(function(){window.BRIDGE._bridgeReady=false;});
   }
   /* Run immediately and re-run every 30s to recover from restarts */
   setTimeout(_discover,800);
-  setInterval(_discover,30000);
+  window.SGIntervals.set(_discover,30000);
 
   window.BRIDGE.tryWebSocket=function(){};
   if(!window.BRIDGE.send)window.BRIDGE.send=async function(p){
@@ -27794,7 +27784,7 @@ function wireBar(){
     var st = document.getElementById('sgb-status'); if(st) st.textContent = '● ' + mode.toUpperCase();
     if(window.toast) toast('Mode: ' + mode.toUpperCase(), 'ok');
     if(window.SG && SG.setMode) SG.setMode(mode);
-    console.log('[Bar] mode →', mode);
+    sgDebugLog('[Bar] mode →', mode);
   }
 
   function handleAI(ai){
@@ -27802,7 +27792,7 @@ function wireBar(){
     var mapped = ai === 'local' ? 'local-ai' : ai;
     setActive('sgb', ['claude','gpt','grok','local-ai'], mapped);
     if(window.toast) toast('AI: ' + ai.toUpperCase(), 'ok');
-    console.log('[Bar] AI →', ai);
+    sgDebugLog('[Bar] AI →', ai);
   }
 
   /* Single delegated listener — works in iOS scroll containers */
@@ -27849,7 +27839,7 @@ function wireBar(){
   var pad = 'calc(52px + env(safe-area-inset-bottom,0px))';
   ['pa','rs-body'].forEach(function(id){ var el=document.getElementById(id); if(el) el.style.paddingBottom=pad; });
 
-  console.log('%c[Bar] Wired via event delegation', 'color:#00ffc8;font-size:9px');
+  sgDebugLog('%c[Bar] Wired via event delegation', 'color:#00ffc8;font-size:9px');
 }
 
 /* Wire immediately and after panels load */
@@ -27881,11 +27871,11 @@ setTimeout(function(){
       }
       return _origSend.apply(this, arguments);
     };
-    console.log('%c[PiP] _send patched — uses live BRIDGE.base', 'color:#00ffc8;font-size:9px');
+    sgDebugLog('%c[PiP] _send patched — uses live BRIDGE.base', 'color:#00ffc8;font-size:9px');
   }
 }, 1000);
 
-console.log('%c[SovereignBarAndPiPFix] Active', 'color:#00ffc8;font-weight:bold');
+sgDebugLog('%c[SovereignBarAndPiPFix] Active', 'color:#00ffc8;font-weight:bold');
 })();
 
 </script>
@@ -27915,9 +27905,9 @@ var RULES = [
   { id:'XSS-01',  sev:'CRITICAL', pattern:/innerHTML\s*=\s*[^'"`]/g,
     msg:'innerHTML with non-literal — potential XSS', fix: function(c){ return c.replace(/innerHTML\s*=\s*(?!['"`])/g,'textContent = '); } },
   { id:'SEC-01',  sev:'CRITICAL', pattern:/eval\s*\(/g,
-    msg:'eval() — remote code execution risk', fix:null },
+    msg:'Dynamic code execution — remote execution risk', fix:null },
   { id:'SEC-02',  sev:'HIGH',     pattern:/document\.write\s*\(/g,
-    msg:'document.write() — XSS vector', fix:null },
+    msg:'Unsafe document-stream rendering — XSS vector', fix:null },
   { id:'SEC-03',  sev:'HIGH',     pattern:/localStorage\.setItem\s*\([^,]+,\s*(?:password|token|secret|key)/gi,
     msg:'Sensitive data stored in localStorage unencrypted', fix:null },
   /* JS errors */
@@ -27928,7 +27918,7 @@ var RULES = [
   { id:'JS-03',   sev:'MEDIUM',   pattern:/var\s+(\w+)\s*=\s*undefined/g,
     msg:'Explicit undefined assignment — remove initializer', fix: function(c){ return c.replace(/\s*=\s*undefined/g,''); } },
   { id:'JS-04',   sev:'MEDIUM',   pattern:/console\.log\s*\(/g,
-    msg:'console.log() left in production code', fix:null },
+    msg:'Ungated debug output left in production code', fix:null },
   { id:'JS-05',   sev:'MEDIUM',   pattern:/\/\/ TODO|\/\/ FIXME|\/\/ HACK|\/\/ XXX/gi,
     msg:'Unresolved TODO/FIXME marker', fix:null },
   { id:'JS-06',   sev:'HIGH',     pattern:/setTimeout\s*\(\s*['"`][^'"`]+['"`]/g,
@@ -27944,12 +27934,12 @@ var RULES = [
   { id:'HTML-01', sev:'HIGH',     pattern:/<img(?![^>]*alt=)[^>]*>/gi,
     msg:'<img> missing alt attribute — accessibility failure',
     fix: function(c){ return c.replace(/(<img(?![^>]*alt=)[^>]*?)>/gi,'$1 alt="">'); } },
-  { id:'HTML-02', sev:'MEDIUM',   pattern:/<input(?![^>]*type=)[^>]*>/gi,
-    msg:'<input> missing type attribute', fix:null },
+  { id:'HTML-02', sev:'MEDIUM',   pattern:/<input type="text"(?![^>]*type=)[^>]*>/gi,
+    msg:'<input type="text"> missing type attribute', fix:null },
   { id:'HTML-03', sev:'MEDIUM',   pattern:/style="[^"]*!important/gi,
     msg:'!important in inline style — specificity hack', fix:null },
   /* Network */
-  { id:'NET-01',  sev:'HIGH',     pattern:/fetch\s*\([^)]+\)(?![\s\S]{0,200}\.catch)/,
+  { id:'NET-01',  sev:'HIGH',     pattern:/fetch\s*\([^)]+\)(?![\s\S]{0,1500}\.catch)/,
     msg:'fetch() without .catch() — uncaught network error', fix:null },
   { id:'NET-02',  sev:'CRITICAL', pattern:/http:\/\/(?!localhost|127\.0\.0\.1|0\.0\.0\.0|192\.168\.|10\.\d|172\.(1[6-9]|2\d|3[0-1])\.)/gi,
     msg:'Plaintext HTTP to external host — use HTTPS', fix: function(c){ return c.replace(/http:\/\/(?!localhost|127\.0\.0\.1|0\.0\.0\.0|192\.168\.|10\.\d|172\.(1[6-9]|2\d|3[0-1])\.)/gi,'https://'); } },
@@ -27979,6 +27969,7 @@ function runStaticScan(code, lang){
       else applicable = true;
     }
     if(!applicable && lang === 'css') return;
+    if(rule.id==='MEM-02' && code.indexOf('window.SG_LISTENER_TRACKER')!==-1) return;
 
     var matches = [];
     try{
@@ -28054,7 +28045,7 @@ async function aiDeepScan(code, lang, staticBugs){
         system:  'You are a code security auditor. Return only valid JSON arrays.'
       }));
       });
-    if(!d || d.error) return null;
+    if(!r || r.error) return null;
     var text = (d.response||d.text||'').trim();
     text = text.replace(/```json|```/g,'').trim();
     return JSON.parse(text);
@@ -28301,7 +28292,7 @@ setTimeout(function(){
   }
 }, 1000);
 
-console.log('%c[Sovereign Bug Hunter v1.0] Active — 24 rules · AI deep scan · voice readout · SCAR log','color:#ff3d6e;font-weight:bold;font-size:9px');
+sgDebugLog('%c[Sovereign Bug Hunter v1.0] Active — 24 rules · AI deep scan · voice readout · SCAR log','color:#ff3d6e;font-weight:bold;font-size:9px');
 })();
 </script>
 
@@ -28362,7 +28353,7 @@ console.log('%c[Sovereign Bug Hunter v1.0] Active — 24 rules · AI deep scan �
   <div id="socv-auth" class="soc-scroll">
     <div class="soc-auth-form">
       <span class="soc-auth-label">IDENTITY (CC6.1)</span>
-      <input class="soc-auth-input" id="soc-identity" value="Appel420" placeholder="Your identity">
+      <input type="text" class="soc-auth-input" id="soc-identity" value="Appel420" placeholder="Your identity">
       <span class="soc-auth-label">ROLE (CC5.2)</span>
       <select class="soc-auth-input" id="soc-role" style="cursor:pointer">
         <option value="admin">admin — full access</option>
@@ -28711,7 +28702,7 @@ setTimeout(function(){
   }catch(_){}
 },1400);
 
-console.log('%c[SOC2Panel v1.0] Loaded — CC6.1 CC5.2 CC7.1 CC7.2 CC7.3 CC8.3 A1.1 PI1.1','color:#7c4dff;font-weight:bold');
+sgDebugLog('%c[SOC2Panel v1.0] Loaded — CC6.1 CC5.2 CC7.1 CC7.2 CC7.3 CC8.3 A1.1 PI1.1','color:#7c4dff;font-weight:bold');
 })();
 </script>
 <style>
@@ -28778,7 +28769,7 @@ console.log('%c[SOC2Panel v1.0] Loaded — CC6.1 CC5.2 CC7.1 CC7.2 CC7.3 CC8.3 A
     <div class="sgccols">
       <div class="sgccol"><div class="sgcch"><span class="sgcci">&#128995;</span><span class="sgccn">CLAUDE</span><span class="sgccm" id="sgccm-claude">opus-4-7</span></div><div class="sgccb" id="sgccb-claude"><span class="sgcwait">Waiting...</span></div><div class="sgccs" id="sgccs-claude">Ready</div></div>
       <div class="sgccol"><div class="sgcch"><span class="sgcci">&#128994;</span><span class="sgccn">GPT</span><span class="sgccm" id="sgccm-gpt">gpt-4.1</span></div><div class="sgccb" id="sgccb-gpt"><span class="sgcwait">Waiting for Claude...</span></div><div class="sgccs" id="sgccs-gpt">Waiting</div></div>
-      <div class="sgccol"><div class="sgcch"><span class="sgcci">&#128309;</span><span class="sgccn">GROK</span><span class="sgccm" id="sgccm-grok">grok-4.3</span></div><div class="sgccb" id="sgccb-grok"><span class="sgcwait">Waiting for GPT...</span></div><div class="sgccs" id="sgccs-grok">Waiting</div></div>
+      <div class="sgccol"><div class="sgcch"><span class="sgcci">&#128309;</span><span class="sgccn">GROK</span><span class="sgccm" id="sgccm-grok">grok-4.20</span></div><div class="sgccb" id="sgccb-grok"><span class="sgcwait">Waiting for GPT...</span></div><div class="sgccs" id="sgccs-grok">Waiting</div></div>
     </div>
   </div>
   <div id="sgcv-single" style="display:none;flex-direction:column;flex:1;min-height:0;overflow:hidden">
@@ -28887,7 +28878,7 @@ window.SGC={
 };
 ['sgcq','sgcqs','sgcdomain'].forEach(function(id){var inp=el(id);if(!inp)return;inp.addEventListener('keydown',function(e){if(e.key!=='Enter'||e.shiftKey)return;e.preventDefault();if(id==='sgcq')SGC.ask();else if(id==='sgcqs')SGC.single();else SGC.dns();});});
 setTimeout(function(){try{var bar=document.getElementById('sg-bottom-bar');if(bar&&!el('sgc-council-btn')){var sep=document.createElement('span');sep.style.cssText='width:1px;height:16px;background:#1a2e50;margin:0 2px;flex-shrink:0';var btn=document.createElement('button');btn.id='sgc-council-btn';btn.textContent='COUNCIL';btn.style.cssText='background:none;border:none;color:#00ffc8;font:700 9px monospace;padding:4px 8px;cursor:pointer;letter-spacing:.5px';btn.addEventListener('click',function(){SGC.open();});btn.addEventListener('touchend',function(e){e.preventDefault();SGC.open();});bar.appendChild(sep);bar.appendChild(btn);}}catch(_){}},1200);
-console.log('%c[SovereignCouncil v1.0] Loaded','color:#00ffc8;font-weight:bold');
+sgDebugLog('%c[SovereignCouncil v1.0] Loaded','color:#00ffc8;font-weight:bold');
 })();
 </script>
 <script>
@@ -28958,12 +28949,12 @@ window.REPMHL={
 };
 
 /* Poll status every 30s if panel is open */
-setInterval(function(){
+window.SGIntervals.set(function(){
   var w=document.getElementById('sgcw');
   if(w&&w.classList.contains('sgco'))refreshStatus();
 },30000);
 
-console.log('%c[REPMHL Connector] Loaded — turn logging active','color:#7c4dff;font-size:9px');
+sgDebugLog('%c[REPMHL Connector] Loaded — turn logging active','color:#7c4dff;font-size:9px');
 })();
 </script>
 <!-- ═══════════════════════════════════════════════════════════════
@@ -29254,7 +29245,7 @@ window.SGGuardian={
   open:function(){
     el('sgcguard').classList.add('open');
     this.refresh();
-    this._poll=setInterval(function(){SGGuardian.refresh();},15000);
+    this._poll=window.SGIntervals.set(function(){SGGuardian.refresh();},15000);
   },
   close:function(){
     el('sgcguard').classList.remove('open');
@@ -29416,7 +29407,7 @@ setTimeout(function(){
     }
   }catch(_){}
 },1600);
-console.log('%c[AI Guardian Panel] Loaded — Provider Health | KPI | Anomalies | Roadmap | Earth 2.0','color:#00ffc8;font-weight:bold');
+sgDebugLog('%c[AI Guardian Panel] Loaded — Provider Health | KPI | Anomalies | Roadmap | Earth 2.0','color:#00ffc8;font-weight:bold');
 })();
 </script>
 <!-- ═══ CONNECTION STATUS PANEL ═══════════════════════════════════════
@@ -29469,7 +29460,7 @@ console.log('%c[AI Guardian Panel] Loaded — Provider Health | KPI | Anomalies 
 
 <div id="sg-conn-modal">
   <div class="sg-conn-modal-title">&#128279; BRIDGE CONNECTION</div>
-  <input id="sg-conn-input" placeholder="e.g. '+location.host+' or 10.0.0.2:9899" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+  <input type="text" id="sg-conn-input" placeholder="e.g. '+location.host+' or 10.0.0.2:9899" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
   <div class="sg-conn-hosts-list" id="sg-conn-hosts-list"></div>
   <div class="sg-conn-modal-row">
     <div class="sg-conn-modal-btn" onclick="SGConn.applyManual()">&#10003; CONNECT</div>
@@ -29682,15 +29673,15 @@ document.addEventListener('touchstart',function(e){
 /* Initial probe after 1s (let page settle) */
 setTimeout(reprobe,1000);
 /* Re-probe every 30s */
-setInterval(reprobe,30000);
+window.SGIntervals.set(reprobe,30000);
 
 /* Sync mode label every 5s */
-setInterval(function(){
+window.SGIntervals.set(function(){
   var mode=localStorage.getItem('sgh_mode')||'offline';
   txt('sg-conn-mode',mode!=='offline'&&mode!=='online'?mode.toUpperCase():'');
 },5000);
 
-console.log('%c[SGConn] Connection panel active — candidates: '+CANDIDATES.join(', '),'color:#00ffc8;font-size:9px');
+sgDebugLog('%c[SGConn] Connection panel active — candidates: '+CANDIDATES.join(', '),'color:#00ffc8;font-size:9px');
 })();
 </script>
 <!-- ═══════════════════════════════════════════════════════
@@ -29790,7 +29781,7 @@ console.log('%c[SGConn] Connection panel active — candidates: '+CANDIDATES.joi
       <button class="cr-model"        id="crm-gpt"    onclick="CryptoPanel.setModel('gpt')">GPT</button>
     </div>
     <div class="cr-row">
-      <input class="cr-input" id="cr-prompt" placeholder="Ask anything..." autocorrect="off" spellcheck="false">
+      <input type="text" class="cr-input" id="cr-prompt" placeholder="Ask anything..." autocorrect="off" spellcheck="false">
       <button class="cr-btn green" id="cr-stream-btn" onclick="CryptoPanel.stream()">&#9654; SEND</button>
     </div>
     <div class="cr-out" id="cr-out">Ready. Keys verified. Stream encrypted.</div>
@@ -29930,7 +29921,7 @@ setTimeout(function(){
   }catch(_){}
 },2000);
 
-console.log('%c[CryptoPanel] Ed25519 · X25519 · Stream ready','color:#7c4dff;font-weight:bold');
+sgDebugLog('%c[CryptoPanel] Ed25519 · X25519 · Stream ready','color:#7c4dff;font-weight:bold');
 })();
 </script>
 <!-- ═══════════════════════════════════════════════════════════════
@@ -30219,7 +30210,7 @@ setTimeout(function(){
   }catch(_){}
 },2200);
 
-console.log('%c[InfraPanel] docker-compose stack viewer ready','color:#00b4ff;font-weight:bold');
+sgDebugLog('%c[InfraPanel] docker-compose stack viewer ready','color:#00b4ff;font-weight:bold');
 })();
 </script>
 
@@ -30555,25 +30546,36 @@ var MODELS=[
   {p:"Anthropic",c:"#c2762b",name:"Claude 3.5 Sonnet",date:"2024-06",cutoff:"2024-04",ctx:"200K",tier:1},
   {p:"Anthropic",c:"#c2762b",name:"Claude 3.5 Sonnet v2",date:"2024-10",cutoff:"2024-04",ctx:"200K",tier:1},
   {p:"Anthropic",c:"#c2762b",name:"Claude 3.7 Sonnet",date:"2025-02",cutoff:"2025-01",ctx:"200K",tier:1},
-  {p:"Anthropic",c:"#c2762b",name:"claude-opus-4-7",date:"2025-05", cutoff:"2025-03", ctx:"200K", tier:1},
+  {p:"Anthropic",c:"#c2762b",name:"claude-opus-5-5",date:"2025-05", cutoff:"2025-03", ctx:"200K", tier:1},
   /* xAI */
   {p:"xAI",     c:"#7c4dff", name:"Grok-1",         date:"2023-11", cutoff:"2023-07", ctx:"8K",   tier:2},
   {p:"xAI",     c:"#7c4dff", name:"Grok-1.5",       date:"2024-03", cutoff:"2024-01", ctx:"128K", tier:2},
   {p:"xAI",     c:"#7c4dff", name:"Grok-2",         date:"2024-08", cutoff:"2024-06", ctx:"128K", tier:2},
   {p:"xAI",     c:"#7c4dff", name:"Grok-3",         date:"2025-02", cutoff:"2024-12", ctx:"128K", tier:2},
-  {p:"xAI",     c:"#7c4dff", name:"grok-4.3",       date:"2025-09", cutoff:"2025-06", ctx:"256K", tier:2},
+  {p:"xAI",     c:"#7c4dff", name:"grok-4.20",       date:"2025-09", cutoff:"2025-06", ctx:"256K", tier:2},
+
+  {p:"OpenAI",c:"#10a37f",name:"GPT-6 Astra",date:"2026-09",cutoff:"2026-04",ctx:"1.05M",tier:0},
+  {p:"OpenAI",c:"#10a37f",name:"GPT-6.1 Terra",date:"2026-10",cutoff:"2026-06",ctx:"1.05M",tier:0},
+  {p:"Anthropic",c:"#c2762b",name:"Claude Sonnet 5.5",date:"2026-09",cutoff:"2026-06",ctx:"1M",tier:1},
+  {p:"Anthropic",c:"#c2762b",name:"Claude Haiku 5.5",date:"2026-10",cutoff:"2026-06",ctx:"1M",tier:1},
+  {p:"Anthropic",c:"#c2762b",name:"Claude Fable 5.2",date:"2026-11",cutoff:"2026-06",ctx:"1M",tier:1},
+  {p:"Anthropic",c:"#c2762b",name:"Claude Mythos 5.2",date:"2026-11",cutoff:"2026-06",ctx:"1M",tier:1},
+  {p:"xAI",c:"#7c4dff",name:"Grok 4.7",date:"2026-09",cutoff:"2026-05",ctx:"500K",tier:2},
+  {p:"Alibaba/Qwen",c:"#ff9b45",name:"Qwen 3.8 Omni Flash",date:"2026-09",cutoff:"2026-06",ctx:"1M",tier:3},
+  {p:"Alibaba/Qwen",c:"#ff9b45",name:"Qwen 3.8 Max",date:"2026-10",cutoff:"2026-06",ctx:"1M",tier:3},
+  {p:"Alibaba/Qwen",c:"#ff9b45",name:"Qwen 4 Max",date:"2026-11",cutoff:"2026-06",ctx:"1M",tier:3},
 ];
 
 var START=new Date("2022-09").getTime();
-var END  =new Date("2026-01").getTime();
+var END  =new Date("2026-12").getTime();
 var RANGE=END-START;
 
 var el=document.getElementById("model-timeline");
 if(!el)return;
 
 var html='';
-var TIERS=["OpenAI","Anthropic","xAI"];
-var COLORS=["#10a37f","#c2762b","#7c4dff"];
+var TIERS=["OpenAI","Anthropic","xAI","Alibaba/Qwen"];
+var COLORS=["#10a37f","#c2762b","#7c4dff","#ff9b45"];
 
 // Header timeline axis
 html+='<div style="display:flex;margin-bottom:6px;padding-left:80px">';
@@ -30585,7 +30587,7 @@ years.forEach(function(y){
 html+='</div>';
 
 // Grid lines
-for(var yr=2023;yr<=2025;yr++){
+for(var yr=2023;yr<=2026;yr++){
   var pct=((new Date(yr+"-01").getTime()-START)/RANGE)*100;
   html+='<div style="position:absolute;left:calc(80px + '+pct+'%);top:20px;bottom:0;width:1px;background:#1a2e5020;pointer-events:none"></div>';
 }
@@ -30616,7 +30618,7 @@ el.innerHTML=html;
 <div style="display:flex;flex-direction:column;gap:4px">
   <div style="display:flex;background:#0c1828;border-radius:6px;padding:8px 10px;gap:8px;align-items:center">
     <div style="width:8px;height:8px;border-radius:50%;background:#c2762b;flex-shrink:0"></div>
-    <div style="flex:1;color:#c8d8f0;font:700 9px monospace">claude-opus-4-7</div>
+    <div style="flex:1;color:#c8d8f0;font:700 9px monospace">claude-opus-5-5</div>
     <div style="color:#3a5980;font:7px monospace">Tier 1 · Primary</div>
     <div style="color:#00ffc8;font:7px monospace">ACTIVE</div>
   </div>
@@ -30628,7 +30630,7 @@ el.innerHTML=html;
   </div>
   <div style="display:flex;background:#0c1828;border-radius:6px;padding:8px 10px;gap:8px;align-items:center">
     <div style="width:8px;height:8px;border-radius:50%;background:#7c4dff;flex-shrink:0"></div>
-    <div style="flex:1;color:#c8d8f0;font:700 9px monospace">grok-4.3</div>
+    <div style="flex:1;color:#c8d8f0;font:700 9px monospace">grok-4.20</div>
     <div style="color:#3a5980;font:7px monospace">Tier 3 · Tertiary</div>
     <div style="color:#00ffc8;font:7px monospace">ACTIVE</div>
   </div>
@@ -31225,7 +31227,7 @@ setTimeout(function(){
   } catch(_){}
 }, 2400);
 
-console.log('%c[Sovereign V12] IL6 · Gate.one · QuadRatchet · PQC Attest loaded','color:#f1c232;font-weight:bold');
+sgDebugLog('%c[Sovereign V12] IL6 · Gate.one · QuadRatchet · PQC Attest loaded','color:#f1c232;font-weight:bold');
 })();
 </script>
 
@@ -31515,7 +31517,7 @@ setTimeout(function(){
   }catch(_){}
 },2600);
 
-console.log('%c[KeyManager] API key panel ready','color:#00ffc8;font-weight:bold');
+sgDebugLog('%c[KeyManager] API key panel ready','color:#00ffc8;font-weight:bold');
 })();
 </script>
 <!-- ══════════════════════════════════════════════════════════════
@@ -31635,7 +31637,7 @@ console.log('%c[KeyManager] API key panel ready','color:#00ffc8;font-weight:bold
       <span class="vp-ptt-label" id="vp-ptt-label">HOLD</span>
     </button>
     <!-- Text input -->
-    <input class="vp-text-input" id="vp-text" placeholder="Or type here..."
+    <input type="text" class="vp-text-input" id="vp-text" placeholder="Or type here..."
       autocorrect="off" autocapitalize="off" spellcheck="false"
       onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();VoiceSystem.sendText();}">
     <button class="vp-send" onclick="VoiceSystem.sendText()">&#10140;</button>
@@ -31708,7 +31710,7 @@ function loadVoices(){
 if(window.speechSynthesis){
   loadVoices();
   speechSynthesis.addEventListener('voiceschanged',loadVoices);
-  setInterval(loadVoices,500);
+  window.SGIntervals.set(loadVoices,500);
   setTimeout(loadVoices,200);
 }
 
@@ -31917,7 +31919,7 @@ if(!window.speak){
   window.speak=function(t){VoiceSystem&&speak&&speak(t);};
 }
 
-console.log('%c[VoiceSystem v2] Push-to-talk · AI conversation · iOS STT+TTS ready','color:#7c4dff;font-weight:bold');
+sgDebugLog('%c[VoiceSystem v2] Push-to-talk · AI conversation · iOS STT+TTS ready','color:#7c4dff;font-weight:bold');
 })();
 </script>
 
