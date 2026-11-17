@@ -207,7 +207,7 @@ function _safeXhrOpen(xhr,method,url){
 </script>
 
 
-<title>SUPERGROK 4.2 — Enterprise</title>
+<title>DevAssist420 4.2 — Enterprise</title>
 <!-- ZERO GOOGLE: system fonts only -->
 <style>
 :root{
@@ -513,7 +513,7 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="SuperGrok">
+<meta name="apple-mobile-web-app-title" content="DevAssist420">
 <script>
 /* ══════════════════════════════════════════════════════════════════
    SOVEREIGN PORT DISCOVERY — runs before everything else
@@ -679,8 +679,8 @@ setInterval(function(){
 // Generate and inject PWA manifest dynamically
 (function(){
   var manifest = {
-    "name": "SuperGrok Sovereign Dashboard",
-    "short_name": "SuperGrok",
+    "name": "DevAssist420 Sovereign Dashboard",
+    "short_name": "DevAssist420",
     "description": "Sovereign AI multi-agent enterprise dashboard",
     "start_url": "./",
     "display": "standalone",
@@ -1242,7 +1242,7 @@ if(typeof window.sg!=='function')window.sg=function(fn){try{fn();}catch(e){conso
   </div>
   <!-- Bridge status bar — no auth bypass here -->
   <div id="rs-admin-bar" style="background:rgba(0,255,200,.04);border-bottom:1px solid rgba(0,255,200,.1);padding:8px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-    <span style="font-family:var(--mono);font-size:8px;color:var(--t3);letter-spacing:1px">SUPERGROK v119 PRODUCTION</span>
+    <span style="font-family:var(--mono);font-size:8px;color:var(--t3);letter-spacing:1px">DevAssist420 v119 PRODUCTION</span>
     <div style="flex:1"></div>
     <div id="rs-kc-status" style="font-family:var(--mono);font-size:8px;color:var(--t3)">SSO: checking…</div>
     <button onclick="window._SG_BRIDGE_STATUS&&window._SG_BRIDGE_STATUS.reconnect()" style="background:var(--bg2);border:1px solid var(--wire);color:var(--t2);font-family:var(--mono);font-size:8px;padding:4px 10px;border-radius:5px;cursor:pointer">&#9889; Connect Bridge</button>
@@ -1701,7 +1701,7 @@ if (!window.ST) window.ST = {};
 var ST = window.ST;
 
 // ═══════════════════════════════════════════════════════════════════════
-// SUPERGROK 4.2 ENTERPRISE PATCH v3.0
+// DevAssist420 4.2 ENTERPRISE PATCH v3.0
 // - IndexedDB persistent user vault (never locked out)
 // - Role-specific credential verification (EMT cert, bar numbers, etc.)
 // - Real voice engine: Web Speech API + Piper TTS (offline, no cloud)
@@ -2240,7 +2240,7 @@ window.renderVoicePanel = function(){
           style="width:100%;accent-color:var(--cy)"
           oninput="voicePitch=parseFloat(this.value);document.getElementById('pitchVal').textContent=voicePitch.toFixed(1)">
       </div>
-      <button class="btn-s" style="width:auto;padding:7px 12px;margin-right:6px" onclick="speak('Testing voice '+((ACTIVE_VOICE && ACTIVE_VOICE.name)||'default')+'. SuperGrok 4.2 Bridge online.')">🔊 Test</button>
+      <button class="btn-s" style="width:auto;padding:7px 12px;margin-right:6px" onclick="speak('Testing voice '+((ACTIVE_VOICE && ACTIVE_VOICE.name)||'default')+'. DevAssist420 4.2 Bridge online.')">🔊 Test</button>
       <button class="btn-p" style="width:auto;padding:7px 14px" onclick="saveVoicePrefs()">💾 Save to Device</button>
     </div>
     <div class="card"><div class="card-t"><div class="ctd"></div>VOICE ENGINE — PIPER TTS (ON-DEVICE)</div>
@@ -2545,7 +2545,7 @@ window.renderDash = function(){
     }
   }, 30000);
 
-  console.log('%c✅ SuperGrok Enterprise Patch v3.0 loaded','color:#00d4ff;font-weight:bold;font-size:12px');
+  console.log('%c✅ DevAssist420 Enterprise Patch v3.0 loaded','color:#00d4ff;font-weight:bold;font-size:12px');
   console.log('%c📱 IndexedDB vault ready · 🎤 '+ALL_VOICES.length+' voices · ⚡ Port 9897 bridge active','color:#888;font-size:10px');
 })();
 
@@ -2574,7 +2574,7 @@ window.ALL_VOICES = ALL_VOICES;
 try {
 
 // ═══════════════════════════════════════════════════════════════════
-// SUPERGROK v82 — PRODUCTION
+// DevAssist420 v82 — PRODUCTION
 // Piper TTS · Keycloak · Merkle · Killswitch · DDQ · IDS · LinearCard
 // Dual-mode (voice+text) · Quiet mode · GitHub OAuth · Port config
 // AirDrop/local file transfer · Zero ElevenLabs · Zero cloud TTS
@@ -2942,7 +2942,7 @@ var MicInput = {
 // ─── 5. KEYCLOAK PERSISTENCE ─────────────────────────────────────────
 var KC = {
   url: localStorage.getItem('kc_url') || 'http://localhost:8080',
-  realm: localStorage.getItem('kc_realm') || 'supergrok',
+  realm: localStorage.getItem('kc_realm') || 'DevAssist420',
   clientId: 'supergrok-dashboard',
   token: null,
   refreshToken: null,
@@ -3191,7 +3191,7 @@ var MerkleAudit = {
 
   exportProof: function() {
     var lines = [
-      'SUPERGROK MERKLE AUDIT PROOF',
+      'DevAssist420 MERKLE AUDIT PROOF',
       '='.repeat(60),
       'Root: ' + MerkleAudit.computeRoot(),
       'Leaves: ' + MerkleAudit.leaves.length,
@@ -3515,7 +3515,7 @@ window.renderBridgeConfig = function() {
     '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
     '<button class="btn-p" style="font-size:8px;padding:7px 12px" onclick="PiperTTS.connect();toast(\'Reconnecting...\',\'\')">Reconnect Bridge</button>' +
     '<button class="btn-s" style="font-size:8px;padding:7px 12px" onclick="PiperTTS.ws&&PiperTTS.ws.send(JSON.stringify({type:\'ping\'}));toast(\'Ping sent\',\'\')">Ping</button>' +
-    '<button class="btn-s" style="font-size:8px;padding:7px 12px" onclick="speak(\'Bridge test. SuperGrok voice is live.\')">Test Voice</button>' +
+    '<button class="btn-s" style="font-size:8px;padding:7px 12px" onclick="speak(\'Bridge test. DevAssist420 voice is live.\')">Test Voice</button>' +
     '</div>' +
     '<div style="margin-top:8px;padding:6px;background:rgba(0,0,0,.3);border-radius:5px;font-family:var(--mono);font-size:6.5px;color:var(--mu)">' +
     'AirPlay: set host to your Mac IP + port 7000  |  LAN: device IP + 9898  |  Tailscale: 100.x.x.x + 9898' +
@@ -3574,7 +3574,7 @@ window.renderGitHub = function() {
     (connected ?
       '<div style="font-family:var(--mono);font-size:8px;color:var(--gn);margin-bottom:8px">Connected as: ' + GitHub.user + '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-      '<button class="btn-p" style="font-size:8px;padding:6px 12px" onclick="var r=prompt(\'Repo name:\');var b=prompt(\'Branch:\',\'main\');var m=prompt(\'Commit message:\',\'Update via SuperGrok\');if(r&&b&&m)GitHub.push(r,b,m,[{path:\'supergrok-audit.log\',content:(ST&&ST.audit?ST.audit:[]).map(function(e){return JSON.stringify(e);}).join(\'\\n\')}])">Push Audit Log</button>' +
+      '<button class="btn-p" style="font-size:8px;padding:6px 12px" onclick="var r=prompt(\'Repo name:\');var b=prompt(\'Branch:\',\'main\');var m=prompt(\'Commit message:\',\'Update via DevAssist420\');if(r&&b&&m)GitHub.push(r,b,m,[{path:\'supergrok-audit.log\',content:(ST&&ST.audit?ST.audit:[]).map(function(e){return JSON.stringify(e);}).join(\'\\n\')}])">Push Audit Log</button>' +
       '<button class="btn-s" style="font-size:8px;padding:6px 12px" onclick="GitHub.apiCall(\'/user\',{},function(e,d){if(d)toast(\'GH: \'+d.login+\' repos:\'+d.public_repos,\'ok\');})">Check Repos</button>' +
       '<button class="btn-s" style="font-size:8px;padding:6px 12px;color:var(--rd)" onclick="GitHub.token=null;GitHub.user=null;localStorage.removeItem(\'gh_user\');toast(\'GH disconnected\',\'\')">Disconnect</button>' +
       '</div>' :
@@ -3615,7 +3615,7 @@ window.renderKeycloakPanel = function() {
       '</div>' :
       '<div style="display:flex;flex-direction:column;gap:6px">' +
       '<input id="kcUrl" placeholder="Keycloak URL (e.g. http://localhost:8080)" value="' + KC.url + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px" onchange="KC.url=this.value;localStorage.setItem(\'kc_url\',this.value)">' +
-      '<input id="kcRealm" placeholder="Realm (default: supergrok)" value="' + KC.realm + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px" onchange="KC.realm=this.value;localStorage.setItem(\'kc_realm\',this.value)">' +
+      '<input id="kcRealm" placeholder="Realm (default: DevAssist420)" value="' + KC.realm + '" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px" onchange="KC.realm=this.value;localStorage.setItem(\'kc_realm\',this.value)">' +
       '<input id="kcUser" placeholder="Username" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
       '<input id="kcPass" type="password" placeholder="Password" style="padding:7px 10px;background:var(--sf2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);font-family:var(--mono);font-size:8px">' +
       '<button class="btn-p" style="font-size:8px;padding:7px" onclick="KC.login(document.getElementById(\'kcUser\').value,document.getElementById(\'kcPass\').value,function(r){toast(r.ok?\'KC authenticated\':r.offline?\'KC offline — local auth\':\'KC error: \'+r.error,r.ok?\'ok\':\'\');if(r.ok)loadPanel(\'keycloak\');})">Authenticate</button>' +
@@ -4098,7 +4098,7 @@ window.exportAgentSession = function(){
   var sig = (document.getElementById('agentSig')||{}).textContent||'';
   var prompt = (document.getElementById('agentPrompt')||{}).value||'';
   var ts = new Date().toISOString();
-  var content = '// SUPERGROK AGENT SESSION EXPORT\n// Exported: '+ts+'\n// Signature: '+sig+'\n\n// PROMPT:\n'+prompt+'\n\n// OUTPUT:\n'+out;
+  var content = '// DevAssist420 AGENT SESSION EXPORT\n// Exported: '+ts+'\n// Signature: '+sig+'\n\n// PROMPT:\n'+prompt+'\n\n// OUTPUT:\n'+out;
   var blob = new Blob([content],{type:'text/plain'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -4164,7 +4164,7 @@ if (hdr) hdr.appendChild(qBtn);
 }
 }, 300);
 
-console.log('%c SuperGrok v119 PRODUCTION — Native WebCrypto · No CDN · Air-Gap Safe', 'color:#10b981;font-weight:bold');
+console.log('%c DevAssist420 v119 PRODUCTION — Native WebCrypto · No CDN · Air-Gap Safe', 'color:#10b981;font-weight:bold');
 console.log('%c Piper+KC+Merkle+Killswitch+DDQ+IDS+LinearCard+GitHub+BridgeCFG+QuietMode', 'color:#6b7280');
 })();
 
@@ -4909,7 +4909,7 @@ window.SGCrypto = (function(){
     exportProof: async function(){
       var root = await this.computeRoot();
       var last = this.signedRoots.length ? this.signedRoots[this.signedRoots.length-1] : null;
-      var lines = ['SUPERGROK MERKLE PROOF v3.0','Engine: SHA-512 WebCrypto (Secure Enclave)','Root: '+root,'Leaves: '+this.leaves.length];
+      var lines = ['DevAssist420 MERKLE PROOF v3.0','Engine: SHA-512 WebCrypto (Secure Enclave)','Root: '+root,'Leaves: '+this.leaves.length];
       if(last) lines.push('Sig: '+last.sig.sig.slice(0,48)+'...  alg: '+last.sig.alg);
       this.leaves.forEach(function(h,i){lines.push((i+1)+': '+h);});
       var a=document.createElement('a');
@@ -4940,7 +4940,7 @@ console.log('%c[SG_CRYPTO] ✅ Ready — SHA-512·AES-GCM·Merkle·PBKDF2 armed'
 try {
 
 /* ═══════════════════════════════════════════════════════════════
-   SUPERGROK PRIVACY SHIELD v1.0 — "The Condom"
+   DevAssist420 PRIVACY SHIELD v1.0 — "The Condom"
    Every external request, every tracker, every fingerprinter
    goes through this layer first. Clean, sovereign, protected.
    User browses freely. Nothing sticks. No freckle counted.
@@ -5162,7 +5162,7 @@ window.SGPrivacy = (function(){
 /* ══ ORCHESTRATOR ══ */
 try {
 
-/* SUPERGROK AGENT ORCHESTRATOR v1.0 — clean rewrite */
+/* DevAssist420 AGENT ORCHESTRATOR v1.0 — clean rewrite */
 window.SGOrchestrator = (function(){
   var _bus = {}, _subs = {};
   function pub(ch, data){ (_subs[ch]||[]).forEach(function(f){ try{f(data);}catch(e){} }); if(!_bus[ch]) _bus[ch]=[]; _bus[ch].push({ts:Date.now(),d:data}); }
@@ -5276,7 +5276,7 @@ window.SGOrchestrator = (function(){
       renderOrchPanel();
     },
     stop:function(){ if(this.rec) try{this.rec.stop();}catch(e){} this.active=false; renderOrchPanel(); },
-    openSiriShortcut:function(p){ window.location.href='shortcuts://run-shortcut?name='+encodeURIComponent(p||'SuperGrok'); },
+    openSiriShortcut:function(p){ window.location.href='shortcuts://run-shortcut?name='+encodeURIComponent(p||'DevAssist420'); },
     openAssistant:function(q){ if(window.toast) window.toast('Assistant disabled in offline-only mode','err'); }
   };
 
@@ -5318,7 +5318,7 @@ window.SGOrchestrator = (function(){
       '</div>':'');
     var vb=document.getElementById('orchVoiceBtn'); if(vb) vb.addEventListener('click',function(){VoiceGateway.active?VoiceGateway.stop():VoiceGateway.start();});
     var cb=document.getElementById('orchCouncilBtn'); if(cb) cb.addEventListener('click',function(){var q=prompt('Council question:');if(q)councilVote(q);});
-    var sb=document.getElementById('orchSiriBtn'); if(sb) sb.addEventListener('click',function(){ var ua=navigator.userAgent.toLowerCase(); ua.includes('iphone')||ua.includes('mac')?VoiceGateway.openSiriShortcut():VoiceGateway.openAssistant('open supergrok'); });
+    var sb=document.getElementById('orchSiriBtn'); if(sb) sb.addEventListener('click',function(){ var ua=navigator.userAgent.toLowerCase(); ua.includes('iphone')||ua.includes('mac')?VoiceGateway.openSiriShortcut():VoiceGateway.openAssistant('open DevAssist420'); });
     var grid=document.getElementById('orchGrid'); if(grid){grid.innerHTML=''; Object.values(AGENTS).forEach(function(a){grid.appendChild(buildAgentCard(a));});}
   }
 
@@ -5603,7 +5603,7 @@ window._sgLogout = function() {
 
 gi('authBack').addEventListener('click',function(){show('roleScreen');});
 
-/* ══ SUPERGROK AUTH GATE v2.0 ══════════════════════════════════════════
+/* ══ DevAssist420 AUTH GATE v2.0 ══════════════════════════════════════════
    Clearance-gated authentication:
    L1-L2  : passphrase (SHA-256 verified client-side) OR Keycloak SSO
    L3-L5  : passphrase REQUIRED (Argon2id when WASM loaded, SHA-256 fallback)
@@ -5852,7 +5852,7 @@ window.SG_BIO = {
       var cred = await navigator.credentials.create({
         publicKey: {
           challenge: challenge,
-          rp: { name: 'SuperGrok', id: location.hostname || 'localhost' },
+          rp: { name: 'DevAssist420', id: location.hostname || 'localhost' },
           user: { id: userId, name: 'Owner', displayName: 'Device Owner' },
           pubKeyCredParams: [
             { type: 'public-key', alg: -7  },   /* ECDSA P-256 */
@@ -6691,7 +6691,7 @@ window.SG_ALERT = function(msg, opts) {
   // 3. Web Notification
   if (window.Notification && Notification.permission === 'granted') {
     try {
-      new Notification(opts.title||'SuperGrok', {
+      new Notification(opts.title||'DevAssist420', {
         body: msg, vibrate: level==='critical'?[300,100,300]:[200,100,200],
         tag:'sg-'+Date.now(), requireInteraction: level==='critical'
       });
@@ -6740,7 +6740,7 @@ document.addEventListener('sg:panelLoaded', function(ev) {
         .then(function(r){return r.json();})
         .then(function(d){
           if(d.auth_endpoint){
-            var url=d.auth_endpoint+'?response_type=code&client_id='+encodeURIComponent(d.client_id||'supergrok')
+            var url=d.auth_endpoint+'?response_type=code&client_id='+encodeURIComponent(d.client_id||'DevAssist420')
               +'&redirect_uri='+encodeURIComponent(''+window._SGH_BASE+'/auth/keycloak/callback')
               +'&scope=openid profile email';
             window.open(url,'_blank','noopener,noreferrer,width=600,height=700');
@@ -7285,7 +7285,7 @@ return '<tr>' +
 '<p style="font-size:10px;color:var(--t2);margin-bottom:10px">Self-signed TLS/TLC certs. Cryptographic signatures. No CA dependency. Self-verifying chain of custody.</p>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">' +
 '<div><label class="fi-label">Domain / Common Name</label><input class="fi" id="cert-domain" placeholder="supergrok.local or *.internal.net"></div>' +
-'<div><label class="fi-label">Organisation</label><input class="fi" id="cert-org" placeholder="SuperGrok Sovereign AI Labs"></div>' +
+'<div><label class="fi-label">Organisation</label><input class="fi" id="cert-org" placeholder="DevAssist420 Sovereign AI Labs"></div>' +
 '<div><label class="fi-label">Valid Days</label><input class="fi" id="cert-days" type="number" value="365" min="1" max="3650"></div>' +
 '<div><label class="fi-label">Key Algorithm</label>' +
 '<select class="fi" id="cert-algo"><option value="P-256">ECDSA P-256</option><option value="P-384">ECDSA P-384</option><option value="RSA-2048">RSA 2048</option><option value="ML-DSA-87">Dilithium5 (PQ)</option></select></div>' +
@@ -7453,7 +7453,7 @@ function rotateAll() {
 /* ── TLC Certificate ── */
 function genCert() {
 var domain = (document.getElementById('cert-domain')||{}).value || 'supergrok.local';
-var org    = (document.getElementById('cert-org')||{}).value    || 'SuperGrok';
+var org    = (document.getElementById('cert-org')||{}).value    || 'DevAssist420';
 var days   = parseInt((document.getElementById('cert-days')||{}).value  || '365');
 var algo   = (document.getElementById('cert-algo')||{}).value   || 'P-256';
 var ips    = (document.getElementById('cert-ips')||{}).value    || 'localhost';
@@ -7541,7 +7541,7 @@ if (!out) return;
 var dkimKey = randomHex(32);
 
 var records = '; === DNS Records for ' + domain + ' ===\n';
-records += '; Generated by SuperGrok Key Manager \u2014 ' + new Date().toUTCString() + '\n\n';
+records += '; Generated by DevAssist420 Key Manager \u2014 ' + new Date().toUTCString() + '\n\n';
 
 /* MX */
 records += '; MX Record\n';
@@ -7771,7 +7771,7 @@ return hdr('\ud83c\udfa4 Voice Stack','On-Device \u00b7 Zero Cloud \u00b7 Picovo
 'python bridge.py --whisper base --device cpu\n\n' +
 '# 3. Picovoice Porcupine (wake word)\n' +
 'pip install pvporcupine\n' +
-'pvporcupinedemo --access_key YOUR_KEY --keywords "SuperGrok"\n\n' +
+'pvporcupinedemo --access_key YOUR_KEY --keywords "DevAssist420"\n\n' +
 '# 4. Bridge server (port 9897)\n' +
 'python backend.py  # already configured\n\n' +
 '# 5. iOS: a-shell or iSH + Piper WASM\n' +
@@ -7901,7 +7901,7 @@ kc(cores,'CPU Cores','var(--volt)') +
 '<div style="display:flex;gap:8px;align-items:center"><span style="font-family:var(--mono);font-size:9px;color:var(--t2);min-width:60px">Pitch</span><input type="range" id="v-pitch" min="0.5" max="2" step="0.1" value="1" style="flex:1"><span id="v-pitch-val" style="font-family:var(--mono);font-size:9px;color:var(--acid)">1.0</span></div>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-'<button class="btn btn-p" style="font-size:9px" onclick="sg(function(){window.speak&&speak(\'SuperGrok voice test\');})">🔊 Test Voice</button>' +
+'<button class="btn btn-p" style="font-size:9px" onclick="sg(function(){window.speak&&speak(\'DevAssist420 voice test\');})">🔊 Test Voice</button>' +
 '<button class="btn btn-s" style="font-size:9px" onclick="sg(function(){window.saveVoicePrefs&&saveVoicePrefs();})">💾 Save Prefs</button>' +
 '<button class="btn btn-s" style="font-size:9px" onclick="sg(function(){window.toggleVoice&&toggleVoice();})">🎤 Toggle STT</button>' +
 '</div>' +
@@ -9325,7 +9325,7 @@ S.iframeUrl=app.url; S.activeModal=null; S.tab='browser'; render();
 btns.appendChild(openWeb);
 }
 if (app.panel) {
-var goPanel = mkBtn('\u25b6 Open in SuperGrok',
+var goPanel = mkBtn('\u25b6 Open in DevAssist420',
 'font-size:10px;border:1px solid var(--acid)55;background:var(--acid)15;color:var(--acid)');
 goPanel.addEventListener('click',function(){
 S.activeModal=null;
@@ -9630,7 +9630,7 @@ var stages = [
 {ic:"\ud83d\udfe7", label:"Stage 3 \u2014 Analysis & Assessment", body:
 "<ul><li>Correlate telemetry, validate PQ signatures</li><li>Run SHA3-512 integrity check on all logs</li><li>Classify: data breach / model poisoning / infra attack</li><li>Identify blast radius and affected nodes</li></ul>"},
 {ic:"\ud83d\udd34", label:"Stage 4 \u2014 Containment & Mitigation", body:
-"<ul><li>Isolate affected nodes immediately</li><li>Trigger bridge killswitch (Ctrl+K in SuperGrok)</li><li>Revoke all active session tokens</li><li>Rotate ML-KEM / Falcon-1024 keys</li><li>Engage dead-man switch if L5 unresponsive > 60s</li><li>Prevent lateral spread to air-gap adjacent systems</li></ul>"},
+"<ul><li>Isolate affected nodes immediately</li><li>Trigger bridge killswitch (Ctrl+K in DevAssist420)</li><li>Revoke all active session tokens</li><li>Rotate ML-KEM / Falcon-1024 keys</li><li>Engage dead-man switch if L5 unresponsive > 60s</li><li>Prevent lateral spread to air-gap adjacent systems</li></ul>"},
 {ic:"\ud83d\udfe2", label:"Stage 5 \u2014 Eradication & Recovery", body:
 "<ul><li>Re-attest all WASM/ONNX modules via Blake3 hash</li><li>Restore from verified air-gapped backup</li><li>Validate cryptographic seal on all restored data</li><li>Re-register enclave attestations</li><li>Conduct full system integrity sweep</li></ul>"},
 {ic:"\u26aa", label:"Stage 6 \u2014 Lessons Learned", body:
@@ -9938,7 +9938,7 @@ kc('SELF','Custody','#00e676') +
 
 /* ── BANKS ──────────────────────────────────────── */
 '<div class="card"><div class="card-title">\ud83c\udfe6 Bank Accounts</div>' +
-'<p style="font-size:11px;color:var(--t2);margin-bottom:10px">Store credentials encrypted locally. Connect via your bank\x27s official app or web — SuperGrok never intercepts your banking session. Credentials AES-256 encrypted with your PIN as key.</p>' +
+'<p style="font-size:11px;color:var(--t2);margin-bottom:10px">Store credentials encrypted locally. Connect via your bank\x27s official app or web — DevAssist420 never intercepts your banking session. Credentials AES-256 encrypted with your PIN as key.</p>' +
 '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px">' +
 [
 {id:'chase',     name:'Chase',           color:'#117ACA'},
@@ -10008,7 +10008,7 @@ return '<div style="cursor:pointer;padding:10px;border-radius:var(--r);backgroun
 '<div class="card" id="fin-modal" style="display:none;border-color:var(--acid)">' +
 '<div class="card-title" id="fin-modal-title">\ud83d\udd12 Link Account</div>' +
 '<div style="background:#0a1a0a;border:1px solid #1a3a1a;border-radius:var(--r);padding:10px;font-family:var(--mono);font-size:9px;color:#22c55e;margin-bottom:10px">' +
-'\u26a0\ufe0f SECURITY: Credentials encrypted with AES-256 keyed to your session PIN. Stored in localStorage only. Never transmitted. Never logged. Opens provider in separate sandboxed tab — SuperGrok does not intercept your login session.' +
+'\u26a0\ufe0f SECURITY: Credentials encrypted with AES-256 keyed to your session PIN. Stored in localStorage only. Never transmitted. Never logged. Opens provider in separate sandboxed tab — DevAssist420 does not intercept your login session.' +
 '</div>' +
 '<div class="two" style="margin-bottom:10px">' +
 '<div><label class="fi-label">Username / Email</label><input class="fi" id="fin-user" type="email" placeholder="account@bank.com" autocomplete="username"></div>' +
@@ -10944,17 +10944,17 @@ return '<div style="cursor:pointer;padding:10px;border-radius:var(--r);backgroun
 '<div class="card" style="border-color:#1a1a2a">' +
 '<div class="card-title">\ud83c\udf4e Siri Integration \u2014 Privacy-Only (No Google)</div>' +
 '<div style="background:#0a0a15;border:1px solid #ffffff11;border-radius:var(--r);padding:10px;font-family:var(--mono);font-size:9px;color:#00ffc8;margin-bottom:10px;line-height:1.8">' +
-'\u26a0\ufe0f IMPORTANT: These shortcuts call SuperGrok directly via x-callback-url or shortcuts://.\n' +
+'\u26a0\ufe0f IMPORTANT: These shortcuts call DevAssist420 directly via x-callback-url or shortcuts://.\n' +
 'Siri is blocked from routing alert queries to Google Search.\n' +
-'Add the "SuperGrok Alert" shortcut in the Shortcuts app to enable Siri voice activation.\n' +
-'Shortcut URL: shortcuts://run-shortcut?name=SuperGrokAlert' +
+'Add the "DevAssist420 Alert" shortcut in the Shortcuts app to enable Siri voice activation.\n' +
+'Shortcut URL: shortcuts://run-shortcut?name=DevAssist420Alert' +
 '</div>' +
 '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-bottom:10px">' +
 [
 {label:'Hey Siri, Evacuate',       url:'shortcuts://run-shortcut?name=SG-Evacuate'},
 {label:'Hey Siri, Lockdown',       url:'shortcuts://run-shortcut?name=SG-Lockdown'},
 {label:'Hey Siri, All Clear',      url:'shortcuts://run-shortcut?name=SG-AllClear'},
-{label:'Hey Siri, SuperGrok Alert',url:'shortcuts://run-shortcut?name=SuperGrokAlert'},
+{label:'Hey Siri, DevAssist420 Alert',url:'shortcuts://run-shortcut?name=DevAssist420Alert'},
 ].map(function(s){
 return '<div style="padding:8px;border-radius:var(--r);background:var(--bg2);border:1px solid var(--wire)">' +
 '<div style="font-size:9px;color:var(--t3);font-family:var(--mono);margin-bottom:4px">\ud83c\udf4e "'+s.label+'"</div>' +
@@ -10964,7 +10964,7 @@ return '<div style="padding:8px;border-radius:var(--r);background:var(--bg2);bor
 '</div>' +
 '<div style="font-size:9px;color:var(--t3);font-family:var(--mono)">' +
 'Block Siri from Google: Settings \u2192 Siri & Search \u2192 disable "Search" and enable only approved apps. ' +
-'Or use Shortcut automation: trigger "SuperGrok Bridge" before any web search intent.' +
+'Or use Shortcut automation: trigger "DevAssist420 Bridge" before any web search intent.' +
 '</div>' +
 '</div>' +
 
@@ -11075,7 +11075,7 @@ kc('DDG','Search','#00e676') +
 '<div class="card" style="border-color:var(--volt)22">' +
 '<div class="card-title">\ud83d\udd2e Post-Quantum Security Layer</div>' +
 '<div style="font-size:11px;color:var(--t2);line-height:1.7">' +
-'This browser enforces post-quantum cryptographic standards on all connections routed through the SuperGrok bridge. ' +
+'This browser enforces post-quantum cryptographic standards on all connections routed through the DevAssist420 bridge. ' +
 'Key exchange uses ML-KEM (CRYSTALS-Kyber) 1024-bit. Digital signatures use Falcon-1024. ' +
 'All outbound requests through the local proxy at '+location.host+' are wrapped with PQ headers. ' +
 'Direct iframe connections inherit the browser\x27s native TLS — bridge routing adds PQ layer on supported endpoints.' +
@@ -12406,7 +12406,7 @@ kc('2FA','Enforced','#00e676') + kc('LOCAL','Sovereignty','var(--volt)') +
 '<div class="card"><div class="card-title">Connection</div>' +
 sr('Keycloak URL','localhost:8080','b-warn') +
 sr('Realm','master','b-info') +
-sr('Client ID','supergrok','b-info') +
+sr('Client ID','DevAssist420','b-info') +
 '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">' +
 '<button class="btn btn-p" id="kc-test-conn">\ud83d\udd04 Test Connection</button>' +
 '<button class="btn btn-s" id="kc-open-admin">\u2197\ufe0f Admin Console</button>' +
@@ -12639,7 +12639,7 @@ out += section('📋 HOW TO START THE BRIDGE', 'var(--cy)');
 out += '<div style="font-size:11px;color:var(--t1);line-height:1.8">';
 out += '<div style="font-family:var(--mono);background:var(--bg3);padding:10px;border-radius:6px;font-size:10px;color:var(--cy);margin-bottom:8px">'+
 '# Start bridge server (Python 3.8+)<br>'+
-'cd /path/to/supergrok<br>'+
+'cd /path/to/DevAssist420<br>'+
 'export ANTHROPIC_API_KEY=sk-ant-...<br>'+
 'export OPENAI_API_KEY=sk-...<br>'+
 'export GROK_API_KEY=xai-...<br>'+
@@ -12861,7 +12861,7 @@ out += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bo
 '<div><label style="font-size:10px;color:var(--t2)">Common Name (CN)</label>' +
 '<input id="pki-cn" value="localhost" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '<div><label style="font-size:10px;color:var(--t2)">Organization (O)</label>' +
-'<input id="pki-org" value="SuperGrok Enterprise" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
+'<input id="pki-org" value="DevAssist420 Enterprise" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '<div><label style="font-size:10px;color:var(--t2)">SAN (Subject Alt Names)</label>' +
 '<input id="pki-san" value="localhost,localhost,::1" style="width:100%;background:var(--bg3);border:1px solid var(--wire);border-radius:4px;color:var(--t0);font-family:var(--mono);font-size:11px;padding:6px;box-sizing:border-box;margin-top:4px"></div>' +
 '<div><label style="font-size:10px;color:var(--t2)">Validity (days)</label>' +
@@ -12979,7 +12979,7 @@ return out;
 /* ── PKI JavaScript Functions ───────────────────────────────────────────── */
 window._sgGenCert = async function() {
 var cn   = document.getElementById('pki-cn').value || 'localhost';
-var org  = document.getElementById('pki-org').value || 'SuperGrok';
+var org  = document.getElementById('pki-org').value || 'DevAssist420';
 var san  = document.getElementById('pki-san').value || 'localhost';
 var days = parseInt(document.getElementById('pki-days').value) || 365;
 var out  = document.getElementById('pki-cert-out');
@@ -13028,14 +13028,14 @@ var pem = '-----BEGIN CERTIFICATE PARAMETERS-----\n' +
 '-----BEGIN PRIVATE KEY-----\n'+c.privB64.match(/.{1,64}/g).join('\n')+'\n-----END PRIVATE KEY-----';
 var a = document.createElement('a');
 a.href = URL.createObjectURL(new Blob([pem],{type:'text/plain'}));
-a.download = 'supergrok-cert-'+c.cn+'-'+Date.now()+'.pem';
+a.download = 'DevAssist420-cert-'+c.cn+'-'+Date.now()+'.pem';
 a.click(); toast('PEM exported','ok');
 };
 
 window._sgExportConfig = function() {
 if (!window._sgLastCert) { toast('Generate a cert first','err'); return; }
 var c = window._sgLastCert;
-var cfg = '# SuperGrok bridge.py TLS config\n# Generated: '+new Date().toISOString()+'\n\n'+
+var cfg = '# DevAssist420 bridge.py TLS config\n# Generated: '+new Date().toISOString()+'\n\n'+
 'export CERT_B64="'+c.pubB64+'"\nexport KEY_B64="'+c.privB64+'"\n'+
 'export SG_TLS=1\nexport SG_PORT=9897\nexport SG_HOST=localhost\n\n'+
 '# Then run: python3 python3_bridge.py --tls';
@@ -13068,7 +13068,7 @@ out.textContent = [
 '; DNS RECORDS FOR ' + domain.toUpperCase(),
 '; Generated: ' + new Date().toISOString(),
 '; Standard: SPF + DKIM + DMARC + MTA-STS + CAA + DNSSEC',
-'; SuperGrok PKI — NIST SP 800-57 · Court-admissible',
+'; DevAssist420 PKI — NIST SP 800-57 · Court-admissible',
 '; ============================================================',
 '',
 '; ── TXT RECORDS ─────────────────────────────────────────────',
@@ -13196,9 +13196,9 @@ var merkleRoot = (window._sgCryptoReady && SGCrypto.MerkleTree) ?
 await SGCrypto.MerkleTree.computeRoot() : 'crypto-unavailable';
 var doc = {
 header: {
-title: 'SuperGrok Court-Admissible Audit Log',
+title: 'DevAssist420 Court-Admissible Audit Log',
 generated: new Date().toISOString(),
-system: 'SuperGrok v119',
+system: 'DevAssist420 v119',
 operator: (window.ST && ST.name) || 'unknown',
 role: (window.ST && ST.role) || 'unknown',
 merkleRoot: merkleRoot,
@@ -13233,16 +13233,16 @@ var rows = log.slice(-100).map(function(e,i){
 return '<tr><td>'+i+'</td><td>'+new Date(e.ts).toISOString()+'</td><td>'+e.event+'</td><td>'+JSON.stringify(e.data||{}).slice(0,60)+'</td></tr>';
 }).join('');
 var win = window.open('','_blank','width=900,height=700');
-win.document.write('<html><head><title>SuperGrok Audit Log</title><style>'+
+win.document.write('<html><head><title>DevAssist420 Audit Log</title><style>'+
 'body{font-family:monospace;font-size:10px;padding:20px}'+
 'table{width:100%;border-collapse:collapse}'+
 'th,td{border:1px solid #ccc;padding:4px 6px;text-align:left}'+
 'th{background:#f0f0f0}.seal{text-align:center;margin:20px;font-size:14px}'+
 '</style></head><body>'+
-'<h2>SuperGrok Court-Admissible Audit Log</h2>'+
+'<h2>DevAssist420 Court-Admissible Audit Log</h2>'+
 '<p>Generated: '+new Date().toISOString()+' | Operator: '+(window.ST?ST.name:'?')+' | Role: '+(window.ST?ST.role:'?')+'</p>'+
 '<table><tr><th>#</th><th>Timestamp</th><th>Event</th><th>Data</th></tr>'+rows+'</table>'+
-'<div class="seal">🪙 AUDIT APPROVED — SHA-512 Merkle-signed — SuperGrok v119</div>'+
+'<div class="seal">🪙 AUDIT APPROVED — SHA-512 Merkle-signed — DevAssist420 v119</div>'+
 '</body></html>');
 win.print();
 };
@@ -13511,7 +13511,7 @@ return h;
 window._sgExportBlocklist = function() {
 var BLOCKED = ["work.facebook.com", "developers.facebook.com", "connect.facebook.net", "graph.facebook.com", "ai.google.com", "palm.google.com", "bard.google.com", "deepmind.google.com", "analytics.google.com", "ssl.google-analytics.com", "www.googletagmanager.com", "www.googletagservices.com", "meta.com", "www.meta.com", "fb.com", "www.fb.com", "facebook.com", "www.facebook.com", "messenger.com", "www.messenger.com", "instagram.com", "www.instagram.com", "llama.ai", "llama.facebook.com", "google.com", "www.google.com", "googleapis.com", "www.googleapis.com", "gstatic.com", "www.gstatic.com", "firebaseio.com", "firebaseapp.com", "firebase.google.com", "gemini.google.com", "geminiapis.google.com", "tiktok.com", "www.tiktok.com", "chromecontentsuggestions-pa.googleapis.com", "1.chromefeedcontentsuggestions-pa.googleapis.com", "abuseevent.googleapis.com", "adexchange.googleapis.com", "18.afs.googleadservices.com", "2.afs.googleadservices.com", "31061001.googleapis.com"];
 var lines = [
-'# SuperGrok Blocklist',
+'# DevAssist420 Blocklist',
 '# Generated: ' + new Date().toISOString(),
 '# Source: blocklist.txt (Google + Meta + TikTok + Tracking)',
 '# Usage: append to /etc/hosts then flush DNS cache',
@@ -13524,7 +13524,7 @@ BLOCKED.forEach(function(d){ lines.push('0.0.0.0 ' + d); });
 var blob = new Blob([lines.join('\n')], {type:'text/plain'});
 var a = document.createElement('a');
 a.href = URL.createObjectURL(blob);
-a.download = 'supergrok-blocklist.txt';
+a.download = 'DevAssist420-blocklist.txt';
 document.body.appendChild(a); a.click(); document.body.removeChild(a);
 URL.revokeObjectURL(a.href);
 if(typeof toast==='function') toast('\ud83d\udeab Blocklist exported ('+BLOCKED.length+' domains)','ok');
@@ -13922,7 +13922,7 @@ recog.start();toast('Listening...','ok');
 });
 } else if(vs){vs.textContent='Voice N/A';vs.disabled=true;}
 if(vst)vst.addEventListener('click',function(){try{if(recog)recog.stop();}catch(e){}toast('Stopped');});
-var sl=gi('siriLink');if(sl)sl.addEventListener('click',function(){window.open('shortcuts://run-shortcut?name=SuperGrok','_self');});
+var sl=gi('siriLink');if(sl)sl.addEventListener('click',function(){window.open('shortcuts://run-shortcut?name=DevAssist420','_self');});
 var al=gi('androidLink');if(al)al.addEventListener('click',function(){window.open('intent://run#Intent;scheme=supergrok;end','_self');});
 return;
 }
@@ -14162,21 +14162,21 @@ headers={'Content-Type':'application/json','x-api-key':key,'anthropic-version':'
 body=JSON.stringify({
 model:'claude-opus-4-7',
 max_tokens:65536,
-system:'You are SuperGrok, a sovereign AI assistant. Be direct, accurate, never hallucinate.',
+system:'You are DevAssist420, a sovereign AI assistant. Be direct, accurate, never hallucinate.',
 messages: history.slice(-8).concat([{role:'user',content:msg}])
 });
 } else if(ag==='gpt'){
 endpoint='https://api.openai.com/v1/chat/completions';
 headers={'Content-Type':'application/json','Authorization':'Bearer '+key};
 body=JSON.stringify({model:'gpt-5.4-mini',max_tokens:65536,
-messages:[{role:'system',content:'You are SuperGrok AI. Be direct and accurate.'}]
+messages:[{role:'system',content:'You are DevAssist420 AI. Be direct and accurate.'}]
 .concat(history.slice(-8))
 .concat([{role:'user',content:msg}])});
 } else if(ag==='grok'){
 endpoint='https://api.x.ai/v1/chat/completions';
 headers={'Content-Type':'application/json','Authorization':'Bearer '+key};
 body=JSON.stringify({model:'grok-4.3',max_tokens:65536,
-messages:[{role:'system',content:'You are SuperGrok AI.'}]
+messages:[{role:'system',content:'You are DevAssist420 AI.'}]
 .concat(history.slice(-8))
 .concat([{role:'user',content:msg}])});
 } else {
@@ -14243,8 +14243,8 @@ function cryptoTest(n){
 return function(){
 var o=gi('cto');if(!o)return;
 var SGC=window.SGCrypto;if(!SGC){o.textContent='SGCrypto not loaded';return;}
-if(n===1){SGC.blake3('SuperGrok v119 Test').then(function(h){o.textContent='BLAKE3: '+h;});}
-else if(n===2){SGC.aesKey().then(function(k){return SGC.aesEncrypt('SuperGrok v119',k);}).then(function(enc){o.textContent='AES-256-GCM: '+enc.slice(0,48)+'...';});}
+if(n===1){SGC.blake3('DevAssist420 v119 Test').then(function(h){o.textContent='BLAKE3: '+h;});}
+else if(n===2){SGC.aesKey().then(function(k){return SGC.aesEncrypt('DevAssist420 v119',k);}).then(function(enc){o.textContent='AES-256-GCM: '+enc.slice(0,48)+'...';});}
 else if(n===3){o.textContent='ARGON2ID: running...';SGC.argon2id('password','SG_v62_salt').then(function(h){o.textContent='ARGON2ID: '+h.slice(0,48)+'...';});}
 else if(n===4){SGC.Dilithium.keygen().then(function(kp){return SGC.Dilithium.sign('test',kp.sk);}).then(function(s){o.textContent='DILITHIUM3: '+s.sig.slice(0,48)+'...';});}
 else if(n===5){SGC.MLKEM.keygen().then(function(kp){return SGC.MLKEM.encapsulate(kp.ek);}).then(function(enc){o.textContent='ML-KEM-768 SS: '+enc.K.slice(0,48)+'...';});}
@@ -14458,11 +14458,11 @@ if (!key) { toast('Enter your Picovoice Access Key first','err'); return; }
 _picoActive = true;
 var statusEl = document.getElementById('vc-pico');
 if (statusEl) statusEl.textContent = 'ACTIVE';
-picoLog('Wake word "' + (document.getElementById('vc-wake-word') ? document.getElementById('vc-wake-word').value : 'SuperGrok') + '" armed');
+picoLog('Wake word "' + (document.getElementById('vc-wake-word') ? document.getElementById('vc-wake-word').value : 'DevAssist420') + '" armed');
 picoLog('Connect bridge to receive wake word events from Porcupine daemon');
 picoLog('Bridge cmd: python porcupine_bridge.py --access_key ' + key.slice(0,6) + '*** --keyword supergrok');
 playTone('wake', 0.35);
-toast('\ud83d\udcab Wake word armed — waiting for "' + (document.getElementById('vc-wake-word') ? document.getElementById('vc-wake-word').value : 'SuperGrok') + '"','ok');
+toast('\ud83d\udcab Wake word armed — waiting for "' + (document.getElementById('vc-wake-word') ? document.getElementById('vc-wake-word').value : 'DevAssist420') + '"','ok');
 /* Listen for wake events from bridge */
 if (typeof PiperTTS !== 'undefined' && PiperTTS.ws) {
 var _origMsg = PiperTTS.ws.onmessage;
@@ -16757,7 +16757,7 @@ document.addEventListener('sg:panelLoaded', function(ev) {
 if (ev && ev.detail && ev.detail.id === 'codemaster') {
 var ed = document.getElementById('cm-editor');
 if (ed && !ed.value) {
-ed.value = '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <title>Preview</title>\n  <style>\n    body { font-family: sans-serif; padding: 20px; background: #0a0a1a; color: #00ffc8; }\n    h1 { letter-spacing: 3px; }\n  </style>\n</head>\n<body>\n  <h1>Hello SuperGrok</h1>\n  <p>Edit this code to see live preview →</p>\n</body>\n</html>';
+ed.value = '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <title>Preview</title>\n  <style>\n    body { font-family: sans-serif; padding: 20px; background: #0a0a1a; color: #00ffc8; }\n    h1 { letter-spacing: 3px; }\n  </style>\n</head>\n<body>\n  <h1>Hello DevAssist420</h1>\n  <p>Edit this code to see live preview →</p>\n</body>\n</html>';
 }
 setTimeout(function(){
 runLint(); updatePreview(); updateLines(); runQuoteBlade();
@@ -17840,7 +17840,7 @@ return;
 });
 
 /* ══════════════════════════════════════════════════════════════
-SUPERGROK v62 — FULL WIRING LAYER
+DevAssist420 v62 — FULL WIRING LAYER
 QB · OPARSlot · Wallet · Bridge iSH/a-Shell/GitHub/Python/Node
 ══════════════════════════════════════════════════════════════ */
 
@@ -18301,7 +18301,7 @@ window.toast && window.toast('\u26a1 Port 9898 connected', 'ok');
 try {
 PiperTTS.ws.send(JSON.stringify({
 type: 'handshake',
-client: 'SuperGrok v119',
+client: 'DevAssist420 v119',
 caps: ['tts','stt','ai_chat','vision_analyze','opar_order','cicd_stage','exec','github'],
 ts: Date.now()
 }));
@@ -18320,7 +18320,7 @@ kc('ZERO',     'Cloud',         'var(--pulse)') +
 '</div>' +
 
 '<div style="background:#0a1a0a;border:1px solid #1a3a1a;border-radius:var(--r);padding:10px;font-family:var(--mono);font-size:9px;color:#22c55e;margin-bottom:12px;line-height:1.8">' +
-'\u26a1 BRIDGE PROTOCOL: SuperGrok connects to '+location.host+' via WebSocket. ' +
+'\u26a1 BRIDGE PROTOCOL: DevAssist420 connects to '+location.host+' via WebSocket. ' +
 'On iOS: run python3 python3_bridge.py inside iSH or a-Shell. On desktop: python3 python3_bridge.py. ' +
 'Node.js commands exec via bridge. GitHub clone/pull/push routed through bridge.' +
 '</div>' +
@@ -18364,7 +18364,7 @@ item.label +
 '</div>' +
 '</div>' +
 '<div id="bt-output" style="background:#000;padding:10px;min-height:200px;max-height:45vh;overflow-y:auto;font-family:var(--mono);font-size:10px;color:var(--t2);line-height:1.6">' +
-'<div style="color:var(--acid)">SuperGrok Terminal \u2014 '+location.host+'</div>' +
+'<div style="color:var(--acid)">DevAssist420 Terminal \u2014 '+location.host+'</div>' +
 '<div style="color:var(--t3)">Run commands via bridge. Start bridge.py on device first.</div>' +
 '<div style="color:var(--t3)">iSH: copy python3_bridge.py into /root, run: python3 python3_bridge.py</div>' +
 '<div style="color:var(--t3)">a-Shell: python3 python3_bridge.py in working dir</div>' +
@@ -19546,11 +19546,11 @@ if (!key) { toast('Enter your Picovoice Access Key first','err'); return; }
 _picoActive = true;
 var statusEl = document.getElementById('vc-pico');
 if (statusEl) statusEl.textContent = 'ACTIVE';
-picoLog('Wake word "' + (document.getElementById('vc-wake-word') ? document.getElementById('vc-wake-word').value : 'SuperGrok') + '" armed');
+picoLog('Wake word "' + (document.getElementById('vc-wake-word') ? document.getElementById('vc-wake-word').value : 'DevAssist420') + '" armed');
 picoLog('Connect bridge to receive wake word events from Porcupine daemon');
 picoLog('Bridge cmd: python porcupine_bridge.py --access_key ' + key.slice(0,6) + '*** --keyword supergrok');
 playTone('wake', 0.35);
-toast('\ud83d\udcab Wake word armed — waiting for "' + (document.getElementById('vc-wake-word') ? document.getElementById('vc-wake-word').value : 'SuperGrok') + '"','ok');
+toast('\ud83d\udcab Wake word armed — waiting for "' + (document.getElementById('vc-wake-word') ? document.getElementById('vc-wake-word').value : 'DevAssist420') + '"','ok');
 /* Listen for wake events from bridge */
 if (typeof PiperTTS !== 'undefined' && PiperTTS.ws) {
 var _origMsg = PiperTTS.ws.onmessage;
@@ -21251,7 +21251,7 @@ document.addEventListener('sg:panelLoaded', function(ev) {
 if (ev && ev.detail && ev.detail.id === 'codemaster') {
 var ed = document.getElementById('cm-editor');
 if (ed && !ed.value) {
-ed.value = '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <title>Preview</title>\n  <style>\n    body { font-family: sans-serif; padding: 20px; background: #0a0a1a; color: #00ffc8; }\n    h1 { letter-spacing: 3px; }\n  </style>\n</head>\n<body>\n  <h1>Hello SuperGrok</h1>\n  <p>Edit this code to see live preview →</p>\n</body>\n</html>';
+ed.value = '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="UTF-8">\n  <title>Preview</title>\n  <style>\n    body { font-family: sans-serif; padding: 20px; background: #0a0a1a; color: #00ffc8; }\n    h1 { letter-spacing: 3px; }\n  </style>\n</head>\n<body>\n  <h1>Hello DevAssist420</h1>\n  <p>Edit this code to see live preview →</p>\n</body>\n</html>';
 }
 setTimeout(function(){ runLint(); updatePreview(); updateLines(); }, 100);
 }
@@ -22401,13 +22401,13 @@ return hdr('🐙 GitHub Sync','Push to Sovereignty repos via SSH') +
 '<div style="font-family:var(--mono);font-size:8px;color:var(--cy);letter-spacing:1px;margin-bottom:10px">📦 SOVEREIGNTY REPOS — SSH ONLY · NO HTTPS</div>' +
 '<div style="display:grid;gap:8px">' +
 mkRepoCard('Appel420/Sovereignty-AI-Studio','ssh://git@github.com:Appel420/Sovereignty-AI-Studio.git','var(--vt)','Personal sovereignty studio — all builds') +
-mkRepoCard('Sovereignty-One/SuperGrok-Heavy-4-2-Skeleton','ssh://git@github.com:Sovereignty-One/SuperGrok-Heavy-4-2-Skeleton.git','var(--acid)','SuperGrok production skeleton + releases') +
+mkRepoCard('Sovereignty-One/SuperGrok-Heavy-4-2-Skeleton','ssh://git@github.com:Sovereignty-One/SuperGrok-Heavy-4-2-Skeleton.git','var(--acid)','DevAssist420 production skeleton + releases') +
 '</div></div>' +
 
 '<div style="background:rgba(0,0,0,.3);border:1px solid var(--wire);border-radius:10px;padding:14px">' +
 '<div style="font-family:var(--mono);font-size:8px;color:var(--t3);letter-spacing:1px;margin-bottom:10px">⚙️ COMMIT OPTIONS</div>' +
 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">' +
-'<div><label class="fl">Commit message</label><input class="fi-inp" id="gh-msg" value="chore: SuperGrok v119 production build" style="font-family:var(--mono);font-size:10px"></div>' +
+'<div><label class="fl">Commit message</label><input class="fi-inp" id="gh-msg" value="chore: DevAssist420 v119 production build" style="font-family:var(--mono);font-size:10px"></div>' +
 '<div><label class="fl">Branch</label><input class="fi-inp" id="gh-branch" value="main" style="font-family:var(--mono);font-size:10px"></div>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -22434,7 +22434,7 @@ return '<div style="background:rgba(0,0,0,.4);border:1px solid var(--wire);borde
 
 window.sgGitPush = function(target){
 var _bs=window.bridgeSend||function(){};
-var msg = (gi('gh-msg')||{}).value || 'chore: SuperGrok v119';
+var msg = (gi('gh-msg')||{}).value || 'chore: DevAssist420 v119';
 var branch = (gi('gh-branch')||{}).value || 'main';
 var out = gi('gh-out');
 if(out) out.textContent = '⏳ Sending push command to bridge...\n';
@@ -23050,7 +23050,7 @@ return hdr('🔒 Secure Terminal','WebSSH · SSH Proxy · a-Shell · iSH · On-D
 '<div style="width:10px;height:10px;border-radius:50%;background:#febc2e"></div>' +
 '<div style="width:10px;height:10px;border-radius:50%;background:#28c840"></div>' +
 '</div>' +
-'<span style="font-family:var(--mono);font-size:9px;color:#666;flex:1;text-align:center" id="ssh-title">SuperGrok Secure Terminal</span>' +
+'<span style="font-family:var(--mono);font-size:9px;color:#666;flex:1;text-align:center" id="ssh-title">DevAssist420 Secure Terminal</span>' +
 '<button onclick="sg(function(){var o=gi(\'ssh-output\');if(o)o.innerHTML=\'\';})" style="background:none;border:none;color:#555;cursor:pointer;font-size:10px;padding:0">⌫ Clear</button>' +
 '<button onclick="sg(function(){SG_SSH.copyOutput();})" style="background:none;border:none;color:#555;cursor:pointer;font-size:10px;padding:0">⎘ Copy</button>' +
 '</div>' +
@@ -23061,7 +23061,7 @@ return hdr('🔒 Secure Terminal','WebSSH · SSH Proxy · a-Shell · iSH · On-D
 'line-height:1.5;color:#c9d1d9;cursor:text;user-select:text;' +
 'white-space:pre-wrap;word-break:break-all' +
 '">' +
-'<span style="color:#00ffc8">SuperGrok Secure Terminal v102</span>\n' +
+'<span style="color:#00ffc8">DevAssist420 Secure Terminal v102</span>\n' +
 '<span style="color:#888">────────────────────────────────────\n' +
 'Modes: SSH proxy via bridge.py · Direct WS · Local shell emulator\n' +
 'Enter SSH credentials above and tap Connect.\n' +
@@ -23954,7 +23954,7 @@ _queryDirect: function(agentId, message, history, cb){
       },
       body: JSON.stringify({
         model:'claude-opus-4-7', max_tokens:65536,
-        system:'You are SuperGrok. Be direct, factual, verified.',
+        system:'You are DevAssist420. Be direct, factual, verified.',
         messages:(history||[]).concat([{role:'user',content:message}])
       })
     })
@@ -24854,7 +24854,7 @@ window.exportKeysPDF = function(){
 var keys = JSON.parse(localStorage.getItem('sg_session_keys')||'{}');
 var history = JSON.parse(localStorage.getItem('sg_key_history')||'[]');
 var content = [
-'SUPERGROK SESSION KEYS EXPORT',
+'DevAssist420 SESSION KEYS EXPORT',
 '================================',
 'Generated: ' + new Date().toISOString(),
 'User: ' + ((window.ST&&window.ST.name)||'Unknown'),
@@ -24867,13 +24867,13 @@ history.map(function(h,i){return '— Rotation '+(i+1)+' —\n'+JSON.stringify(h
 '',
 'SHA-512 Integrity: ' + (keys.sha512||'N/A'),
 '================================',
-'SUPERGROK SOVEREIGN AI PLATFORM — EYES ONLY'
+'DevAssist420 SOVEREIGN AI PLATFORM — EYES ONLY'
 ].join('\n');
 var blob = new Blob([content], {type:'text/plain'});
 var url  = URL.createObjectURL(blob);
 var a    = document.createElement('a');
 a.href   = url;
-a.download = 'supergrok_keys_' + Date.now() + '.pdf';
+a.download = 'DevAssist420_keys_' + Date.now() + '.pdf';
 a.click();
 URL.revokeObjectURL(url);
 toast('📄 Keys exported to PDF','ok');
@@ -24918,7 +24918,7 @@ TLSA:  '3 1 1 '+hex.slice(0,64)
 },
 tls_cert: {
 subject:    'CN='+domain,
-issuer:     'CN=SuperGrok-CA,O=Sovereignty-One',
+issuer:     'CN=DevAssist420-CA,O=Sovereignty-One',
 serial:     hex.slice(0,16).toUpperCase(),
 not_before: new Date().toISOString(),
 not_after:  new Date(Date.now()+365*86400000).toISOString(),
@@ -25123,11 +25123,11 @@ _wakeActive: false,
 _route: function(text){
 var lc = (text||'').toLowerCase().trim();
 /* Wake word detection */
-if(lc.indexOf('hey supergrok') >= 0 || lc.indexOf('supergrok') === 0){
+if(lc.indexOf('hey DevAssist420') >= 0 || lc.indexOf('DevAssist420') === 0){
 this._wakeActive = true;
 this._btns(true);
 this.speak('Yes, I am here. What do you need?');
-toast('\uD83C\uDFA4 SuperGrok activated','ok');
+toast('\uD83C\uDFA4 DevAssist420 activated','ok');
 return;
 }
 var lc = (text||'').toLowerCase().trim();
@@ -25322,7 +25322,7 @@ var colors = {connected:'#00ffc8', connecting:'#ff9800', error:'#ff3d6e', idle:'
 if(dot)  dot.style.background  = colors[state]||'#555';
 if(txt)  txt.textContent = msg;
 if(info&&inf) inf.textContent = info;
-if(title) title.textContent = 'SuperGrok SSH — ' + (msg||'');
+if(title) title.textContent = 'DevAssist420 SSH — ' + (msg||'');
 if(conBtn) conBtn.style.display = state==='connected'?'none':'';
 if(disBtn) disBtn.style.display = state==='connected'?'':'none';
 _connected = (state==='connected');
