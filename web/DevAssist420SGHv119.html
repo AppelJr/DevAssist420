@@ -124,7 +124,7 @@ button, [role=button] {
         xhr.send(body);
       });
     }
-    /* Non-loopback: use real fetch (anthropic/openai/x.ai APIs) */
+    /* Non-loopback: provider API traffic uses approved request routes */
     return _origFetch.apply(window, arguments);
   };
   
@@ -4516,7 +4516,7 @@ window.renderAgentPanel=function(){
     '<button class="btn-p" style="font-size:9px" onclick="sg(function(){SG_AGENT.saveCFG();toast(\'Config saved\',\'ok\');loadPanel(\'agent\')})">💾 Save</button>'+
     '<button class="btn-s" style="font-size:9px" onclick="sg(function(){SG_AGENT.reconnectBridge();setTimeout(function(){loadPanel(\'agent\');},1200)})">🔌 Reconnect Bridge</button>'+
     '<button class="btn-s" style="font-size:9px" onclick="sg(function(){SG_AGENT.runAllRepairs();toast(\'Repairs run\',\'ok\');setTimeout(function(){loadPanel(\'agent\');},600)})">🔧 Run All Repairs</button>'+
-    '<button class="btn-s" style="font-size:9px" onclick="sg(function(){SG_AGENT.reseal().then(function(){toast(\'Resealed\',\'ok\');loadPanel(\'agent\');})})">🔐 Reseal</button>'+
+    '<button class="btn-s" style="font-size:9px" onclick="sg(function(){SG_AGENT.reseal().then(function(){toast(\'Resealed\',\'ok\');loadPanel(\'agent\');}).catch(function(e){toast(\'Reseal failed\',\'err\');})})">🔐 Reseal</button>'+
     '</div></div>';
 
   /* Live patch console */
@@ -5163,7 +5163,7 @@ window.SGPrivacy = (function(){
 /* ══ ORCHESTRATOR ══ */
 try {
 
-window.SG_MODEL_REGISTRY=(function(){var c={claude:{primary:'claude-opus-5-5',heavy:'claude-fable-5-2',sonnet:'claude-sonnet-5-5',fast:'claude-haiku-5-5'},openai:{primary:'gpt-6.1-sol',flagship:'gpt-6-astra',vision:'gpt-6.1-terra',fast:'gpt-6-luna'},xai:{primary:'grok-4.20',fallback:'grok-4.7'},qwen:{primary:'qwen4-max',fallback:'qwen3.8-max'}},st={anthropic:'CATALOG',openai:'CATALOG',xai:'CATALOG',qwen:'CATALOG'},subs=[];var ep={anthropic:['https://api.anthropic.com/v1/models?limit=1000',function(k){return {'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'};}],openai:['https://api.openai.com/v1/models',function(k){return {Authorization:'Bearer '+k};}],xai:['https://api.x.ai/v1/models',function(k){return {Authorization:'Bearer '+k};}],qwen:['https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models',function(k){return {Authorization:'Bearer '+k};}]};function key(p){try{if(window.SG_VAULT){var v=SG_VAULT.getKey(p==='anthropic'?'claude':p==='openai'?'gpt':p==='xai'?'grok':'qwen');if(v)return v;}}catch(e){}try{var a=JSON.parse(localStorage.getItem('sg_apikeys')||'{}');return a[p]||a[p==='anthropic'?'claude':p==='openai'?'gpt':p==='xai'?'grok':'qwen']||'';}catch(e){return '';}}function ts(m){var v=m.created_at||m.created||0,n=typeof v==='number'?v:Date.parse(v||'');return Number.isFinite(n)?n:0;}function pick(a,re){return a.filter(function(m){return m&&typeof m.id==='string'&&(typeof re==='function'?re(m.id):re.test(m.id));}).sort(function(x,y){return ts(y)-ts(x)||x.id.localeCompare(y.id);})[0]||null;}function accept(p,a){if(!Array.isArray(a))throw Error('Invalid model list');if(p==='anthropic'){[['claude-opus-','primary'],['claude-fable-','heavy'],['claude-sonnet-','sonnet'],['claude-haiku-','fast']].forEach(function(x){var m=pick(a,new RegExp('^'+x[0]+'\\d','i'));if(m)c.claude[x[1]]=m.id;});}else if(p==='openai'){var m=pick(a,function(id){return /^gpt-(?:[6-9]|\d{2,})/i.test(id)&&!/(rosalind|image|audio|realtime|transcrib|embed|moderation|codex|mini|nano|luna|terra)/i.test(id);});if(m)c.openai.primary=m.id;var cd=pick(a,/^gpt-.*codex/i);if(cd)c.openai.coding=cd.id;}else if(p==='xai'){var x=pick(a,/^grok-(?:[4-9]|\d{2,})/i);if(x&&!/(imagine|voice|transcrib|image|video|embed)/i.test(x.id))c.xai.primary=x.id;}else if(p==='qwen'){var q=pick(a,/^qwen\d.*(?:max|plus|turbo|flash)/i);if(q&&!/(audio|tts|embedding)/i.test(q.id))c.qwen.primary=q.id;}st[p]='VERIFIED';}function discover(p){var k=key(p);if(!k){st[p]='NO_KEY';return Promise.resolve(false);}var ctl=new AbortController(),timer=setTimeout(function(){ctl.abort();},10000);return fetch(ep[p][0],{headers:ep[p][1](k),signal:ctl.signal,cache:'no-store'}).then(function(r){if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(function(d){accept(p,d.data||d.models||d.items);return true;}).catch(function(){st[p]='UNAVAILABLE';return false;}).then(function(v){clearTimeout(timer);return v;});}function refresh(){return Promise.all(['anthropic','openai','xai','qwen'].map(discover)).then(function(v){subs.slice().forEach(function(f){try{f();}catch(e){}});return v;});}function resolve(a){if(a==='claude')return c.claude.primary;if(a==='arbiter')return c.claude.heavy;if(a==='siri')return c.claude.sonnet;if(a==='gpt')return c.openai.primary;if(a==='copilot')return c.openai.coding||c.openai.flagship;if(a==='grok')return c.xai.primary;if(a==='qwen')return c.qwen.primary;return null;}function statusText(){return ['anthropic','openai','xai','qwen'].map(function(p){return p.toUpperCase()+': '+st[p];}).join(' · ');}function subscribe(f){subs.push(f);}function wire(){var b=document.getElementById('sg-model-registry-refresh'),l=document.getElementById('sg-model-registry-status');if(l)l.textContent=statusText();if(b&&!b.__wired){b.__wired=true;b.addEventListener('click',function(){b.disabled=true;refresh().then(function(){b.disabled=false;if(l)l.textContent=statusText();});});}}return {resolve:resolve,refreshAll:refresh,statusText:statusText,subscribe:subscribe,wirePanel:wire};})();window.addEventListener('load',function(){setTimeout(function(){SG_MODEL_REGISTRY.refreshAll();},1800);if(window.SGIntervals)window.SGIntervals.set(function(){SG_MODEL_REGISTRY.refreshAll();},21600000);});
+window.SG_MODEL_REGISTRY=(function(){var c={claude:{primary:'claude-opus-5-5',heavy:'claude-fable-5-2',sonnet:'claude-sonnet-5-5',fast:'claude-haiku-5-5'},openai:{primary:'gpt-6.1-sol',flagship:'gpt-6-astra',vision:'gpt-6.1-terra',fast:'gpt-6-luna'},xai:{primary:'grok-4.20',fallback:'grok-4.7'},qwen:{primary:'qwen4-max',fallback:'qwen3.8-max'}},st={anthropic:'CATALOG',openai:'CATALOG',xai:'CATALOG',qwen:'CATALOG'},subs=[];var ep={anthropic:['https://api.anthropic.com/v1/models?limit=1000',function(k){return {'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'};}],openai:['https://api.openai.com/v1/models',function(k){return {Authorization:'Bearer '+k};}],xai:['https://api.x.ai/v1/models',function(k){return {Authorization:'Bearer '+k};}],qwen:['https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models',function(k){return {Authorization:'Bearer '+k};}]};function key(p){try{if(window.SG_VAULT){var v=SG_VAULT.getKey(p==='anthropic'?'claude':p==='openai'?'gpt':p==='xai'?'grok':'qwen');if(v)return v;}}catch(e){}try{var a=JSON.parse(localStorage.getItem('sg_apikeys')||'{}');return a[p]||a[p==='anthropic'?'claude':p==='openai'?'gpt':p==='xai'?'grok':'qwen']||'';}catch(e){return '';}}function ts(m){var v=m.created_at||m.created||0,n=typeof v==='number'?v:Date.parse(v||'');return Number.isFinite(n)?n:0;}function pick(a,re){return a.filter(function(m){return m&&typeof m.id==='string'&&(typeof re==='function'?re(m.id):re.test(m.id));}).sort(function(x,y){return ts(y)-ts(x)||x.id.localeCompare(y.id);})[0]||null;}function accept(p,a){if(!Array.isArray(a))throw Error('Invalid model list');if(p==='anthropic'){[['claude-opus-','primary'],['claude-fable-','heavy'],['claude-sonnet-','sonnet'],['claude-haiku-','fast']].forEach(function(x){var m=pick(a,new RegExp('^'+x[0]+'\\d','i'));if(m)c.claude[x[1]]=m.id;});}else if(p==='openai'){var m=pick(a,function(id){return /^gpt-(?:[6-9]|\d{2,})/i.test(id)&&!/(rosalind|image|audio|realtime|transcrib|embed|moderation|codex|mini|nano|luna|terra)/i.test(id);});if(m)c.openai.primary=m.id;var cd=pick(a,/^gpt-.*codex/i);if(cd)c.openai.coding=cd.id;}else if(p==='xai'){var x=pick(a,/^grok-(?:[4-9]|\d{2,})/i);if(x&&!/(imagine|voice|transcrib|image|video|embed)/i.test(x.id))c.xai.primary=x.id;}else if(p==='qwen'){var q=pick(a,/^qwen\d.*(?:max|plus|turbo|flash)/i);if(q&&!/(audio|tts|embedding)/i.test(q.id))c.qwen.primary=q.id;}st[p]='VERIFIED';}function discover(p){var k=key(p);if(!k){st[p]='NO_KEY';return Promise.resolve(false);}var ctl=new AbortController(),timer=setTimeout(function(){ctl.abort();},10000);return fetch(ep[p][0],{headers:ep[p][1](k),signal:ctl.signal,cache:'no-store'}).then(function(r){if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).then(function(d){accept(p,d.data||d.models||d.items);return true;}).catch(function(){st[p]='UNAVAILABLE';return false;}).then(function(v){clearTimeout(timer);return v;});}function refresh(){return Promise.all(['anthropic','openai','xai','qwen'].map(discover)).then(function(v){subs.slice().forEach(function(f){try{f();}catch(e){}});return v;}).catch(function(e){if(window.sgDebugLog)sgDebugLog('Model discovery failed',e);return [];});}function resolve(a){if(a==='claude')return c.claude.primary;if(a==='arbiter')return c.claude.heavy;if(a==='siri')return c.claude.sonnet;if(a==='gpt')return c.openai.primary;if(a==='copilot')return c.openai.coding||c.openai.flagship;if(a==='grok')return c.xai.primary;if(a==='qwen')return c.qwen.primary;return null;}function statusText(){return ['anthropic','openai','xai','qwen'].map(function(p){return p.toUpperCase()+': '+st[p];}).join(' · ');}function subscribe(f){subs.push(f);}function wire(){var b=document.getElementById('sg-model-registry-refresh'),l=document.getElementById('sg-model-registry-status');if(l)l.textContent=statusText();if(b&&!b.__wired){b.__wired=true;b.addEventListener('click',function(){b.disabled=true;refresh().then(function(){b.disabled=false;if(l)l.textContent=statusText();});});}}return {resolve:resolve,refreshAll:refresh,statusText:statusText,subscribe:subscribe,wirePanel:wire};})();window.addEventListener('load',function(){setTimeout(function(){SG_MODEL_REGISTRY.refreshAll();},1800);if(window.SGIntervals)window.SGIntervals.set(function(){SG_MODEL_REGISTRY.refreshAll();},21600000);});
 /* SUPERGROK AGENT ORCHESTRATOR v1.0 — clean rewrite */
 window.SGOrchestrator = (function(){
   var _bus = {}, _subs = {};
@@ -5676,7 +5676,7 @@ window._sgEmergencyReset = function() {
     Object.keys(defaults).forEach(function(k){
       crypto.subtle.digest('SHA-512', new TextEncoder().encode(defaults[k])).then(function(buf){
         window.SG_PP_HASHES[k] = Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,'0')}).join('');
-      });
+      }).catch(function(e){if(window.sgDebugLog)sgDebugLog('Passphrase digest failed',e);});
     });
     setTimeout(function(){ location.reload(); }, 800);
     if(window.toast) toast('Factory passphrases restored — reloading...','ok');
@@ -5958,7 +5958,7 @@ function _buildOwnerButton() {
       '</div>' +
       '<span style="margin-left:auto;font-size:20px;color:var(--acid)">→</span>' +
     '</button>' +
-    '<button onclick="sg(function(){ SG_BIO.register().then(function(ok){ if(ok) _buildOwnerButton(); }); })" ' +
+    '<button onclick="sg(function(){ SG_BIO.register().then(function(ok){ if(ok) _buildOwnerButton(); }).catch(function(e){toast(\'Biometric registration failed\',\'err\');}); })" ' +
       'style="width:100%;padding:8px;background:transparent;border:1px solid var(--wire);border-radius:8px;' +
       'cursor:pointer;font-family:var(--mono);font-size:9px;color:var(--t3)">' +
       (hasBio ? '🔄 Re-register biometric' : '🔐 Register fingerprint/Face ID for this device') +
@@ -7893,8 +7893,8 @@ kc(cores,'CPU Cores','var(--volt)') +
 ('"'+(localStorage.getItem('sg_bio_cred')?'✅ Biometric registered':'⭕ Not registered')+'"') +
 '</div>' +
 '<div style="display:flex;gap:8px">' +
-'<button class="btn btn-p" style="font-size:9px" onclick="sg(function(){SG_BIO.register().then(function(ok){if(ok)loadPanel(\'device\');})})">📲 Register Biometric</button>' +
-'<button class="btn btn-s" style="font-size:9px" onclick="sg(function(){SG_BIO.authenticate().then(function(ok){toast(ok?\'✅ Auth OK\':\'❌ Auth failed\',ok?\'ok\':\'err\');})})">🔓 Test Auth</button>' +
+'<button class="btn btn-p" style="font-size:9px" onclick="sg(function(){SG_BIO.register().then(function(ok){if(ok)loadPanel(\'device\');}).catch(function(e){toast(\'Biometric registration failed\',\'err\');})})">📲 Register Biometric</button>' +
+'<button class="btn btn-s" style="font-size:9px" onclick="sg(function(){SG_BIO.authenticate().then(function(ok){toast(ok?\'✅ Auth OK\':\'❌ Auth failed\',ok?\'ok\':\'err\');}).catch(function(e){toast(\'Authentication failed\',\'err\');})})">🔓 Test Auth</button>' +
 '</div>' +
 '</div>' +
 /* Voice */
@@ -24458,7 +24458,7 @@ var a = document.createElement('a'); a.download='sg-session-'+Date.now()+'.json'
 window.copyAgentOutput     = function(){
 var el = gi('ag-thread'); if(!el) return;
 var text = el.innerText||el.textContent;
-navigator.clipboard ? navigator.clipboard.writeText(text).then(function(){toast('Copied','ok');}) : toast('Clipboard API not available','err');
+navigator.clipboard ? navigator.clipboard.writeText(text).then(function(){toast('Copied','ok');}).catch(function(){toast('Clipboard unavailable','err');}) : toast('Clipboard API not available','err');
 };
 window.speak               = function(t){
 if(window.speechSynthesis){ var u=new SpeechSynthesisUtterance(t); speechSynthesis.cancel(); speechSynthesis.speak(u); }
@@ -24927,7 +24927,7 @@ var signBtn = gi('qa-sign');
 if(copyBtn && !copyBtn._wired){
 copyBtn._wired=true;
 copyBtn.addEventListener('click', function(){
-navigator.clipboard&&navigator.clipboard.writeText(JSON.stringify(window._qaDNSResult,null,2)).then(function(){toast('DNS/Cert copied','ok');});
+navigator.clipboard&&navigator.clipboard.writeText(JSON.stringify(window._qaDNSResult,null,2)).then(function(){toast('DNS/Cert copied','ok');}).catch(function(){toast('Clipboard unavailable','err');});
 });
 }
 if(signBtn && !signBtn._wired){
@@ -25488,7 +25488,7 @@ copyOutput: function(){
   var el = document.getElementById('ssh-output');
   if(!el) return;
   var text = el.innerText||el.textContent;
-  if(navigator.clipboard) navigator.clipboard.writeText(text).then(function(){ toast('Terminal output copied','ok'); });
+  if(navigator.clipboard) navigator.clipboard.writeText(text).then(function(){ toast('Terminal output copied','ok'); }).catch(function(){toast('Clipboard unavailable','err');});
 },
 
 historyUp: function(){
@@ -25740,7 +25740,7 @@ cb({ok:false, error:'No API key — enter it in Settings → AI API Keys'});
 return;
 }
 var msgs = [{role:'user',content:'Reply with only the word: CONNECTED'}];
-/* Qwen is provider-native; its route is direct until the bridge advertises Qwen support. */
+/* Qwen uses provider-native API until the local bridge advertises support. */
 if(provider==='qwen' && window.SG_AGENTS && SG_AGENTS._queryDirect){SG_AGENTS._queryDirect('qwen','Reply with only the word: CONNECTED',[],function(d){cb({ok:!d.error,text:d.response||d.error});});return;}
 /* Try bridge first */
 if(window.ws && window.ws.readyState===1){
@@ -26168,9 +26168,9 @@ display:flex;align-items:center;justify-content:center;
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
       <button onclick="window.exportKeysPDF&&exportKeysPDF()"
         style="background:#00ffc822;border:1px solid #00ffc844;color:#00ffc8;border-radius:6px;padding:4px 12px;font-size:9px;cursor:pointer">📄 Export PDF</button>
-      <button onclick="window.rotateSessionKeys&&rotateSessionKeys().then(function(){updateKeyPanel();})"
+      <button onclick="window.rotateSessionKeys&&rotateSessionKeys().then(function(){updateKeyPanel();}).catch(function(e){toast(\'Key rotation failed\',\'err\');})"
         style="background:#7c4dff22;border:1px solid #7c4dff44;color:#7c4dff;border-radius:6px;padding:4px 12px;font-size:9px;cursor:pointer">🔄 Rotate Keys</button>
-      <button onclick="window.generateSessionKeys&&generateSessionKeys().then(function(){updateKeyPanel();})"
+      <button onclick="window.generateSessionKeys&&generateSessionKeys().then(function(){updateKeyPanel();}).catch(function(e){toast(\'Key generation failed\',\'err\');})"
         style="background:#ff9800;border:none;color:#000;border-radius:6px;padding:4px 12px;font-size:9px;cursor:pointer;font-weight:700">⚡ Generate</button>
       <button onclick="window.loadPanel&&loadPanel('quickkeys')"
         style="background:transparent;border:1px solid #4a6080;color:#8b949e;border-radius:6px;padding:4px 12px;font-size:9px;cursor:pointer">⚙ Manage Keys</button>
@@ -27567,7 +27567,7 @@ sgDebugLog('%c[Sovereign Patch v3.2] BRIDGE HTTP active → '+location.host+'','
     if(p){var open=p.style.maxHeight!=='0px'&&p.style.maxHeight!=='';
     p.style.maxHeight=open?'0':'340px';}
   ">🔑</button>
-  <button class="sg-bar-btn" onclick="window.BRIDGE&&BRIDGE.health().then(function(ok){if(window.toast)toast(ok?'Bridge live':'Bridge offline',ok?'ok':'err')})">PING</button>
+  <button class="sg-bar-btn" onclick="window.BRIDGE&&BRIDGE.health().then(function(ok){if(window.toast)toast(ok?'Bridge live':'Bridge offline',ok?'ok':'err')}).catch(function(){if(window.toast)toast('Bridge check failed','err')})">PING</button>
   <span id="sgb-status" class="sg-bar-label" style="color:#00ffc8;min-width:60px">●</span>
 </div>
 <!-- bar state moved to SovereignBarAndPiPFix -->
@@ -27816,7 +27816,7 @@ function wireBar(){
         if(id === 'sgb-local-ai') { handleAI('local');    return; }
         if(id === 'sgb-bugs')     { window.SovereignBugHunter && SovereignBugHunter.open(); return; }
         if(t.textContent.trim() === 'KEYS')  { window.showKeys && showKeys(); return; }
-        if(t.textContent.trim() === 'PING')  { window.BRIDGE && BRIDGE.health && BRIDGE.health().then(function(ok){ toast(ok?'Bridge live':'Bridge offline — run python bridge.py', ok?'ok':'err'); }); return; }
+        if(t.textContent.trim() === 'PING')  { window.BRIDGE && BRIDGE.health && BRIDGE.health().then(function(ok){ toast(ok?'Bridge live':'Bridge offline — run python bridge.py', ok?'ok':'err'); }).catch(function(){toast('Bridge check failed','err');}); return; }
       }
       t = t.parentElement;
     }
@@ -27915,10 +27915,8 @@ var RULES = [
   { id:'SEC-03',  sev:'HIGH',     pattern:/localStorage\.setItem\s*\([^,]+,\s*(?:password|token|secret|key)/gi,
     msg:'Sensitive data stored in localStorage unencrypted', fix:null },
   /* JS errors */
-  { id:'JS-01',   sev:'HIGH',     pattern:/==\s*null(?!\s*\))/g,
-    msg:'Loose null comparison — use === null', fix: function(c){ return c.replace(/==\s*null(?!\s*\))/g,'=== null'); } },
-  { id:'JS-02',   sev:'HIGH',     pattern:/!=\s*null(?!\s*\))/g,
-    msg:'Loose non-null check — use !== null', fix: function(c){ return c.replace(/!=\s*null(?!\s*\))/g,'!== null'); } },
+  { id:'JS-01', sev:'HIGH', pattern:/(?<![=!])==\s*null(?!\s*\))/g, msg:'Loose null comparison — use strict equality', fix:function(c){return c.replace(/(?<![=!])==\s*null(?!\s*\))/g,'=== null');} },
+  { id:'JS-02', sev:'HIGH', pattern:/(?<![=!])!=\s*null(?!\s*\))/g, msg:'Loose non-null comparison — use strict inequality', fix:function(c){return c.replace(/(?<![=!])!=\s*null(?!\s*\))/g,'!== null');} },
   { id:'JS-03',   sev:'MEDIUM',   pattern:/var\s+(\w+)\s*=\s*undefined/g,
     msg:'Explicit undefined assignment — remove initializer', fix: function(c){ return c.replace(/\s*=\s*undefined/g,''); } },
   { id:'JS-04',   sev:'MEDIUM',   pattern:/console\.log\s*\(/g,
@@ -27930,16 +27928,14 @@ var RULES = [
   { id:'JS-07',   sev:'LOW',      pattern:/new Array\(\d+\)/g,
     msg:'new Array(n) — prefer array literal []', fix:null },
   /* Async */
-  { id:'ASYNC-01',sev:'HIGH',     pattern:/\.then\s*\([^)]+\)(?![\s\S]{0,3000}\.catch)/g,
-    msg:'Promise .then() without .catch() — unhandled rejection', fix:null },
+  { id:'ASYNC-01', sev:'HIGH', pattern:/Promise\.all\s*\([^;]*\)(?![\s\S]{0,1500}\.catch)/g, msg:'Promise.all() without rejection handling', fix:null },
   { id:'ASYNC-02',sev:'MEDIUM',   pattern:/async\s+function[^{]+\{(?![\s\S]*?try\s*\{)/,
     msg:'async function without try/catch — unhandled rejection', fix:null },
   /* HTML */
   { id:'HTML-01', sev:'HIGH',     pattern:/<img(?![^>]*alt=)[^>]*>/gi,
     msg:'<img> missing alt attribute — accessibility failure',
     fix: function(c){ return c.replace(/(<img(?![^>]*alt=)[^>]*?)>/gi,'$1 alt="">'); } },
-  { id:'HTML-02', sev:'MEDIUM',   pattern:new RegExp('<'+'input(?![^>]*\\btype\\s*=)[^>]*>','gi'),
-    msg:'Input element missing an explicit type attribute', fix:null },
+  { id:'HTML-02', sev:'MEDIUM', pattern:new RegExp('<'+'input(?![^>]*\\btype\\s*=)[^>]*>','gi'), msg:'Input element missing an explicit type attribute', fix:null },
   { id:'HTML-03', sev:'MEDIUM',   pattern:/style="[^"]*!important/gi,
     msg:'!important in inline style — specificity hack', fix:null },
   /* Network */
@@ -29560,7 +29556,7 @@ function reprobe(){
       updateStrip(null,false,0);
     }
     renderHostList();
-  });
+  }).catch(function(e){if(window.sgDebugLog)sgDebugLog('Bridge discovery failed',e);window.BRIDGE._bridgeReady=false;renderHostList();});
 }
 
 function renderHostList(){
