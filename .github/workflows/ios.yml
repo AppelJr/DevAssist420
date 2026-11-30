@@ -20,12 +20,25 @@ jobs:
         run: |
           xcode-select -p
           xcodebuild -version
+      - name: Enforce canonical DevAssist420 identity and source paths
+        run: |
+          PROJECT="DevAssist420-iOS.xcodeproj"
+          test -d "DevAssist420-iOS"
+          test -f "DevAssist420-iOS/DevAssist420Core.swift"
+          test -f "DevAssist420-iOS/Info.plist"
+          test ! -e "DevAssist-iOS"
+          test ! -e "DevAssist-iOS/DevAssistCore.swift"
+          ! grep -q 'DevAssist-iOS' "$PROJECT/project.pbxproj"
+          ! grep -q 'DevAssistCore.swift' "$PROJECT/project.pbxproj"
+          ! grep -q 'ENABLE_USER_SCRIPT_PLAYGROUND' "$PROJECT/project.pbxproj"
+          ! grep -q 'DEVELOPMENT_TEAM = "Appel420"' "$PROJECT/project.pbxproj"
       - name: Validate DevAssist420 project and scheme
         run: |
           PROJECT="DevAssist420-iOS.xcodeproj"
           SCHEME="DevAssist420-iOS"
           test -d "$PROJECT"
           test -f "$PROJECT/project.pbxproj"
+          test -f "$PROJECT/xcshareddata/xcschemes/DevAssist420-iOS.xcscheme"
           xcodebuild -list -project "$PROJECT"
           xcodebuild -showBuildSettings -project "$PROJECT" -scheme "$SCHEME" -destination "generic/platform=iOS Simulator" >/dev/null
       - name: Build DevAssist420 for iOS Simulator

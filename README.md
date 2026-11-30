@@ -1,4 +1,4 @@
-[![Python package](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml)
+[![Python package](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml)
 ## DevAssist420 - Professional iOS Development Assistant
 
 Local-first iOS application with a Node.js API and loopback inference adapter. This repository is not production-authenticated; see the runtime integration document for verified boundaries and remaining blockers.
@@ -38,11 +38,11 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 
 ### Prerequisites
 - Xcode 15.0+
-- iOS 15.0+ (Xcode project deployment target)
+- iOS 18.1+ (project deployment target)
 - Node.js 18.0+
 
 ### iOS Setup
-1. Open `DevAssist-iOS.xcodeproj` in Xcode
+1. Open `DevAssist420-iOS.xcodeproj` in Xcode
 2. Configure your development team in project settings
 3. Update API endpoints in `Configuration.swift`
 4. Build and run on simulator or device
@@ -104,11 +104,11 @@ The repository contains cryptographic design references, but this README does no
 
 ## 🧪 Testing
 
-### iOS Testing
+### iOS Build Verification
 \`\`\`bash
-xcodebuild test \
+xcodebuild build \
   -project DevAssist420-iOS.xcodeproj \
-  -scheme DevAssist420 \
+  -scheme DevAssist420-iOS \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro max'
 \`\`\`
 
