@@ -38,6 +38,7 @@ jobs:
           SCHEME="DevAssist420-iOS"
           test -d "$PROJECT"
           test -f "$PROJECT/project.pbxproj"
+          test -f "$PROJECT/xcshareddata/xcschemes/DevAssist420-iOS.xcscheme"
           xcodebuild -list -project "$PROJECT"
           xcodebuild -showBuildSettings -project "$PROJECT" -scheme "$SCHEME" -destination "generic/platform=iOS Simulator" >/dev/null
       - name: Build DevAssist420 for iOS Simulator
