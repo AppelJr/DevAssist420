@@ -1,50 +1,38 @@
-# OAUTH API GENERATOR – CI/CD PIPELINE
-
-#
-# =========================================================
-# OAUTH API GENERATOR – CI/CD PIPELINE
-# =========================================================
-# CI/CD build, test, and security pipeline
-# for AppelJr Sovereignty AI Studio
-# =========================================================
+# OAUTH API GENERATOR — CI/CD PIPELINE
+# Repository-aligned, fail-closed checks with immutable action pins.
+# SHAMIR shares and master-key material are never passed to CI.
 
 name: OAUTH-API-GENERATOR
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
     paths:
-      - ".github/workflows/Requirements.txt"
-      - ".github/workflows/oauth-api-generator.yml"
-      - "Dockerfile"
-      - "docker-compose*.yml"
-      - "package-lock.json"
-      - "package.json"
-      - "pyproject.toml"
-      - "pytest.ini"
-      - "requirements*.txt"
-      - "**/*.js"
-      - "**/*.py"
+      - ".github/workflows/Sovereign_OAuth_Generator.yml"
+      - "backend/Dockerfile"
+      - "backend/docker-compose*.yml"
+      - "backend/package.json"
+      - "backend/package-lock.json"
+      - "backend/**/*.js"
+      - "backend/python/**/*.py"
+      - "backend/python/requirements.txt"
   pull_request:
-    branches: [ main ]
+    branches: [main]
     paths:
-      - ".github/workflows/Requirements.txt"
-      - ".github/workflows/oauth-api-generator.yml"
-      - "Dockerfile"
-      - "docker-compose*.yml"
-      - "package-lock.json"
-      - "package.json"
-      - "pyproject.toml"
-      - "pytest.ini"
-      - "requirements*.txt"
-      - "**/*.js"
-      - "**/*.py"
+      - ".github/workflows/Sovereign_OAuth_Generator.yml"
+      - "backend/Dockerfile"
+      - "backend/docker-compose*.yml"
+      - "backend/package.json"
+      - "backend/package-lock.json"
+      - "backend/**/*.js"
+      - "backend/python/**/*.py"
+      - "backend/python/requirements.txt"
   release:
     types: [published]
   workflow_dispatch:
 
 concurrency:
-  group: oauth-api-generator-${{ github.ref }}
+  group: oauth-api-generator-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions: {}
@@ -54,159 +42,74 @@ defaults:
     shell: bash --noprofile --norc -euo pipefail {0}
 
 env:
-  PYTHONPATH: .:./backend
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   PIP_NO_CACHE_DIR: "1"
+  PYTHONPATH: backend/python
 
 jobs:
-
-  # =========================================================
-  # LINT + TEST (Python)
-  # =========================================================
-  build-test:
+  python-check:
+    name: Python lint, tests and dependency audit
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     permissions:
       contents: read
-    strategy:
-      matrix:
-        python: ['3.13']
-
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout v4
         with:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Set up Python ${{ matrix.python }}
-        uses: actions/setup-python@v5
+      - name: Set up Python 3.13
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # actions/setup-python v5
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.13"
 
-      - name: Install Python dependencies
+      - name: Install Python requirements and audit tools
         run: |
-          pip install --upgrade pip
-          pip install -r .github/workflows/Requirements.txt
-          pip install flake8 safety
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/python/requirements.txt
+          python -m pip install pytest flake8 pip-audit
 
-      - name: Lint with flake8
-        run: flake8 --count --select=E9,F63,F7,F82 --show-source --statistics
+      - name: Python lint
+        run: python -m flake8 --count --select=E9,F63,F7,F82 --show-source --statistics backend/python
 
-      - name: Run Python tests
-        env:
-          PYTHONPATH: .:./backend
-        run: pytest --cov=apps --cov=backend --cov=src --cov-report=term --strict-markers -x --tb=short
+      - name: Python tests
+        run: python -m pytest backend/python/tests -q --strict-markers
 
-      - name: Dependency safety check
-        run: |
-          safety check -r .github/workflows/Requirements.txt --output text || true
-          safety check -r requirements.txt --output text || true
-        continue-on-error: true
+      - name: Python dependency audit
+        run: python -m pip_audit -r backend/python/requirements.txt --strict
 
-  # =========================================================
-  # NODE CHECK
-  # =========================================================
   node-check:
+    name: Node lint, tests and dependency audit
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout v4
         with:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # actions/setup-node v4
         with:
-          node-version: 25
+          node-version: "24"
 
-      - name: Install Node dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund || npm install --ignore-scripts --no-audit --no-fund
+      - name: Install locked Node dependencies
+        run: npm ci --prefix backend --ignore-scripts --no-audit --no-fund
 
-      - name: Node syntax check
-        run: |
-          npm run check
-          node -c node-bridge/server.js
+      - name: Node lint
+        run: npm run lint --prefix backend
 
-  # =========================================================
-  # DOCKER BUILD + MULTI-ARCH + COSIGN SIGNING
-  # =========================================================
-  build-sign:
-    needs: [build-test, node-check]
-    if: github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      packages: write
-      contents: read
-      id-token: write
+      - name: Node runtime tests
+        run: npm run test:runtime --prefix backend
 
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-          persist-credentials: false
+      - name: Node unit tests
+        run: npm test --prefix backend -- --runInBand
 
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Validate SHAMIR release-share secrets
-        if: github.event_name == 'release'
-        env:
-          SHAMIR_SHARE_1: ${{ secrets.SHAMIR_SHARE_1 }}
-          SHAMIR_SHARE_2: ${{ secrets.SHAMIR_SHARE_2 }}
-          SHAMIR_SHARE_3: ${{ secrets.SHAMIR_SHARE_3 }}
-        run: |
-          missing=0
-          for key in SHAMIR_SHARE_1 SHAMIR_SHARE_2 SHAMIR_SHARE_3; do
-            if [[ -z "${!key:-}" ]]; then
-              echo "::error::Missing required secret: $key"
-              missing=1
-            fi
-          done
-          printf '::add-mask::%s\n' "${SHAMIR_SHARE_1:-}"
-          printf '::add-mask::%s\n' "${SHAMIR_SHARE_2:-}"
-          printf '::add-mask::%s\n' "${SHAMIR_SHARE_3:-}"
-          if [[ "$missing" -ne 0 ]]; then
-            exit 1
-          fi
-
-      - name: Compute lowercase image name
-        run: |
-          echo "REGISTRY_LC=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
-
-      - name: Build Multi-Arch Image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          sbom: true
-          provenance: mode=max
-          tags: |
-            ${{ env.REGISTRY_LC }}:latest
-            ${{ env.REGISTRY_LC }}:${{ github.sha }}
-
-      - name: Install cosign
-        uses: sigstore/cosign-installer@v3
-
-      - name: Sign Image (Keyless — Fulcio + Rekor)
-        run: |
-          cosign sign \
-            --yes \
-            --fulcio-url https://fulcio.sigstore.dev \
-            --rekor-url https://rekor.sigstore.dev \
-            ${{ env.REGISTRY_LC }}:${{ github.sha }}
-        env:
-          COSIGN_EXPERIMENTAL: 1
+      - name: Node dependency audit
+        run: npm audit --prefix backend --audit-level=high
 
   dependency-review:
     if: github.event_name == 'pull_request'
@@ -216,68 +119,91 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Dependency Review
-        continue-on-error: true
-        uses: actions/dependency-review-action@v4
-        # Advisory only: some repositories do not have dependency graph / GHAS
-        # enabled, so this should not block regulated-use CI execution.
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
 
-  # =========================================================
-  # SECURITY SCANNING
-  # =========================================================
   security-scan:
-    needs: [build-test, node-check]
+    needs: [python-check, node-check]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout v4
         with:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@0.35.0
+      - name: Scan repository for critical and high vulnerabilities
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # trivy-action 0.35.0
         with:
           scan-type: fs
           scan-ref: .
-          skip-dirs: external,frontend
+          skip-dirs: external,frontend,backend/node_modules
           format: table
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           hide-progress: true
-          exit-code: 1
+          exit-code: "1"
 
-      - name: OWASP dependency check
+  build-sign:
+    name: Multi-architecture image build, SBOM and signature
+    needs: [python-check, node-check, security-scan]
+    if: github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # docker/setup-qemu-action v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # docker/setup-buildx-action v3
+
+      - name: Authenticate to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # docker/login-action v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute immutable image tags
+        id: image
         run: |
-          pip install pip-audit
-          pip-audit -r requirements.txt || true
-        continue-on-error: true
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
-# =========================================================
-# SECURITY HARDENING HEADERS (enforced in nginx + FastAPI)
-# =========================================================
-# Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-# Content-Security-Policy: default-src 'self'; script-src 'self'
-# X-Content-Type-Options: nosniff
-# X-Frame-Options: DENY
-# X-XSS-Protection: 1; mode=block
-# Referrer-Policy: strict-origin-when-cross-origin
-# Permissions-Policy: camera=(), microphone=(), geolocation=()
+      - name: Build and publish multi-architecture image with SBOM and provenance
+        id: build
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # docker/build-push-action v5
+        with:
+          context: backend
+          file: backend/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.name }}:latest
 
-# =========================================================
-# COMPLIANCE NOTICE (MEDICAL / REGULATED USE)
-# =========================================================
-# This pipeline adds technical guardrails (linting, tests, dependency review,
-# vulnerability scanning, SBOM/provenance generation, and image signing).
-# governance, and legal/compliance review for the deployed environment.
-# For key custody, use SHAMIR secret-sharing operationally; CI only checks that
-# release-share secret inputs are configured and never reconstructs master keys.
-# Compliance checks are advisory guards, not certification claims.
- 
-https://Github.com/Appeljr/Sovereignty-AI-Studio_v1.0.1.git 
-OAuth API Generator 	
-	
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # cosign-installer v3
 
-￼
+      - name: Sign image digest with GitHub OIDC
+        env:
+          COSIGN_EXPERIMENTAL: "1"
+        run: |
+          test -n "${{ steps.build.outputs.digest }}"
+          cosign sign --yes "${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}"
+
+# Security headers are enforced by the application/reverse-proxy configuration,
+# not by this CI workflow. CI does not receive SHAMIR shares or reconstruct keys.
+# SBOM/provenance/signature outputs are build artifacts, not compliance certification.
