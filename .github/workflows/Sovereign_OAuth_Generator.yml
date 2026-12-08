@@ -1,21 +1,17 @@
-# OAUTH API GENERATOR – CI/CD PIPELINE
 
-#
 # =========================================================
 # OAUTH API GENERATOR – CI/CD PIPELINE
-# =========================================================
-# CI/CD build, test, and security pipeline
-# for AppelJr Sovereignty AI Studio
+# AppelJr Sovereignty AI Studio
 # =========================================================
 
 name: OAUTH-API-GENERATOR
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
     paths:
       - ".github/workflows/Requirements.txt"
-      - ".github/workflows/oauth-api-generator.yml"
+      - ".github/workflows/Sovereign_OAuth_Generator.yml"
       - "Dockerfile"
       - "docker-compose*.yml"
       - "package-lock.json"
@@ -25,11 +21,12 @@ on:
       - "requirements*.txt"
       - "**/*.js"
       - "**/*.py"
+
   pull_request:
-    branches: [ main ]
+    branches: [main]
     paths:
       - ".github/workflows/Requirements.txt"
-      - ".github/workflows/oauth-api-generator.yml"
+      - ".github/workflows/Sovereign_OAuth_Generator.yml"
       - "Dockerfile"
       - "docker-compose*.yml"
       - "package-lock.json"
@@ -39,8 +36,10 @@ on:
       - "requirements*.txt"
       - "**/*.js"
       - "**/*.py"
+
   release:
     types: [published]
+
   workflow_dispatch:
 
 concurrency:
@@ -61,102 +60,139 @@ env:
 jobs:
 
   # =========================================================
-  # LINT + TEST (Python)
+  # PYTHON BUILD / LINT / TEST
   # =========================================================
+
   build-test:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+
     permissions:
       contents: read
+
     strategy:
+      fail-fast: true
       matrix:
-        python: ['3.13']
+        python: ["3.13"]
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Set up Python ${{ matrix.python }}
-        uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
         with:
           python-version: ${{ matrix.python }}
 
       - name: Install Python dependencies
         run: |
-          pip install --upgrade pip
-          pip install -r .github/workflows/Requirements.txt
-          pip install flake8 safety
+          python -m pip install --upgrade pip
+          python -m pip install -r .github/workflows/Requirements.txt
+          python -m pip install flake8 safety pytest-cov
 
       - name: Lint with flake8
-        run: flake8 --count --select=E9,F63,F7,F82 --show-source --statistics
+        run: |
+          flake8 --count \
+            --select=E9,F63,F7,F82 \
+            --show-source \
+            --statistics
 
       - name: Run Python tests
         env:
           PYTHONPATH: .:./backend
-        run: pytest --cov=apps --cov=backend --cov=src --cov-report=term --strict-markers -x --tb=short
+        run: |
+          pytest \
+            --cov=apps \
+            --cov=backend \
+            --cov=src \
+            --cov-report=term \
+            --strict-markers \
+            -x \
+            --tb=short
 
       - name: Dependency safety check
-        run: |
-          safety check -r .github/workflows/Requirements.txt --output text || true
-          safety check -r requirements.txt --output text || true
         continue-on-error: true
+        run: |
+          if [ -f .github/workflows/Requirements.txt ]; then
+            safety check -r .github/workflows/Requirements.txt --output text
+          fi
+
+          if [ -f requirements.txt ]; then
+            safety check -r requirements.txt --output text
+          fi
 
   # =========================================================
-  # NODE CHECK
+  # NODE BUILD / SYNTAX CHECK
   # =========================================================
+
   node-check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
     permissions:
       contents: read
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 25
+          node-version: "25"
 
       - name: Install Node dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund || npm install --ignore-scripts --no-audit --no-fund
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          else
+            npm install --ignore-scripts --no-audit --no-fund
+          fi
 
       - name: Node syntax check
         run: |
           npm run check
-          node -c node-bridge/server.js
+          node --check node-bridge/server.js
 
   # =========================================================
-  # DOCKER BUILD + MULTI-ARCH + COSIGN SIGNING
+  # DOCKER MULTI-ARCH BUILD / SBOM / PROVENANCE / SIGNING
   # =========================================================
+
   build-sign:
-    needs: [build-test, node-check]
-    if: github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs:
+      - build-test
+      - node-check
+
+    if: >-
+      github.event_name == 'release' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
     permissions:
-      packages: write
       contents: read
+      packages: write
       id-token: write
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 1
           persist-credentials: false
 
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@68827325e0b33c7199eb31dd4e31fbe9023e06e3 # v3
 
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@988b5a0280414f521da01fcc63a27aeeb4b104db # v3
 
       - name: Validate SHAMIR release-share secrets
         if: github.event_name == 'release'
@@ -166,15 +202,16 @@ jobs:
           SHAMIR_SHARE_3: ${{ secrets.SHAMIR_SHARE_3 }}
         run: |
           missing=0
+
           for key in SHAMIR_SHARE_1 SHAMIR_SHARE_2 SHAMIR_SHARE_3; do
             if [[ -z "${!key:-}" ]]; then
               echo "::error::Missing required secret: $key"
               missing=1
+            else
+              printf '::add-mask::%s\n' "${!key}"
             fi
           done
-          printf '::add-mask::%s\n' "${SHAMIR_SHARE_1:-}"
-          printf '::add-mask::%s\n' "${SHAMIR_SHARE_2:-}"
-          printf '::add-mask::%s\n' "${SHAMIR_SHARE_3:-}"
+
           if [[ "$missing" -ne 0 ]]; then
             exit 1
           fi
@@ -183,8 +220,15 @@ jobs:
         run: |
           echo "REGISTRY_LC=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
-      - name: Build Multi-Arch Image
-        uses: docker/build-push-action@v5
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish multi-architecture image
+        uses: docker/build-push-action@2cdde995de11925a030ce8070c3d77a52ffcf1c0 # v5
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -195,50 +239,62 @@ jobs:
             ${{ env.REGISTRY_LC }}:latest
             ${{ env.REGISTRY_LC }}:${{ github.sha }}
 
-      - name: Install cosign
-        uses: sigstore/cosign-installer@v3
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
 
-      - name: Sign Image (Keyless — Fulcio + Rekor)
+      - name: Sign image with keyless identity
+        env:
+          COSIGN_EXPERIMENTAL: "1"
         run: |
           cosign sign \
             --yes \
             --fulcio-url https://fulcio.sigstore.dev \
             --rekor-url https://rekor.sigstore.dev \
-            ${{ env.REGISTRY_LC }}:${{ github.sha }}
-        env:
-          COSIGN_EXPERIMENTAL: 1
+            "${REGISTRY_LC}:${GITHUB_SHA}"
+
+  # =========================================================
+  # DEPENDENCY REVIEW
+  # =========================================================
 
   dependency-review:
     if: github.event_name == 'pull_request'
+
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
     permissions:
       contents: read
       pull-requests: read
+
     steps:
       - name: Dependency Review
         continue-on-error: true
-        uses: actions/dependency-review-action@v4
-        # Advisory only: some repositories do not have dependency graph / GHAS
-        # enabled, so this should not block regulated-use CI execution.
+        uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4
 
   # =========================================================
   # SECURITY SCANNING
   # =========================================================
+
   security-scan:
-    needs: [build-test, node-check]
+    needs:
+      - build-test
+      - node-check
+
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
     permissions:
       contents: read
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@0.35.0
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
           scan-type: fs
           scan-ref: .
@@ -247,37 +303,56 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           hide-progress: true
-          exit-code: 1
+          exit-code: "1"
 
-      - name: OWASP dependency check
-        run: |
-          pip install pip-audit
-          pip-audit -r requirements.txt || true
+      - name: OWASP dependency audit
         continue-on-error: true
+        run: |
+          python -m pip install pip-audit
+
+          if [ -f requirements.txt ]; then
+            pip-audit -r requirements.txt
+          else
+            echo "requirements.txt not found; audit skipped"
+          fi
 
 # =========================================================
-# SECURITY HARDENING HEADERS (enforced in nginx + FastAPI)
+# SECURITY HARDENING HEADERS
+# Enforced by nginx and FastAPI configuration.
 # =========================================================
-# Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-# Content-Security-Policy: default-src 'self'; script-src 'self'
+
+# Strict-Transport-Security:
+#   max-age=31536000; includeSubDomains; preload
+#
+# Content-Security-Policy:
+#   default-src 'self'; script-src 'self'
+#
 # X-Content-Type-Options: nosniff
 # X-Frame-Options: DENY
-# X-XSS-Protection: 1; mode=block
 # Referrer-Policy: strict-origin-when-cross-origin
-# Permissions-Policy: camera=(), microphone=(), geolocation=()
+#
+# Permissions-Policy:
+#   camera=(), microphone=(), geolocation=()
 
 # =========================================================
-# COMPLIANCE NOTICE (MEDICAL / REGULATED USE)
+# COMPLIANCE NOTICE
+# MEDICAL / REGULATED USE
 # =========================================================
-# This pipeline adds technical guardrails (linting, tests, dependency review,
-# vulnerability scanning, SBOM/provenance generation, and image signing).
-# governance, and legal/compliance review for the deployed environment.
-# For key custody, use SHAMIR secret-sharing operationally; CI only checks that
-# release-share secret inputs are configured and never reconstructs master keys.
-# Compliance checks are advisory guards, not certification claims.
- 
-https://Github.com/Appeljr/Sovereignty-AI-Studio_v1.0.1.git 
-OAuth API Generator 	
-	
 
-￼
+# This pipeline provides technical controls including:
+# - Python linting and tests
+# - Node.js syntax validation
+# - Dependency review
+# - Vulnerability scanning
+# - SBOM generation
+# - Build provenance
+# - Container image signing
+#
+# These controls do not independently establish regulatory
+# certification or legal compliance.
+#
+# SHAMIR release-share secrets are checked for configuration.
+# This workflow does not reconstruct master keys.
+#
+# Key custody, access control, operational governance,
+# and deployment-specific compliance remain separate controls.
