@@ -1,10 +1,19 @@
 name: DevAssist420 iOS Simulator Build
 
 on:
+  workflow_dispatch:
   push:
     branches: ["main"]
+    paths:
+      - "DevAssist-iOS/**"
+      - "DevAssist420-iOS.xcodeproj/**"
+      - ".github/workflows/ios.yml"
   pull_request:
     branches: ["main"]
+    paths:
+      - "DevAssist-iOS/**"
+      - "DevAssist420-iOS.xcodeproj/**"
+      - ".github/workflows/ios.yml"
 
 permissions:
   contents: read
