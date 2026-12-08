@@ -11,7 +11,7 @@ on:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
     permissions:
       security-events: write
       packages: read
@@ -24,12 +24,16 @@ jobs:
         include:
           - language: actions
             build-mode: none
+            os: ubuntu-latest
           - language: javascript-typescript
             build-mode: none
+            os: ubuntu-latest
           - language: python
             build-mode: none
+            os: ubuntu-latest
           - language: swift
             build-mode: autobuild
+            os: macos-15
 
     steps:
       - name: Checkout repository
