@@ -31,9 +31,6 @@ jobs:
           - language: python
             build-mode: none
             os: ubuntu-latest
-          - language: swift
-            build-mode: autobuild
-            os: macos-15
 
     steps:
       - name: Checkout repository
