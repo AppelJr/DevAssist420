@@ -97,7 +97,6 @@ jobs:
             -v
 
       - name: Python dependency audit
-        continue-on-error: true
         run: |
           pip-audit -r backend/python/requirements.txt
 
@@ -110,7 +109,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checkout PR head or current ref
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -118,7 +117,7 @@ jobs:
           repository: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.head_ref || github.ref }}
           fetch-depth: 1
-          persist-credentials: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -143,23 +142,9 @@ jobs:
       - name: Enforce HIGH and CRITICAL npm advisory gate
         run: npm audit --prefix backend --audit-level=high
 
-      - name: Commit audited dependency lockfile updates to this PR branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          git rm -r --cached --ignore-unmatch backend/node_modules
-          git add .gitignore backend/package.json backend/package-lock.json
-          if git diff --cached --quiet; then
-            echo "No dependency or vendored-module changes were required."
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "fix: remediate npm advisories and untrack installed dependencies"
-            git push origin "HEAD:refs/heads/${GITHUB_HEAD_REF}"
-          fi
-
   build-sign:
     name: Build, publish, attest, and sign container
-    needs: [build-test, node-check]
+    needs: [build-test, node-check, security-scan]
     if: >-
       github.event_name == 'release' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main')
@@ -213,6 +198,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and publish multi-architecture image
+        id: publish-image
         uses: docker/build-push-action@2cdde995de11925a030ce8070c3d77a52ffcf1c0 # v5
         with:
           context: ./backend
@@ -228,14 +214,27 @@ jobs:
       - name: Install Cosign
         uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
 
-      - name: Sign image with keyless identity
+      - name: Sign and verify image by immutable digest
         env:
           COSIGN_EXPERIMENTAL: "1"
+          IMAGE_DIGEST: ${{ steps.publish-image.outputs.digest }}
         run: |
+          if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "::error::Build did not return a valid immutable image digest."
+            exit 1
+          fi
+
+          IMAGE_REF="${REGISTRY_LC}@${IMAGE_DIGEST}"
+
           cosign sign --yes \
             --fulcio-url https://fulcio.sigstore.dev \
             --rekor-url https://rekor.sigstore.dev \
-            "${REGISTRY_LC}:${GITHUB_SHA}"
+            "$IMAGE_REF"
+
+          cosign verify \
+            --certificate-identity "https://${GITHUB_WORKFLOW_REF}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$IMAGE_REF"
 
   dependency-review:
     name: Dependency review
@@ -291,13 +290,6 @@ jobs:
           ignore-unfixed: true
           hide-progress: true
           exit-code: "1"
-
-      - name: OWASP dependency audit
-        continue-on-error: true
-        run: |
-          python -m pip install pip-audit
-          pip-audit -r backend/python/requirements.txt
-          npm audit --prefix backend --audit-level=high
 
 # =========================================================
 # SECURITY HARDENING HEADERS
