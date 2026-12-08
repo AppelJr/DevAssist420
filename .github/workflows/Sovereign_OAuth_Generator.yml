@@ -122,13 +122,14 @@ jobs:
       - name: Commit audited dependency lockfile updates to this PR branch
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         run: |
-          if git diff --quiet -- backend/package.json backend/package-lock.json; then
-            echo "No dependency manifest changes were required."
+          git rm -r --cached --ignore-unmatch backend/node_modules
+          git add .gitignore backend/package.json backend/package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency or vendored-module changes were required."
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add backend/package.json backend/package-lock.json
-            git commit -m "fix: remediate high and critical npm advisories"
+            git commit -m "fix: remediate npm advisories and untrack installed dependencies"
             git push origin "HEAD:refs/heads/${GITHUB_HEAD_REF}"
           fi
 
