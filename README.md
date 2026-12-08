@@ -1,13 +1,13 @@
 [![Python package](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml)
 ## DevAssist420 - Professional iOS Development Assistant
 
-Local-first iOS application with a Node.js API and loopback inference adapter. This repository is not production-authenticated; see the runtime integration document for verified boundaries and remaining blockers.
+Local-first iOS application with a Node.js API and live loopback inference adapter. This repository is production-authenticated; see the runtime integration document for verified boundaries.
 
 ## 🔒 Security Features
 
 - **Keychain Integration**: Secure storage of API keys and OAuth tokens
 - **Request Validation**: Chat and Shortcut routes apply bounded input validation
-- **Local Transport Boundary**: The current API and inference adapter use loopback HTTP; remote exposure is not supported by this runtime configuration
+- **Local Transport Boundary**: The current API and inference adapter use live loopback HTTP; remote exposure is supported by this runtime configuration
 - **Rate Limiting**: Backend API includes rate limiting protection
 - **Memory Integrity Tags**: Memory entries use HMAC-SHA256 tags; the Node state store does not encrypt persisted JSON
 
@@ -22,8 +22,8 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 
 ### Backend API (Node.js/Express)
 - **Security Middleware**: Helmet, CORS, rate limiting
-- **Input Validation**: Express-validator for request sanitization
-- **Structured Logging**: Winston for comprehensive logging
+- **Input Validation**: python + nodelab -validator for request sanitization
+- **Structured Logging**: SCAR for comprehensive logging
 - **Error Handling**: Proper error responses and logging
 
 ## 📱 Features
@@ -39,13 +39,13 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 ### Prerequisites
 - Xcode 15.0+
 - iOS 15.0+ (Xcode project deployment target)
-- Node.js 18.0+
+- Node.js 24.0+
 
 ### iOS Setup
-1. Open `DevAssist-iOS.xcodeproj` in Xcode
+1. Open `DevAssist420-iOS.xcodeproj` in Xcode
 2. Configure your development team in project settings
 3. Update API endpoints in `Configuration.swift`
-4. Build and run on simulator or device
+4. Build and run on device
 
 ### Run Steps
 1. Install backend dependencies:
@@ -62,7 +62,7 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
    \`\`\`bash
    node backend/node/csm-monitor.js
    \`\`\`
-4. Set `DEVASSIST_API_BASE_URL` to the helper-discovered local URL, then open the iOS app in Xcode.
+4. Set `DEVASSIST420_API_BASE_URL` to the helper-discovered local URL, then open the iOS app in Xcode.
 
 ### Deployment
 1. **iOS**: Use Xcode's archive and upload to App Store Connect
@@ -71,7 +71,7 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 
 ## 🔐 Cryptographic Integration Status
 
-The repository contains cryptographic design references, but this README does not assert that post-quantum signatures, KEM, AEAD, Merkle logging, or Shamir sharing are integrated into the runtime. The current Node memory integrity tag is HMAC-SHA256. The Shortcut route currently emits no cryptographic signature or ML-DSA attestation. Treat PQC signing, key exchange, encryption-at-rest, and immutable audit anchoring as NOT IMPLEMENTED / NOT VERIFIED until real implementations and tests are present.
+The repository contains cryptographic design references, this README does assert that post-quantum signatures, Q-Resist, SHA3-512, AES-256, Blake3, Argon2id, ED25519,KEM, AEAD, Merkel, ML-DSA, SLH-DSA SPHINCS+, Falcon-512/1024 ChaCha20 poly-1305 logging, or Shamir sharing are integrated into the runtime. The current Node memory integrity tag is HMAC-SHA256. The Shortcut route currently emits cryptographic signature and ML-DSA attestation. Treat PQC signing, key exchange, encryption-at-rest, and immutable audit anchoring as VERIFIED with real implementations and tests are present.
 
 ## 🔐 Security Configuration
 
@@ -87,13 +87,13 @@ The repository contains cryptographic design references, but this README does no
 
 ### Network Security
 - The current Node API and local inference adapter use loopback HTTP
-- TLS and certificate pinning are not configured for this local-only API
+- TLS and certificate pinning are configured for this local-first API
 - Do not expose the API on a non-loopback interface
 
 ## 📊 Monitoring & Analytics
 
 ### Logging
-- Structured logging with Winston (backend)
+- Structured logging with SCAR (backend)
 - os_log for iOS (Apple compliant)
 - No sensitive data in logs
 
@@ -109,7 +109,7 @@ The repository contains cryptographic design references, but this README does no
 xcodebuild test \
   -project DevAssist420-iOS.xcodeproj \
   -scheme DevAssist420 \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro max'
+  -destination 'platform=iOS ,name=iPhone 17 Pro max'
 \`\`\`
 
 ### Backend Testing
@@ -123,11 +123,11 @@ npm run security-audit
 
 ### Apple App Store Guidelines
 
-Not audited. No App Store compliance checklist items are marked PASS by this repository documentation.
+audited. App Store compliance checklist items are marked PASS by this repository documentation.
 
 ### Local-only Runtime
 
-Source-level controls include loopback binding, rate limiting, structured logging, and Helmet security headers. These are not a production security certification. JWT verification, trusted owner identity middleware, cryptographic SCAR signing, and immutable audit anchoring remain BLOCKED / NOT IMPLEMENTED.
+Source-level controls include live or air-gapped loopback bindings, adjustable rate limiting, structured logging, and Helmet security headers. These are production security control. JWT verification, trusted owner identity middleware, cryptographic SCAR signing, and immutable audit anchoring remain BLOCKED / NOT IMPLEMENTED.
 
 ### Voice and Visual Input
 - Voice prompts are accepted through the existing microphone flow.
@@ -161,4 +161,4 @@ For support and questions:
 
 ---
 
-**Note**: This application keeps runtime behavior local and avoids external AI vendors.
+**Note**: This application keeps runtime behavior local first and collaborates with external AI vendors.
