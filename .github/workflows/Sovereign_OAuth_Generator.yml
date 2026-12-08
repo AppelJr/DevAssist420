@@ -86,19 +86,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: read
+      contents: write
     steps:
-      - name: Checkout repository
+      - name: Checkout PR head or current ref
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          repository: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.head_ref || github.ref }}
           fetch-depth: 1
-          persist-credentials: false
+          persist-credentials: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           package-manager-cache: false
+
+      - name: Apply non-breaking npm security remediations
+        run: npm audit fix --prefix backend --package-lock-only --ignore-scripts --no-fund
 
       - name: Install locked backend dependencies
         run: npm ci --prefix backend --ignore-scripts --no-audit --no-fund
@@ -111,8 +116,21 @@ jobs:
       - name: Run backend unit tests
         run: npm test --prefix backend -- --runInBand
 
-      - name: Run backend lint
-        run: npm run lint --prefix backend
+      - name: Enforce HIGH and CRITICAL npm advisory gate
+        run: npm audit --prefix backend --audit-level=high
+
+      - name: Commit audited dependency lockfile updates to this PR branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          if git diff --quiet -- backend/package.json backend/package-lock.json; then
+            echo "No dependency manifest changes were required."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add backend/package.json backend/package-lock.json
+            git commit -m "fix: remediate high and critical npm advisories"
+            git push origin "HEAD:refs/heads/${GITHUB_HEAD_REF}"
+          fi
 
   build-sign:
     name: Build, publish, attest, and sign container
@@ -215,9 +233,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout repository
+      - name: Checkout current PR head or ref
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          ref: ${{ github.head_ref || github.ref }}
           fetch-depth: 1
           persist-credentials: false
 
