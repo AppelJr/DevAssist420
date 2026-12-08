@@ -1,4 +1,4 @@
-name: DevAssist420 iOS Simulator Build
+name: DevAssist420 iOS Device Build
 
 on:
   workflow_dispatch:
@@ -7,21 +7,19 @@ on:
     paths:
       - "DevAssist-iOS/**"
       - "DevAssist420-iOS.xcodeproj/**"
-      - ".github/workflows/ios.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "DevAssist-iOS/**"
       - "DevAssist420-iOS.xcodeproj/**"
-      - ".github/workflows/ios.yml"
 
 permissions:
   contents: read
 
 jobs:
-  ios-build:
-    name: Build DevAssist420 iOS app
-    runs-on: macos-latest
+  ios-device-build:
+    name: Compile DevAssist420 for physical iOS device
+    runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -29,19 +27,19 @@ jobs:
         run: |
           xcode-select -p
           xcodebuild -version
-      - name: Validate DevAssist420 project and scheme
+      - name: Validate project and scheme
         run: |
           PROJECT="DevAssist420-iOS.xcodeproj"
           SCHEME="DevAssist420-iOS"
           test -d "$PROJECT"
           test -f "$PROJECT/project.pbxproj"
           xcodebuild -list -project "$PROJECT"
-          xcodebuild -showBuildSettings -project "$PROJECT" -scheme "$SCHEME" -destination "generic/platform=iOS Simulator" >/dev/null
-      - name: Build DevAssist420 for iOS Simulator
+          xcodebuild -showBuildSettings -project "$PROJECT" -scheme "$SCHEME" -destination "generic/platform=iOS" >/dev/null
+      - name: Compile physical-device iOS target
         run: |
           xcodebuild \
             -project "DevAssist420-iOS.xcodeproj" \
             -scheme "DevAssist420-iOS" \
-            -destination "generic/platform=iOS Simulator" \
+            -destination "generic/platform=iOS" \
             CODE_SIGNING_ALLOWED=NO \
             build
