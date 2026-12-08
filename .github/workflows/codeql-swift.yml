@@ -1,0 +1,43 @@
+name: "CodeQL Swift"
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "DevAssist-iOS/**/*.swift"
+      - ".github/workflows/codeql-swift.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "DevAssist-iOS/**/*.swift"
+      - ".github/workflows/codeql-swift.yml"
+  schedule:
+    - cron: "22 19 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze-swift:
+    name: Analyze Swift
+    runs-on: macos-15
+    permissions:
+      security-events: write
+      packages: read
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: swift
+          build-mode: autobuild
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:swift"
