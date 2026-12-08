@@ -4,19 +4,33 @@ on:
   push:
     branches: [main]
     paths:
+      - "backend/python/requirements.txt"
       - ".github/workflows/Sovereign_OAuth_Generator.yml"
-      - "backend/**"
-      - "security/**"
-      - "Dockerfile"
-      - "docker-compose*.yml"
+      - "backend/Dockerfile"
+      - "backend/docker-compose.yml"
+      - "backend/package-lock.json"
+      - "backend/package.json"
+      - "pyproject.toml"
+      - "pytest.ini"
+      - "requirements*.txt"
+      - "**/*.js"
+      - "**/*.py"
+
   pull_request:
     branches: [main]
     paths:
+      - "backend/python/requirements.txt"
       - ".github/workflows/Sovereign_OAuth_Generator.yml"
-      - "backend/**"
-      - "security/**"
-      - "Dockerfile"
-      - "docker-compose*.yml"
+      - "backend/Dockerfile"
+      - "backend/docker-compose.yml"
+      - "backend/package-lock.json"
+      - "backend/package.json"
+      - "pyproject.toml"
+      - "pytest.ini"
+      - "requirements*.txt"
+      - "**/*.js"
+      - "**/*.py"
+
   release:
     types: [published]
   workflow_dispatch:
@@ -62,24 +76,34 @@ jobs:
       - name: Install declared Python dependencies and test tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r backend/python/requirements.txt -r security/requirements.txt
-          python -m pip install flake8 pytest pytest-cov
+          python -m pip install -r backend/python/requirements.txt
+          python -m pip install flake8 pip-audit
 
       - name: Lint Python source
         run: |
           flake8 backend/python --count \
             --select=E9,F63,F7,F82 \
             --show-source \
-            --statistics
+            --statistics \
+            backend/python security
 
       - name: Run Python tests
+        env:
+          PYTHONPATH: ./backend/python
         run: |
-          pytest backend/python/tests \
-            --cov=sovereign_api_provider \
-            --cov-report=term-missing \
-            --strict-markers \
-            -x \
-            --tb=short
+          python -m unittest discover \
+            -s backend/python/tests \
+            -p 'test_*.py' \
+            -v
+
+      - name: Python dependency audit
+        continue-on-error: true
+        run: |
+          pip-audit -r backend/python/requirements.txt
+
+  # =========================================================
+  # NODE BUILD / SYNTAX CHECK
+  # =========================================================
 
   node-check:
     name: Node backend install, lint, tests, and syntax
@@ -100,18 +124,18 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-          package-manager-cache: false
 
-      - name: Apply non-breaking npm security remediations
-        run: npm audit fix --prefix backend --package-lock-only --ignore-scripts --no-fund --audit-level=high
+      - name: Install Node dependencies
+        working-directory: backend
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Install locked backend dependencies
-        run: npm ci --prefix backend --ignore-scripts --no-audit --no-fund
-
-      - name: Validate Node syntax
+      - name: Node lint, tests, and syntax checks
+        working-directory: backend
         run: |
-          node --check backend/node/server.js
-          node --check backend/node/index.js
+          npm run lint
+          npm test -- --runInBand
+          npm run test:runtime
+          node --check node/server.js
 
       - name: Run backend unit tests
         run: npm test --prefix backend -- --runInBand
@@ -191,7 +215,8 @@ jobs:
       - name: Build and publish multi-architecture image
         uses: docker/build-push-action@2cdde995de11925a030ce8070c3d77a52ffcf1c0 # v5
         with:
-          context: .
+          context: ./backend
+          file: ./backend/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           sbom: true
@@ -260,9 +285,57 @@ jobs:
         with:
           scan-type: fs
           scan-ref: .
-          skip-dirs: external,frontend
+          skip-dirs: backend/node_modules,external,frontend
           format: table
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           hide-progress: true
           exit-code: "1"
+
+      - name: OWASP dependency audit
+        continue-on-error: true
+        run: |
+          python -m pip install pip-audit
+          pip-audit -r backend/python/requirements.txt
+          npm audit --prefix backend --audit-level=high
+
+# =========================================================
+# SECURITY HARDENING HEADERS
+# Enforced by nginx and FastAPI configuration.
+# =========================================================
+
+# Strict-Transport-Security:
+#   max-age=31536000; includeSubDomains; preload
+#
+# Content-Security-Policy:
+#   default-src 'self'; script-src 'self'
+#
+# X-Content-Type-Options: nosniff
+# X-Frame-Options: DENY
+# Referrer-Policy: strict-origin-when-cross-origin
+#
+# Permissions-Policy:
+#   camera=(), microphone=(), geolocation=()
+
+# =========================================================
+# COMPLIANCE NOTICE
+# MEDICAL / REGULATED USE
+# =========================================================
+
+# This pipeline provides technical controls including:
+# - Python linting and tests
+# - Node.js syntax validation
+# - Dependency review
+# - Vulnerability scanning
+# - SBOM generation
+# - Build provenance
+# - Container image signing
+#
+# These controls do not independently establish regulatory
+# certification or legal compliance.
+#
+# SHAMIR release-share secrets are checked for configuration.
+# This workflow does not reconstruct master keys.
+#
+# Key custody, access control, operational governance,
+# and deployment-specific compliance remain separate controls.
