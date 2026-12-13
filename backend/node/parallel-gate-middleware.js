@@ -63,7 +63,7 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
     }
 
     if (!claims || claims.signature_verified !== true ||
-        claims.issuer !== "GateOne" ||
+        claims.issuer !== "gateone" ||
         claims.decision !== "ALLOW" ||
         claims.task_id !== taskId ||
         claims.task_digest !== taskDigest ||
