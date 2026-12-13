@@ -10,8 +10,9 @@ function validTaskDigest(value) {
     return true;
   }
   const prefix = "blake3-512:";
-  if (!value.startsWith(prefix) || value.length !== prefix.length + 128) return false;
-  for (let index = prefix.length; index < value.length; index += 1) {
+  const start = value.startsWith(prefix) ? prefix.length : 0;
+  if (value.length !== start + 128) return false;
+  for (let index = start; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
     if (!((code >= 48 && code <= 57) || (code >= 97 && code <= 102))) return false;
   }
