@@ -24,7 +24,7 @@ const task = {
 function claims(overrides = {}) {
   return {
     signature_verified: true,
-    issuer: "GateOne",
+    issuer: "gateone",
     decision: "ALLOW",
     task_id: task.task_id,
     task_digest: task.task_digest,
