@@ -38,6 +38,7 @@ function claims(overrides = {}) {
 test("accepts Genesis SHA-256 and DevAssist BLAKE3-512 task digests", () => {
   expect(validTaskDigest("a".repeat(64))).toBe(true);
   expect(validTaskDigest("blake3-512:" + "b".repeat(128))).toBe(true);
+  expect(validTaskDigest("c".repeat(128))).toBe(true);
   expect(validTaskDigest("sha256:" + "a".repeat(64))).toBe(false);
   expect(validTaskDigest("a".repeat(63))).toBe(false);
 });
