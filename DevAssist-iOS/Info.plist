@@ -12,14 +12,6 @@
 
   <string>DevAssist420</string>
 
-  <key>NSAppTransportSecurity</key>
-
-  <dict>
-
-    <key>NSAllowsArbitraryLoads</key><true/>
-
-  </dict>
-
   <key>NSCameraUsageDescription</key>
 
   <string>Needed for future camera features</string>

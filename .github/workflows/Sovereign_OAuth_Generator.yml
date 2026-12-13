@@ -14,8 +14,11 @@ on:
   push:
     branches: [ main ]
     paths:
-      - ".github/workflows/Requirements.txt"
-      - ".github/workflows/oauth-api-generator.yml"
+      - ".github/workflows/**"
+      - "setup.sh"
+      - "DevAssist420-iOS.xcodeproj/**"
+      - "DevAssist-iOS/**"
+      - "backend/**"
       - "Dockerfile"
       - "docker-compose*.yml"
       - "package-lock.json"
@@ -25,11 +28,18 @@ on:
       - "requirements*.txt"
       - "**/*.js"
       - "**/*.py"
+      - "**/*.swift"
+      - "**/*.plist"
+      - "**/*.pbxproj"
+      - "**/*.sh"
   pull_request:
     branches: [ main ]
     paths:
-      - ".github/workflows/Requirements.txt"
-      - ".github/workflows/oauth-api-generator.yml"
+      - ".github/workflows/**"
+      - "setup.sh"
+      - "DevAssist420-iOS.xcodeproj/**"
+      - "DevAssist-iOS/**"
+      - "backend/**"
       - "Dockerfile"
       - "docker-compose*.yml"
       - "package-lock.json"
@@ -39,9 +49,19 @@ on:
       - "requirements*.txt"
       - "**/*.js"
       - "**/*.py"
+      - "**/*.swift"
+      - "**/*.plist"
+      - "**/*.pbxproj"
+      - "**/*.sh"
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      confirm_release:
+        description: "Owner approval to publish a signed container image to GHCR"
+        required: true
+        type: boolean
+        default: false
 
 concurrency:
   group: oauth-api-generator-${{ github.ref }}
@@ -54,7 +74,7 @@ defaults:
     shell: bash --noprofile --norc -euo pipefail {0}
 
 env:
-  PYTHONPATH: .:./backend
+  PYTHONPATH: backend/python:.:./backend
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   PIP_NO_CACHE_DIR: "1"
 
@@ -86,22 +106,21 @@ jobs:
       - name: Install Python dependencies
         run: |
           pip install --upgrade pip
-          pip install -r .github/workflows/Requirements.txt
-          pip install flake8 safety
+          pip install -r backend/python/requirements.txt -r security/requirements.txt
+          pip install flake8 pytest pytest-cov pip-audit
 
       - name: Lint with flake8
         run: flake8 --count --select=E9,F63,F7,F82 --show-source --statistics
 
       - name: Run Python tests
         env:
-          PYTHONPATH: .:./backend
+          PYTHONPATH: backend/python:.:./backend
         run: pytest --cov=apps --cov=backend --cov=src --cov-report=term --strict-markers -x --tb=short
 
       - name: Dependency safety check
         run: |
-          safety check -r .github/workflows/Requirements.txt --output text || true
-          safety check -r requirements.txt --output text || true
-        continue-on-error: true
+          pip-audit -r backend/python/requirements.txt
+          pip-audit -r security/requirements.txt
 
   # =========================================================
   # NODE CHECK
@@ -123,19 +142,20 @@ jobs:
           node-version: 25
 
       - name: Install Node dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund || npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --prefix backend --ignore-scripts --no-audit --no-fund
 
       - name: Node syntax check
         run: |
-          npm run check
-          node -c node-bridge/server.js
+          npm run test:runtime --prefix backend
+          npm test --prefix backend -- --runInBand
+          node -c backend/node/server.js
 
   # =========================================================
   # DOCKER BUILD + MULTI-ARCH + COSIGN SIGNING
   # =========================================================
   build-sign:
     needs: [build-test, node-check]
-    if: github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.confirm_release == true)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -159,7 +179,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Validate SHAMIR release-share secrets
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.confirm_release == true)
         env:
           SHAMIR_SHARE_1: ${{ secrets.SHAMIR_SHARE_1 }}
           SHAMIR_SHARE_2: ${{ secrets.SHAMIR_SHARE_2 }}
@@ -208,19 +228,15 @@ jobs:
         env:
           COSIGN_EXPERIMENTAL: 1
 
-  dependency-review:
+  dependency-review-not-run:
+    name: Dependency review — NOT_RUN (dependency graph disabled)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
     steps:
-      - name: Dependency Review
-        continue-on-error: true
-        uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
-        # Advisory only: some repositories do not have dependency graph / GHAS
-        # enabled, so this should not block regulated-use CI execution.
+      - name: Record unavailable dependency graph
+        run: |
+          printf '%s\\n' 'DEPENDENCY_REVIEW=NOT_RUN' >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\\n' 'reason=GitHub dependency graph is disabled for this repository; no dependency-review result is claimed.' >> "$GITHUB_STEP_SUMMARY"
 
   # =========================================================
   # SECURITY SCANNING
@@ -252,8 +268,8 @@ jobs:
       - name: OWASP dependency check
         run: |
           pip install pip-audit
-          pip-audit -r requirements.txt || true
-        continue-on-error: true
+          pip-audit -r backend/python/requirements.txt
+          pip-audit -r security/requirements.txt
 
 # =========================================================
 # SECURITY HARDENING HEADERS (enforced in nginx + FastAPI)
@@ -276,8 +292,4 @@ jobs:
 # release-share secret inputs are configured and never reconstructs master keys.
 # Compliance checks are advisory guards, not certification claims.
  
-https://Github.com/Appeljr/Sovereignty-AI-Studio_v1.0.1.git 
-OAuth API Generator 	
-	
-
-￼
+# Historical source reference: https://github.com/AppelJr/Sovereignty-AI-Studio_v1.0.1

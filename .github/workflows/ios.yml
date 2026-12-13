@@ -24,10 +24,11 @@ jobs:
         run: |
           PROJECT="DevAssist420-iOS.xcodeproj"
           SCHEME="DevAssist420-iOS"
+          bash setup.sh verify
           test -d "$PROJECT"
           test -f "$PROJECT/project.pbxproj"
           xcodebuild -list -project "$PROJECT"
-          xcodebuild -showBuildSettings -project "$PROJECT" -scheme "$SCHEME" -destination "generic/platform=iOS Simulator" >/dev/null
+          xcodebuild -showBuildSettings -project "$PROJECT" -scheme "$SCHEME" -destination "generic/platform=iOS Simulator"
       - name: Build DevAssist420 for iOS Simulator
         run: |
           xcodebuild \
