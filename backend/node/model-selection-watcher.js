@@ -11,6 +11,7 @@
 
 const UTC_RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
 const BLAKE3_512 = /^blake3-512:[0-9a-f]{128}$/;
+const BLAKE3_TASK_DIGEST = /^(?:blake3-512:)?[0-9a-f]{128}$/;
 
 function deny(code, details = {}) {
   const error = new Error(code);
@@ -122,13 +123,13 @@ function createModelSelectionWatcher({
       });
     }
     if (verified !== true) throw deny("SCAR_CHAIN_VERIFICATION_FAILED");
-    return receipt;
+    return { receipt, machine_key_id: machineKey.key_id };
   }
 
   async function select({ requestedModelId, taskId, taskDigest, offlineCondition = false }) {
     const requestedId = exactModelId(requestedModelId);
     if (typeof taskId !== "string" || !taskId.trim() ||
-        typeof taskDigest !== "string" || !BLAKE3_512.test(taskDigest)) {
+        typeof taskDigest !== "string" || !BLAKE3_TASK_DIGEST.test(taskDigest)) {
       throw deny("TASK_BINDING_REQUIRED");
     }
 
@@ -196,14 +197,14 @@ function createModelSelectionWatcher({
 
     // No machine route is returned until the signed durable SCAR receipt
     // exists and the complete chain verifies.
-    const receipt = await recordBeforeRoute(event);
+    const recorded = await recordBeforeRoute(event);
     return Object.freeze({
       decision: "ALLOW",
       model: Object.freeze({ ...selected }),
       route_class: routeClass,
       event,
-      scar_event_hash: receipt.event_hash,
-      machine_key_id: event.machine_key_id,
+      scar_event_hash: recorded.receipt.event_hash,
+      machine_key_id: recorded.machine_key_id,
     });
   }
 
