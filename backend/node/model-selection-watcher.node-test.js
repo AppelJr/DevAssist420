@@ -60,6 +60,7 @@ test("exact live model selection records signed durable SCAR before inference", 
   const infer = createGovernedInference({
     watcher,
     infer: async ({ modelId }) => {
+      assert.equal(modelId, "provider/model-a");
       assert.equal(events.length, 1);
       assert.equal(events[0].event_type, "MODEL_SELECTED");
       inferenceCalled = true;
