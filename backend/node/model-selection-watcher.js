@@ -128,7 +128,7 @@ function createModelSelectionWatcher({
   async function select({ requestedModelId, taskId, taskDigest, offlineCondition = false }) {
     const requestedId = exactModelId(requestedModelId);
     if (typeof taskId !== "string" || !taskId.trim() ||
-        typeof taskDigest !== "string" || !taskDigest.trim()) {
+        typeof taskDigest !== "string" || !BLAKE3_512.test(taskDigest)) {
       throw deny("TASK_BINDING_REQUIRED");
     }
 
