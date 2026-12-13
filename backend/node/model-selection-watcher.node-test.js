@@ -9,7 +9,7 @@ const {
 } = require("./model-selection-watcher");
 
 const HASH = "blake3-512:" + "a".repeat(128);
-const TASK = { taskId: "task-1", taskDigest: "blake3-512:" + "b".repeat(128) };
+const TASK = { taskId: "task-1", taskDigest: "b".repeat(128) };
 
 function fixture(overrides = {}) {
   const events = [];
