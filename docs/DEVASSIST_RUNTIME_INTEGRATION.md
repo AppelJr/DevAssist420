@@ -23,7 +23,7 @@ port 9898; additional origins must be explicitly configured. The Python
 `SovereignAPIProvider` defaults to `http://127.0.0.1:9897/api/v1`.
 Set `SOVEREIGN_API_URL` to override the API base URL. The Node API listens on
 `127.0.0.1:9897` by default; `HOST` and `PORT` may be explicitly configured, but
-`HOST` should remain loopback for this local-only configuration.
+`HOST` must remain loopback for direct operation. Explicit container binding is separately gated and does not provide remote authentication.
 
 ## Inference dispatch
 
@@ -56,9 +56,7 @@ SwiftPM package in this repository state. Do not run root-level `swift build` as
 a substitute for the Xcode build. The Xcode build is the supported build path;
 the nested manifest remains an unresolved cleanup item.
 
-The runtime verification, Swift build, Xcode analyze, and placeholder workflows
-are manual-only (`workflow_dispatch`). Their previous push/pull-request triggers
-were removed; none of these workflows runs automatically on a branch update.
+The current Node.js CI and Python package workflows are configured for push and pull-request events on `main`. The DevAssist420 runtime verification workflow also has automatic branch/PR execution. Workflow status is commit-specific: inspect the exact run and logs before treating any result as current evidence. Other workflow files must be checked individually for their own triggers.
 
 ## Security status — NOT PRODUCTION AUTHENTICATED
 
@@ -116,7 +114,7 @@ verification path are integrated.
 - **Audit durability:** `recordEvidence` appends JSONL to a local file. It does
   not currently provide a cryptographic hash chain, signature, fsync durability,
   external anchor, or immutable storage. A successful append is not an
-  immutable SCAR receipt.
+  cryptographically signed SCAR receipt. The current implementation emits unsigned local JSONL evidence only.
 - **State integrity/confidentiality:** the Node state store writes JSON state
   without encryption. Its loader catches parse/read failures and silently
   returns defaults, which can conceal corruption and appear as data loss.
