@@ -23,7 +23,7 @@ port 9898; additional origins must be explicitly configured. The Python
 `SovereignAPIProvider` defaults to `http://127.0.0.1:9897/api/v1`.
 Set `SOVEREIGN_API_URL` to override the API base URL. The Node API listens on
 `127.0.0.1:9897` by default; `HOST` and `PORT` may be explicitly configured, but
-`HOST` must remain loopback for direct operation. The only non-loopback bind exception is an explicit container mode; the published host port remains loopback-bound and does not provide remote authentication.
+`HOST` must remain loopback for direct operation. Explicit container binding is separately gated and does not provide remote authentication.
 
 ## Inference dispatch
 
@@ -56,12 +56,7 @@ SwiftPM package in this repository state. Do not run root-level `swift build` as
 a substitute for the Xcode build. The Xcode build is the supported build path;
 the nested manifest remains an unresolved cleanup item.
 
-At the reviewed default-branch commit `b23e1e06690a02f689899344476cd23a80c7a80f`, the following workflows are configured for push and pull-request events on `main`:
-- `.github/workflows/node.js.yml`
-- `.github/workflows/python-package.yml`
-- `.github/workflows/devassist420-runtime.yml`
-
-Observed runs for that commit included Node.js CI #85, Python package #86, DevAssist420 Runtime Verification #46, and DevAssist420 iOS Simulator Build #87; each completed successfully. These results verify only the commands in those workflows. Other workflow files must be checked individually for their own triggers; do not assume they run automatically.
+The current Node.js CI and Python package workflows are configured for push and pull-request events on `main`. The DevAssist420 runtime verification workflow also has automatic branch/PR execution. Workflow status is commit-specific: inspect the exact run and logs before treating any result as current evidence. Other workflow files must be checked individually for their own triggers.
 
 ## Security status — NOT PRODUCTION AUTHENTICATED
 
@@ -119,7 +114,7 @@ verification path are integrated.
 - **Audit durability:** `recordEvidence` appends JSONL to a local file. It does
   not currently provide a cryptographic hash chain, signature, fsync durability,
   external anchor, or immutable storage. A successful append is not an
-  cryptographically signed SCAR receipt. The current record is an unsigned local JSONL evidence event.
+  cryptographically signed SCAR receipt. The current implementation emits unsigned local JSONL evidence only.
 - **State integrity/confidentiality:** the Node state store writes JSON state
   without encryption. Its loader catches parse/read failures and silently
   returns defaults, which can conceal corruption and appear as data loss.
