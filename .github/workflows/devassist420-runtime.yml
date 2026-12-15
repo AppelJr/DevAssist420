@@ -3,7 +3,7 @@ name: DevAssist420 Runtime Verification
 on:
   workflow_dispatch:
   push:
-    branches: ["main"]
+    branches: ["main", "codex/runtime-security-claims-accuracy"]
   pull_request:
     branches: ["main"]
 
