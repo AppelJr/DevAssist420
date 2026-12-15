@@ -24,7 +24,7 @@ function validateRequest(body) { if (!body || typeof body !== "object" || Array.
 
 function createCheckpoint(requestId) { return `checkpoint-${requestId}` }
 
-function authorizationDecision({ requestId, actorType, capability, riskLevel, confirmation, override, scopeMatch, scarEmitter = recordEvidence }) {
+function authorizationDecision({ requestId, actorType, capability, riskLevel, confirmation, override, scopeMatch, evidenceEmitter = recordEvidence }) {
   const actor = ACTOR_TYPES.has(actorType) ? actorType : "unknown"
   let decision = actor === "owner" ? "OWNER_AUTHORIZED" : actor === "delegated" ? "DELEGATED_AUTHORIZED" : "ACCESS_DENIED"
   let reason = actor === "unknown" ? "unknown_actor" : "capability_allowed"
@@ -48,9 +48,9 @@ function authorizationDecision({ requestId, actorType, capability, riskLevel, co
     decision = "ACCESS_DENIED"; reason = "owner_confirmation_required"; uiState = "AccessDENIED"; checkpointId = createCheckpoint(requestId)
   }
 
-  const scarId = `scar-${crypto.randomUUID()}`
-  const authorization = { request_id: requestId, requested_action: capability, decision, reason, ui_state: uiState, actor_type: actor, confirmation: confirmation === true, checkpoint_id: checkpointId, override: decision === "OWNER_OVERRIDE", override_scope: overrideScope, override_lifetime: overrideLifetime, policy_modified: false, user_alert: decision !== "OWNER_AUTHORIZED" && decision !== "DELEGATED_AUTHORIZED", options: decision === "CONFIRMATION_REQUIRED" ? ["approve", "review_checkpoint", "cancel"] : decision === "ACCESS_DENIED" ? ["request_owner_approval", "more_details", "cancel"] : ["continue"], scar_id: scarId, network_accessed: false, verdict: { algorithm: "none", signature_status: "not_implemented" } }
-  scarEmitter({ request_id: requestId, type: "authorization_decision", authorization, timestamp: new Date().toISOString(), network_accessed: false })
+  const evidenceEventId = `evidence-${crypto.randomUUID()}`
+  const authorization = { request_id: requestId, requested_action: capability, decision, reason, ui_state: uiState, actor_type: actor, confirmation: confirmation === true, checkpoint_id: checkpointId, override: decision === "OWNER_OVERRIDE", override_scope: overrideScope, override_lifetime: overrideLifetime, policy_modified: false, user_alert: decision !== "OWNER_AUTHORIZED" && decision !== "DELEGATED_AUTHORIZED", options: decision === "CONFIRMATION_REQUIRED" ? ["approve", "review_checkpoint", "cancel"] : decision === "ACCESS_DENIED" ? ["request_owner_approval", "more_details", "cancel"] : ["continue"], evidence_event_id: evidenceEventId, evidence_status: "UNSIGNED_LOCAL_JSONL", network_accessed: false, verdict: { algorithm: "none", signature_status: "not_implemented" } }
+  evidenceEmitter({ request_id: requestId, type: "authorization_decision", authorization, timestamp: new Date().toISOString(), network_accessed: false })
   return authorization
 }
 
