@@ -18,7 +18,7 @@ class LocalCircuit {
 }
 
 function hash(text) { return crypto.createHash("sha3-512").update(text, "utf8").digest("hex") }
-function evidenceFile() { return process.env.DEVASSIST_EVIDENCE_PATH || path.join(__dirname, ".devassist-evidence.jsonl") }
+function evidenceFile() { return process.env.DEVASSIST420_EVIDENCE_PATH || path.join(__dirname, ".devassist420-evidence.jsonl") }
 function recordEvidence(event) { const target = evidenceFile(); fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 }); fs.appendFileSync(target, `${JSON.stringify(event)}\n`, { encoding: "utf8", mode: 0o600 }); return { recorded: true, network_accessed: event.network_accessed === true, external_network_accessed: event.external_network_accessed === true, network_scope: event.network_scope || "none" } }
 function validateRequest(body) { if (!body || typeof body !== "object" || Array.isArray(body)) return "Request body must be a JSON object"; if (typeof body.text !== "string" || !body.text.trim()) return "text must be a non-empty string"; if (body.text.length > MAX_TEXT_LENGTH) return `text must not exceed ${MAX_TEXT_LENGTH} characters`; if (REMOTE_URL_PATTERN.test(body.text)) return "remote URLs are blocked by local-only policy"; return null }
 
