@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "DevAssist Authorization Decision",
+  "title": "DevAssist420 Authorization Decision",
   "type": "object",
   "required": [
     "request_id",
