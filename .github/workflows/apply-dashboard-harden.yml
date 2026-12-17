@@ -4,7 +4,7 @@ on:
   push:
     branches: [fix/dashboard-security-model-registry]
     paths:
-      - 'harden_devassist_dashboard.py'
+      - 'harden_devassist420_dashboard.py'
       - '.github/workflows/apply-dashboard-harden.yml'
 jobs:
   apply:
@@ -17,7 +17,7 @@ jobs:
           ref: fix/dashboard-security-model-registry
       - name: Apply harden
         run: |
-          python3 harden_devassist_dashboard.py || true
+          python3 harden_devassist420_dashboard.py || true
           python3 -c "
           from pathlib import Path
           p = Path('web/DevAssist420SGHv119.html')
