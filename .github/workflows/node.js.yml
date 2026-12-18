@@ -1,4 +1,4 @@
-name: Node.js CI
+name: Node backend tests
 
 on:
   push:
@@ -32,9 +32,6 @@ jobs:
 
       - name: Install locked dependencies
         run: npm ci
-
-      - name: Build (when configured)
-        run: npm run build --if-present
 
       - name: Run backend test suite
         run: npm test
