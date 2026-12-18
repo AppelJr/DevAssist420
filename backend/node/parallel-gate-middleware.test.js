@@ -1,44 +1,158 @@
 "use strict";
 
-const { requireParallelGateAuthorization } = require("./parallel-gate-middleware");
+const {
+  createParallelGateMiddleware,
+  requireParallelGateAuthorization,
+  validTaskDigest,
+} = require("./parallel-gate-middleware");
 
 function response() {
   return {
     statusCode: 200,
     body: null,
     status(code) { this.statusCode = code; return this; },
-    json(value) { this.body = value; return this; }
+    json(value) { this.body = value; return this; },
   };
 }
 
-test("missing authorization is denied", () => {
-  const req = { body: { taskId: "task-1" } };
+const task = {
+  task_id: "task-1",
+  task_digest: "a".repeat(64),
+  capability: "ai.inference",
+};
+
+function claims(overrides = {}) {
+  return {
+    signature_verified: true,
+    issuer: "gateone",
+    decision: "ALLOW",
+    task_id: task.task_id,
+    task_digest: task.task_digest,
+    capability: task.capability,
+    authorization_id: "gate-auth-1",
+    expires_at_utc: "2099-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+test("accepts Genesis SHA-256 and DevAssist BLAKE3-512 task digests", () => {
+  expect(validTaskDigest("a".repeat(64))).toBe(true);
+  expect(validTaskDigest("blake3-512:" + "b".repeat(128))).toBe(true);
+  expect(validTaskDigest("c".repeat(128))).toBe(true);
+  expect(validTaskDigest("sha256:" + "a".repeat(64))).toBe(false);
+  expect(validTaskDigest("a".repeat(63))).toBe(false);
+});
+
+test("missing authorization is denied before execution", async () => {
+  const middleware = createParallelGateMiddleware({ verifyReceipt: jest.fn() });
+  const req = { body: task };
   const res = response();
-  let continued = false;
-  requireParallelGateAuthorization(req, res, () => { continued = true; });
+  const next = jest.fn();
+
+  await middleware(req, res, next);
+
   expect(res.statusCode).toBe(403);
   expect(res.body.code).toBe("GATE_AUTHORIZATION_REQUIRED");
-  expect(continued).toBe(false);
+  expect(res.body.execution_performed).toBe(false);
+  expect(next).not.toHaveBeenCalled();
 });
 
-test("task-mismatched authorization is denied", () => {
-  const req = {
-    body: { taskId: "task-1" },
-    sovereigntyAuthorization: { isValidFor: () => false }
-  };
+test("verifies exact task, digest, capability, issuer, and signature status", async () => {
+  const verifyReceipt = jest.fn(async (_receipt, expected) => claims(expected));
+  const middleware = createParallelGateMiddleware({ verifyReceipt });
+  const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
   const res = response();
-  requireParallelGateAuthorization(req, res, () => {});
+  const next = jest.fn();
+
+  await middleware(req, res, next);
+
+  expect(verifyReceipt).toHaveBeenCalledWith(req.sovereigntyAuthorization, {
+    task_id: task.task_id,
+    task_digest: task.task_digest,
+    capability: task.capability,
+  });
+  expect(next).toHaveBeenCalledTimes(1);
+  expect(req.parallelTaskId).toBe(task.task_id);
+  expect(req.parallelTaskDigest).toBe(task.task_digest);
+  expect(req.parallelCapability).toBe(task.capability);
+  expect(req.parallelAuthorizationId).toBe("gate-auth-1");
+});
+
+test("task-mismatched authorization is denied", async () => {
+  const middleware = createParallelGateMiddleware({
+    verifyReceipt: async () => claims({ task_digest: "c".repeat(64) }),
+  });
+  const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
+  const res = response();
+  const next = jest.fn();
+
+  await middleware(req, res, next);
+
   expect(res.statusCode).toBe(403);
+  expect(res.body.code).toBe("GATEONE_RECEIPT_BINDING_INVALID");
+  expect(next).not.toHaveBeenCalled();
 });
 
-test("verified task-bound authorization proceeds", () => {
+test("expired authorization is denied", async () => {
+  const middleware = createParallelGateMiddleware({
+    verifyReceipt: async (_receipt, expected) => claims({
+      ...expected,
+      expires_at_utc: "2000-01-01T00:00:00Z",
+    }),
+    clock: () => Date.parse("2026-12-13T00:00:00Z"),
+  });
+  const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
+  const res = response();
+  const next = jest.fn();
+
+  await middleware(req, res, next);
+
+  expect(res.statusCode).toBe(403);
+  expect(res.body.code).toBe("GATEONE_RECEIPT_EXPIRED");
+  expect(next).not.toHaveBeenCalled();
+});
+
+test("missing host verifier is a visible configuration error", () => {
+  const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
+  const res = response();
+  const next = jest.fn();
+
+  requireParallelGateAuthorization(req, res, next);
+
+  expect(res.statusCode).toBe(503);
+  expect(res.body.code).toBe("GATEONE_VERIFIER_NOT_CONFIGURED");
+  expect(next).not.toHaveBeenCalled();
+});
+
+test("verifier transport failure is reported as unavailable, not allow", async () => {
+  const middleware = createParallelGateMiddleware({
+    verifyReceipt: async () => { throw new Error("GateOne unavailable"); },
+  });
+  const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
+  const res = response();
+  const next = jest.fn();
+
+  await middleware(req, res, next);
+
+  expect(res.statusCode).toBe(503);
+  expect(res.body.code).toBe("GATEONE_VERIFIER_UNAVAILABLE");
+  expect(next).not.toHaveBeenCalled();
+});
+
+test("malformed task envelope is rejected before calling verifier", async () => {
+  const verifyReceipt = jest.fn();
+  const middleware = createParallelGateMiddleware({ verifyReceipt });
   const req = {
-    body: { taskId: "task-1" },
-    sovereigntyAuthorization: { isValidFor: (id) => id === "task-1" }
+    body: { ...task, task_digest: "bad" },
+    sovereigntyAuthorization: { signed: "opaque" },
   };
   const res = response();
-  let continued = false;
-  requireParallelGateAuthorization(req, res, () => { continued = true; });
-  expect(continued).toBe(true);
-  expect(req.parallelTaskId).toBe("task-1");
+  const next = jest.fn();
+
+  await middleware(req, res, next);
+
+  expect(res.statusCode).toBe(400);
+  expect(res.body.code).toBe("TASK_ENVELOPE_BINDING_REQUIRED");
+  expect(verifyReceipt).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
 });
