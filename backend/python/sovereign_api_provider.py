@@ -1,4 +1,4 @@
-"""SovereignAPIProvider: bounded client for the local DevAssist API.
+"""SovereignAPIProvider: bounded client for the local DevAssist420 API.
 
 No retries, external destinations, or implicit streaming. JWT forwarding is
 optional for compatibility; the local API must independently verify it if

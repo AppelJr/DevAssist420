@@ -5,8 +5,8 @@ import os.log
 class KeychainManager {
     static let shared = KeychainManager()
     
-    private let logger = Logger(subsystem: "com.devassist.app", category: "Keychain")
-    private let service = "com.devassist.app"
+    private let logger = Logger(subsystem: "com.devassist420.app", category: "Keychain")
+    private let service = "com.devassist420.app"
     
     private init() {}
     
