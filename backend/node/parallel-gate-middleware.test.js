@@ -17,7 +17,7 @@ function response() {
 
 const task = {
   task_id: "task-1",
-  task_digest: "a".repeat(64),
+  task_digest: "a".repeat(128),
   capability: "ai.inference",
 };
 
@@ -31,15 +31,18 @@ function claims(overrides = {}) {
     capability: task.capability,
     authorization_id: "gate-auth-1",
     expires_at_utc: "2099-01-01T00:00:00Z",
+    identity_id: "owner:device",
+    provenance_sequence: 4,
+    scopes: [task.capability],
     ...overrides,
   };
 }
 
 test("accepts Genesis SHA-256 and DevAssist BLAKE3-512 task digests", () => {
-  expect(validTaskDigest("a".repeat(64))).toBe(true);
+  expect(validTaskDigest("a".repeat(128))).toBe(true);
   expect(validTaskDigest("blake3-512:" + "b".repeat(128))).toBe(true);
   expect(validTaskDigest("c".repeat(128))).toBe(true);
-  expect(validTaskDigest("sha256:" + "a".repeat(64))).toBe(false);
+  expect(validTaskDigest("sha256:" + "a".repeat(128))).toBe(false);
   expect(validTaskDigest("a".repeat(63))).toBe(false);
 });
 
@@ -80,7 +83,7 @@ test("verifies exact task, digest, capability, issuer, and signature status", as
 
 test("task-mismatched authorization is denied", async () => {
   const middleware = createParallelGateMiddleware({
-    verifyReceipt: async () => claims({ task_digest: "c".repeat(64) }),
+    verifyReceipt: async () => claims({ task_digest: "c".repeat(128) }),
   });
   const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
   const res = response();

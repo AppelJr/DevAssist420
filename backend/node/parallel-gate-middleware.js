@@ -1,18 +1,8 @@
 "use strict";
 
 function validTaskDigest(value) {
-  if (typeof value !== "string") return false;
-  if (value.length === 64) {
-    for (let index = 0; index < value.length; index += 1) {
-      const code = value.charCodeAt(index);
-      if (!((code >= 48 && code <= 57) || (code >= 97 && code <= 102))) return false;
-    }
-    return true;
-  }
-  const prefix = "blake3-512:";
-  const start = value.startsWith(prefix) ? prefix.length : 0;
-  if (value.length !== start + 128) return false;
-  for (let index = start; index < value.length; index += 1) {
+  if (typeof value !== "string" || value.length !== 128) return false;
+  for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
     if (!((code >= 48 && code <= 57) || (code >= 97 && code <= 102))) return false;
   }
@@ -70,6 +60,12 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
         claims.capability !== capability ||
         typeof claims.authorization_id !== "string" ||
         !claims.authorization_id ||
+        typeof claims.identity_id !== "string" ||
+        !claims.identity_id ||
+        !Array.isArray(claims.scopes) ||
+        !claims.scopes.includes(capability) ||
+        !(claims.provenance_sequence === null ||
+          (Number.isInteger(claims.provenance_sequence) && claims.provenance_sequence >= 0)) ||
         typeof claims.expires_at_utc !== "string") {
       return deny(res, 403, "GATEONE_RECEIPT_BINDING_INVALID");
     }
@@ -84,6 +80,7 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
     req.parallelCapability = capability;
     req.parallelAuthorizationId = claims.authorization_id;
     req.parallelAuthorization = claims;
+    req.sovereigntyIdentity = { id: claims.identity_id };
     return next();
   };
 }

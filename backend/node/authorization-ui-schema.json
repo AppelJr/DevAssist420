@@ -1,17 +1,25 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "DevAssist Authorization Decision",
+  "title": "DevAssist420 GateOne-backed Authorization Decision",
   "type": "object",
+  "additionalProperties": false,
   "required": [
     "request_id",
     "requested_action",
     "decision",
     "reason",
-    "actor_type",
+    "identity_id",
+    "authorization_id",
+    "provenance_sequence",
+    "ui_state",
     "override",
     "policy_modified",
+    "user_alert",
     "evidence_event_id",
     "evidence_status",
+    "hash_algorithm",
+    "signature_algorithm",
+    "evidence_hash",
     "network_accessed",
     "verdict"
   ],
@@ -26,10 +34,7 @@
     },
     "decision": {
       "enum": [
-        "OWNER_AUTHORIZED",
-        "DELEGATED_AUTHORIZED",
-        "CONFIRMATION_REQUIRED",
-        "OWNER_OVERRIDE",
+        "GATEONE_AUTHORIZED",
         "ACCESS_DENIED"
       ]
     },
@@ -37,56 +42,36 @@
       "type": "string",
       "minLength": 1
     },
-    "actor_type": {
-      "enum": [
-        "owner",
-        "delegated",
-        "model",
-        "tool",
-        "plugin",
-        "unknown"
-      ]
-    },
-    "confirmation": {
-      "type": "boolean"
-    },
-    "checkpoint_id": {
+    "identity_id": {
       "type": [
         "string",
         "null"
       ]
     },
-    "override": {
-      "type": "boolean"
-    },
-    "override_scope": {
-      "anyOf": [
-        {
-          "const": "single_action"
-        },
-        {
-          "type": "null"
-        }
+    "authorization_id": {
+      "type": [
+        "string",
+        "null"
       ]
     },
-    "override_lifetime": {
-      "anyOf": [
-        {
-          "const": "transaction_end"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "policy_modified": {
-      "const": false
+    "provenance_sequence": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
     },
     "ui_state": {
       "enum": [
         "Authorization",
         "AccessDENIED"
       ]
+    },
+    "override": {
+      "const": false
+    },
+    "policy_modified": {
+      "const": false
     },
     "user_alert": {
       "type": "boolean"
@@ -102,7 +87,17 @@
       "pattern": "^evidence-[0-9a-f-]{36}$"
     },
     "evidence_status": {
-      "const": "UNSIGNED_LOCAL_JSONL"
+      "const": "SIGNED_SCAR_JSONL"
+    },
+    "hash_algorithm": {
+      "const": "BLAKE3-512"
+    },
+    "signature_algorithm": {
+      "const": "ML-DSA-87"
+    },
+    "evidence_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{128}$"
     },
     "network_accessed": {
       "const": false
@@ -110,18 +105,22 @@
     "verdict": {
       "type": "object",
       "required": [
+        "action",
         "algorithm",
         "signature_status"
       ],
       "properties": {
         "action": {
-          "const": "unattested"
+          "enum": [
+            "GATEONE_AUTHORIZED",
+            "ACCESS_DENIED"
+          ]
         },
         "algorithm": {
-          "const": "none"
+          "const": "ML-DSA-87"
         },
         "signature_status": {
-          "const": "not_implemented"
+          "const": "VERIFIED"
         },
         "final_output_hash": {
           "type": "string",
@@ -130,6 +129,5 @@
       },
       "additionalProperties": false
     }
-  },
-  "additionalProperties": false
+  }
 }
