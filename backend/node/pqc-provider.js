@@ -24,8 +24,10 @@ class PQCProvider {
       env: { ...process.env, PYTHONUNBUFFERED: "1" },
     });
     if (result.error) {
-      const error = new Error("liboqs PQC worker could not execute");
-      error.code = "PQC_WORKER_EXECUTION_FAILED"; throw error;
+      const error = new Error(`liboqs PQC worker could not execute: ${result.error.message}`);
+      error.code = "PQC_WORKER_EXECUTION_FAILED";
+      error.cause = result.error.code;
+      throw error;
     }
     let response;
     try { response = JSON.parse(result.stdout || ""); }

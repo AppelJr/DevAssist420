@@ -64,6 +64,9 @@ jobs:
           sudo rm -rf /var/lib/apt/lists/*
       - name: Install pinned PQC runtime
         run: python -m pip install --no-cache-dir -r backend/python/requirements.txt
+      - name: Initialize native liboqs provider
+        run: |
+          python -c "import oqs, blake3; sigs = oqs.get_enabled_sig_mechanisms(); kems = oqs.get_enabled_kem_mechanisms(); assert 'ML-DSA-87' in sigs; assert 'ML-KEM-768' in kems; assert any(x.startswith('SLH-DSA-') for x in sigs); print('liboqs provider initialized:', [x for x in sigs if x.startswith('SLH-DSA-')])"
       - name: Install Node dependencies
         run: npm ci --prefix backend
       - name: Test local inference adapter

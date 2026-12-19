@@ -1,7 +1,7 @@
 FROM python:3.13-slim-bookworm AS pqc-runtime
 
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y cmake ninja-build build-essential libffi-dev libssl-dev \
+    && apt-get install --no-install-recommends -y git cmake ninja-build build-essential libffi-dev libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
 ENV OQS_INSTALL_PATH=/opt/oqs
