@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
 """One-shot local liboqs/BLAKE3 worker. JSON in on stdin, one JSON response on stdout."""
 from __future__ import annotations
-import base64, json, re, sys
+import base64, contextlib, json, os, re, sys
 from datetime import datetime, timedelta, timezone
-import oqs
-from blake3 import blake3
+
+# Keep native provider build output off the strict JSON stdout protocol.
+_stdout_fd = os.dup(1)
+try:
+    os.dup2(2, 1)
+    with contextlib.redirect_stdout(sys.stderr):
+        import oqs
+        from blake3 import blake3
+finally:
+    os.dup2(_stdout_fd, 1)
+    os.close(_stdout_fd)
 
 ML_DSA = "ML-DSA-87"
 HEX_512 = re.compile(r"^[0-9a-f]{128}$")
