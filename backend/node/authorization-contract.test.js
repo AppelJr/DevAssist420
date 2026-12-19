@@ -1,45 +1,91 @@
-const { authorizationDecision } = require("./local-control-plane")
+const { authorizationDecision } = require("./local-control-plane");
 
-test("unknown actor denial is user-visible and audited", () => {
-  const result = authorizationDecision({ requestId: "req-unknown", actorType: "untrusted", capability: "speak_response", riskLevel: "low", confirmation: false, override: false, scopeMatch: true, evidenceEmitter: (event) => { expect(event.authorization.decision).toBe("ACCESS_DENIED") } })
-  expect(result.decision).toBe("ACCESS_DENIED")
-  expect(result.reason).toBe("unknown_actor")
-  expect(result.ui_state).toBe("AccessDENIED")
-  expect(result.user_alert).toBe(true)
-})
+function gateClaims(capability = "speak_response", overrides = {}) {
+  return {
+    signature_verified: true,
+    issuer: "gateone",
+    decision: "ALLOW",
+    task_id: "task-1",
+    task_digest: "a".repeat(128),
+    capability,
+    authorization_id: "gate-auth-1",
+    identity_id: "owner:device",
+    provenance_sequence: 12,
+    scopes: [capability],
+    expires_at_utc: "2099-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
 
-test("model actor cannot authorize or override", () => {
-  const result = authorizationDecision({ requestId: "req-model", actorType: "model", capability: "execute_local_command", riskLevel: "high", confirmation: true, override: true, scopeMatch: true })
-  expect(result.decision).toBe("ACCESS_DENIED")
-  expect(result.override).toBe(false)
-})
+function evidenceEmitter(event) {
+  return {
+    recorded: true,
+    event_id: event.event_id,
+    entry_hash: "b".repeat(128),
+    hash_algorithm: "BLAKE3-512",
+    signature_algorithm: "ML-DSA-87",
+    signature_status: "VERIFIED",
+  };
+}
 
-test("delegated actor is authorized only within delegated capability", () => {
-  const allowed = authorizationDecision({ requestId: "req-delegated", actorType: "delegated", capability: "speak_response", riskLevel: "low", confirmation: false, override: false, scopeMatch: true })
-  const denied = authorizationDecision({ requestId: "req-delegated-scope", actorType: "delegated", capability: "write_repository", riskLevel: "high", confirmation: true, override: true, scopeMatch: false })
-  expect(allowed.decision).toBe("DELEGATED_AUTHORIZED")
-  expect(denied.decision).toBe("ACCESS_DENIED")
-  expect(denied.reason).toBe("capability_scope_violation")
-})
+test("missing GateOne receipt is denied and signed as evidence", () => {
+  const result = authorizationDecision({
+    requestId: "req-denied",
+    capability: "speak_response",
+    scope: "speak_response",
+    gateAuthorization: null,
+    evidenceEmitter: (event) => {
+      expect(event.authorization.decision).toBe("ACCESS_DENIED");
+      return evidenceEmitter(event);
+    },
+  });
+  expect(result.decision).toBe("ACCESS_DENIED");
+  expect(result.reason).toBe("gateone_receipt_missing_or_invalid");
+  expect(result.ui_state).toBe("AccessDENIED");
+  expect(result.evidence_status).toBe("SIGNED_SCAR_JSONL");
+  expect(result.evidence_hash).toMatch(/^[0-9a-f]{128}$/);
+});
 
-test("owner high-risk action requires confirmation and checkpoint", () => {
-  const result = authorizationDecision({ requestId: "req-confirm", actorType: "owner", capability: "execute_local_command", riskLevel: "high", confirmation: false, override: false, scopeMatch: true })
-  expect(result.decision).toBe("CONFIRMATION_REQUIRED")
-  expect(result.checkpoint_id).toBe("checkpoint-req-confirm")
-  expect(result.evidence_event_id).toMatch(/^evidence-/)
-  expect(result.evidence_status).toBe("UNSIGNED_LOCAL_JSONL")
-})
+test("valid GateOne receipt is the only source of authorization", () => {
+  const result = authorizationDecision({
+    requestId: "req-allowed",
+    capability: "speak_response",
+    scope: "speak_response",
+    gateAuthorization: gateClaims(),
+    evidenceEmitter,
+  });
+  expect(result.decision).toBe("GATEONE_AUTHORIZED");
+  expect(result.identity_id).toBe("owner:device");
+  expect(result.authorization_id).toBe("gate-auth-1");
+  expect(result.provenance_sequence).toBe(12);
+  expect(result.policy_modified).toBe(false);
+  expect(result.override).toBe(false);
+  expect(result.verdict.algorithm).toBe("ML-DSA-87");
+  expect(result.verdict.signature_status).toBe("VERIFIED");
+});
 
-test("owner override is one action, expires at transaction end, and cannot mutate policy", () => {
-  const result = authorizationDecision({ requestId: "req-override", actorType: "owner", capability: "execute_local_command", riskLevel: "critical", confirmation: true, override: true, scopeMatch: true })
-  expect(result.decision).toBe("OWNER_OVERRIDE")
-  expect(result.override_scope).toBe("single_action")
-  expect(result.override_lifetime).toBe("transaction_end")
-  expect(result.policy_modified).toBe(false)
-})
+test("a local owner label or override cannot create authority", () => {
+  const result = authorizationDecision({
+    requestId: "req-spoof",
+    capability: "execute_local_command",
+    actorType: "owner",
+    confirmation: true,
+    override: true,
+    scopeMatch: true,
+    gateAuthorization: null,
+    evidenceEmitter,
+  });
+  expect(result.decision).toBe("ACCESS_DENIED");
+  expect(result.override).toBe(false);
+});
 
-test("delegated high-risk actor cannot self-escalate through confirmation", () => {
-  const result = authorizationDecision({ requestId: "req-delegated-high", actorType: "delegated", capability: "execute_local_command", riskLevel: "high", confirmation: true, override: true, scopeMatch: true })
-  expect(result.decision).toBe("ACCESS_DENIED")
-  expect(result.reason).toBe("owner_confirmation_required")
-})
+test("GateOne receipt scope must match the requested capability", () => {
+  const result = authorizationDecision({
+    requestId: "req-scope",
+    capability: "write_repository",
+    scope: "write_repository",
+    gateAuthorization: gateClaims("speak_response"),
+    evidenceEmitter,
+  });
+  expect(result.decision).toBe("ACCESS_DENIED");
+});

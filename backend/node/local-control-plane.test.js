@@ -56,7 +56,8 @@ describe("authorization-aware Shortcut route", () => {
     const address = await listen(inferenceServer)
     process.env.DEVASSIST_INFERENCE_URL = `http://127.0.0.1:${address.port}/v1/chat`
     process.env.DEVASSIST_STATE_PATH = statePath
-    process.env.DEVASSIST_STATE_SECRET = "shortcut-integration-test-secret"
+    process.env.DEVASSIST_PQC_KEY_DIR = path.join(os.tmpdir(), `devassist-shortcut-keys-${process.pid}`)
+    process.env.DEVASSIST_EVIDENCE_PATH = path.join(os.tmpdir(), `devassist-shortcut-evidence-${process.pid}.jsonl`)
     app = require("./index")
   })
 
@@ -68,48 +69,59 @@ describe("authorization-aware Shortcut route", () => {
   afterAll(async () => {
     if (inferenceServer) await new Promise((resolve) => inferenceServer.close(resolve))
     if (fs.existsSync(statePath)) fs.unlinkSync(statePath)
+    fs.rmSync(process.env.DEVASSIST_PQC_KEY_DIR, { recursive: true, force: true })
+    if (fs.existsSync(process.env.DEVASSIST_EVIDENCE_PATH)) fs.unlinkSync(process.env.DEVASSIST_EVIDENCE_PATH)
     delete process.env.DEVASSIST_INFERENCE_URL
     delete process.env.DEVASSIST_STATE_PATH
-    delete process.env.DEVASSIST_STATE_SECRET
+    delete process.env.DEVASSIST_PQC_KEY_DIR
+    delete process.env.DEVASSIST_EVIDENCE_PATH
   })
 
   test("caller-supplied owner label cannot authenticate the Shortcut route", async () => {
     const before = inferenceCalls
-    const result = await post({ text: "speak this", actor_type: "owner", capability: "speak_response" })
+    const { PQCProvider } = require("./pqc-provider")
+    const { shortcutTaskBinding } = require("./local-control-plane")
+    const binding = shortcutTaskBinding({ text: "speak this", modelId: "local-text", maxTokens: 2048, pqcProvider: new PQCProvider() })
+    const result = await post({ text: "speak this", actor_type: "owner", ...binding })
     expect(result.statusCode).toBe(403)
-    expect(result.body.code).toBe("OWNER_IDENTITY_UNVERIFIED")
-    expect(result.body.authorization.decision).toBe("ACCESS_DENIED")
-    expect(result.body.authorization.reason).toBe("unknown_actor")
+    expect(result.body.code).toBe("GATE_AUTHORIZATION_REQUIRED")
     expect(result.body.execution_performed).toBe(false)
     expect(inferenceCalls).toBe(before)
   })
 
   test("caller-supplied confirmation cannot replace trusted owner identity", async () => {
     const before = inferenceCalls
-    const result = await post({ text: "run this", actor_type: "owner", capability: "execute_local_command", risk_level: "high", confirmation: true, override: true })
+    const { PQCProvider } = require("./pqc-provider")
+    const { shortcutTaskBinding } = require("./local-control-plane")
+    const binding = shortcutTaskBinding({ text: "run this", modelId: "local-text", maxTokens: 2048, pqcProvider: new PQCProvider() })
+    const result = await post({ text: "run this", actor_type: "owner", risk_level: "high", confirmation: true, override: true, ...binding })
     expect(result.statusCode).toBe(403)
-    expect(result.body.code).toBe("OWNER_IDENTITY_UNVERIFIED")
-    expect(result.body.authorization.decision).toBe("ACCESS_DENIED")
+    expect(result.body.code).toBe("GATE_AUTHORIZATION_REQUIRED")
     expect(result.body.execution_performed).toBe(false)
     expect(inferenceCalls).toBe(before)
   })
 
-  test("body-supplied owner override cannot authorize an unimplemented command executor", async () => {
+  test("body-supplied owner override cannot bypass GateOne authorization", async () => {
     const before = inferenceCalls
-    const result = await post({ text: "run this", actor_type: "owner", capability: "execute_local_command", risk_level: "high", confirmation: true, override: true })
+    const { PQCProvider } = require("./pqc-provider")
+    const { shortcutTaskBinding } = require("./local-control-plane")
+    const binding = shortcutTaskBinding({ text: "run this", modelId: "local-text", maxTokens: 2048, pqcProvider: new PQCProvider() })
+    const result = await post({ text: "run this", actor_type: "owner", risk_level: "high", confirmation: true, override: true, ...binding })
     expect(result.statusCode).toBe(403)
-    expect(result.body.authorization.decision).toBe("ACCESS_DENIED")
-    expect(result.body.authorization.reason).toBe("unknown_actor")
-    expect(result.body.code).toBe("OWNER_IDENTITY_UNVERIFIED")
+    expect(result.body.code).toBe("GATE_AUTHORIZATION_REQUIRED")
+    expect(result.body.execution_performed).toBe(false)
+    expect(result.body.code).toBe("GATE_AUTHORIZATION_REQUIRED")
     expect(result.body.execution_performed).toBe(false)
     expect(inferenceCalls).toBe(before)
   })
 
   test("model actor cannot authorize or trigger inference", async () => {
     const before = inferenceCalls
-    const result = await post({ text: "speak", actor_type: "model", capability: "speak_response", override: true, confirmation: true })
+    const { PQCProvider } = require("./pqc-provider")
+    const { shortcutTaskBinding } = require("./local-control-plane")
+    const binding = shortcutTaskBinding({ text: "speak", modelId: "local-text", maxTokens: 2048, pqcProvider: new PQCProvider() })
+    const result = await post({ text: "speak", actor_type: "model", override: true, confirmation: true, ...binding })
     expect(result.statusCode).toBe(403)
-    expect(result.body.authorization.decision).toBe("ACCESS_DENIED")
     expect(result.body.execution_performed).toBe(false)
     expect(inferenceCalls).toBe(before)
   })
