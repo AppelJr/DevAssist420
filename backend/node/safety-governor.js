@@ -1,7 +1,8 @@
 const crypto = require("crypto")
 
 const DEFAULT_CAPABILITIES = {
-  speak_response: { risk: "low", requires: ["valid_request"], audit_required: true },
+  speak_response: { risk: "low", requires: ["valid_request", "scope_match", "audit_event"], audit_required: true },
+  ai.inference: { risk: "low", requires: ["valid_request", "scope_match", "audit_event"], audit_required: true },
   read_memory: { risk: "medium", requires: ["scope_match", "audit_event"], audit_required: true },
   write_memory: { risk: "high", requires: ["user_consent", "scope_match", "audit_event"], audit_required: true },
   execute_local_command: { risk: "high", requires: ["explicit_command", "scope_match", "circuit_closed", "audit_event"], audit_required: true },

@@ -203,7 +203,7 @@ function authorizationDecision({ requestId, capability, gateAuthorization, evide
   if (typeof evidenceEmitter !== "function") {
     throw new TypeError("signed SCAR evidence emitter is required");
   }
-  const evidence = evidenceEmitter({
+  const evidence = emitEvidence({
     event_id: eventId,
     type: "authorization_decision",
     request_id: requestId,
@@ -222,9 +222,9 @@ function authorizationDecision({ requestId, capability, gateAuthorization, evide
 
 function createShortcutRoute({
   executeInference, stateStore, logger, pqcProvider, evidenceKeyPair,
-  evidencePath, circuit = new LocalCircuit(), governor = new SafetyGovernor(),
+  evidencePath, evidenceEmitter: injectedEvidenceEmitter, circuit = new LocalCircuit(), governor = new SafetyGovernor(),
 }) {
-  const evidenceEmitter = createEvidenceRecorder({ pqcProvider, evidenceKeyPair, filePath: evidencePath || evidenceFile() });
+  const emitEvidence = injectedEvidenceEmitter || createEvidenceRecorder({ pqcProvider, evidenceKeyPair, filePath: evidencePath || evidenceFile() });
   return async (req, res) => {
     const validationError = validateRequest(req.body);
     if (validationError) return res.status(400).json({ error: "Validation failed", message: validationError, network_accessed: false });
@@ -243,7 +243,7 @@ function createShortcutRoute({
       requestId,
       capability: expectedTask.capability,
       gateAuthorization: req.parallelAuthorization,
-      evidenceEmitter,
+      evidenceEmitter: emitEvidence,
     });
     if (authorization.decision !== "GATEONE_AUTHORIZED") {
       return res.status(403).json({
