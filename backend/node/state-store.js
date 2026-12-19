@@ -237,6 +237,7 @@ class LocalStateStore {
       authorization.authorization_id.length > 0 &&
       typeof authorization.identity_id === "string" &&
       authorization.identity_id.length > 0 &&
+      authorization.identity_id === entry.author &&
       Array.isArray(authorization.scopes) &&
       authorization.scopes.includes(task.capability);
     if (!validAuthorization) {
