@@ -170,7 +170,8 @@ function chatBinding(bodyValue) {
 function validateBinding(req, res, expected) {
   if (req.body?.task_id !== expected.task_id ||
       req.body?.task_digest !== expected.task_digest ||
-      req.body?.capability !== expected.capability) {
+      req.body?.capability !== expected.capability ||
+      req.body?.scope !== expected.scope) {
     res.status(400).json({
       error: "Task binding does not match the actual request",
       code: "TASK_ENVELOPE_BINDING_MISMATCH",

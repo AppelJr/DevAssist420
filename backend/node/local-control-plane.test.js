@@ -101,7 +101,7 @@ describe("authorization-aware Shortcut route", () => {
     expect(inferenceCalls).toBe(before)
   })
 
-  test("body-supplied owner override cannot authorize an unimplemented command executor", async () => {
+  test("body-supplied owner override cannot bypass GateOne authorization", async () => {
     const before = inferenceCalls
     const { PQCProvider } = require("./pqc-provider")
     const { shortcutTaskBinding } = require("./local-control-plane")
