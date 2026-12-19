@@ -32,6 +32,7 @@ test("missing GateOne receipt is denied and signed as evidence", () => {
   const result = authorizationDecision({
     requestId: "req-denied",
     capability: "speak_response",
+    scope: "speak_response",
     gateAuthorization: null,
     evidenceEmitter: (event) => {
       expect(event.authorization.decision).toBe("ACCESS_DENIED");
@@ -49,6 +50,7 @@ test("valid GateOne receipt is the only source of authorization", () => {
   const result = authorizationDecision({
     requestId: "req-allowed",
     capability: "speak_response",
+    scope: "speak_response",
     gateAuthorization: gateClaims(),
     evidenceEmitter,
   });
@@ -81,6 +83,7 @@ test("GateOne receipt scope must match the requested capability", () => {
   const result = authorizationDecision({
     requestId: "req-scope",
     capability: "write_repository",
+    scope: "write_repository",
     gateAuthorization: gateClaims("speak_response"),
     evidenceEmitter,
   });

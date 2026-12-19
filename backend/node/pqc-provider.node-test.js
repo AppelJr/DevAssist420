@@ -57,7 +57,7 @@ test("GateOne v2 receipt verifier binds task digest, capability, identity, and M
   const digest = provider.hash(Buffer.from(canonicalJson(unsigned), "utf8"));
   const signature = provider.sign(Buffer.from(digest, "hex"), pair.secretKey);
   const receipt = { ...unsigned, digest, signature_b64: signature.toString("base64") };
-  const expected = { task_id: unsigned.task_id, task_digest: taskDigest, capability: "memory.delete" };
+  const expected = { task_id: unsigned.task_id, task_digest: taskDigest, capability: "memory.delete", scope: "memory.delete" };
   const claims = provider.verifyGateOneReceipt(receipt, expected, pair.publicKey.toString("base64"));
   assert.equal(claims.signature_verified, true);
   assert.equal(claims.identity_id, "owner:device");

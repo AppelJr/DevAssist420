@@ -4,6 +4,7 @@ const schema = require("./authorization-ui-schema.json");
 
 test("authorization schema requires signed GateOne-backed BLAKE3/ML-DSA evidence", () => {
   assert.ok(schema.required.includes("identity_id"));
+  assert.ok(schema.required.includes("requested_scope"));
   assert.ok(schema.required.includes("authorization_id"));
   assert.ok(schema.required.includes("provenance_sequence"));
   assert.equal(schema.properties.evidence_status.const, "SIGNED_SCAR_JSONL");

@@ -19,6 +19,7 @@ const task = {
   task_id: "task-1",
   task_digest: "a".repeat(128),
   capability: "ai.inference",
+  scope: "ai.inference",
 };
 
 function claims(overrides = {}) {
@@ -33,7 +34,7 @@ function claims(overrides = {}) {
     expires_at_utc: "2099-01-01T00:00:00Z",
     identity_id: "owner:device",
     provenance_sequence: 4,
-    scopes: [task.capability],
+    scopes: [task.scope],
     ...overrides,
   };
 }
@@ -72,12 +73,15 @@ test("verifies exact task, digest, capability, issuer, and signature status", as
     task_id: task.task_id,
     task_digest: task.task_digest,
     capability: task.capability,
+    scope: task.scope,
   });
   expect(next).toHaveBeenCalledTimes(1);
   expect(req.parallelTaskId).toBe(task.task_id);
   expect(req.parallelTaskDigest).toBe(task.task_digest);
   expect(req.parallelCapability).toBe(task.capability);
   expect(req.parallelAuthorizationId).toBe("gate-auth-1");
+  expect(req.parallelScope).toBe(task.scope);
+  expect(req.sovereigntyIdentity).toEqual({ id: "owner:device" });
   expect(req.sovereigntyIdentity).toEqual({ id: "owner:device" });
 });
 
@@ -176,4 +180,20 @@ test("receipt without a distinct identity or matching scope is denied", async ()
     expect(res.body.code).toBe("GATEONE_RECEIPT_BINDING_INVALID");
     expect(next).not.toHaveBeenCalled();
   }
+});
+
+
+test("receipt scope is distinct from capability identifier", async () => {
+  const verifyReceipt = jest.fn(async () => claims({ capability: "capability-opaque-7", scopes: ["ai.inference"] }));
+  const middleware = createParallelGateMiddleware({ verifyReceipt });
+  const req = {
+    body: { ...task, capability: "capability-opaque-7", scope: "ai.inference" },
+    sovereigntyAuthorization: { signed: "opaque" },
+  };
+  const res = response();
+  const next = jest.fn();
+  await middleware(req, res, next);
+  expect(next).toHaveBeenCalledTimes(1);
+  expect(req.parallelCapability).toBe("capability-opaque-7");
+  expect(req.parallelScope).toBe("ai.inference");
 });
