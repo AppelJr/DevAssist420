@@ -38,12 +38,11 @@ function claims(overrides = {}) {
   };
 }
 
-test("accepts Genesis SHA-256 and DevAssist BLAKE3-512 task digests", () => {
+test("accepts only full-length lowercase BLAKE3-512 task digests", () => {
   expect(validTaskDigest("a".repeat(128))).toBe(true);
-  expect(validTaskDigest("blake3-512:" + "b".repeat(128))).toBe(true);
-  expect(validTaskDigest("c".repeat(128))).toBe(true);
-  expect(validTaskDigest("sha256:" + "a".repeat(128))).toBe(false);
-  expect(validTaskDigest("a".repeat(63))).toBe(false);
+  expect(validTaskDigest("a".repeat(64))).toBe(false);
+  expect(validTaskDigest("blake3-512:" + "b".repeat(128))).toBe(false);
+  expect(validTaskDigest("A".repeat(128))).toBe(false);
 });
 
 test("missing authorization is denied before execution", async () => {
@@ -79,6 +78,7 @@ test("verifies exact task, digest, capability, issuer, and signature status", as
   expect(req.parallelTaskDigest).toBe(task.task_digest);
   expect(req.parallelCapability).toBe(task.capability);
   expect(req.parallelAuthorizationId).toBe("gate-auth-1");
+  expect(req.sovereigntyIdentity).toEqual({ id: "owner:device" });
 });
 
 test("task-mismatched authorization is denied", async () => {
@@ -158,4 +158,22 @@ test("malformed task envelope is rejected before calling verifier", async () => 
   expect(res.body.code).toBe("TASK_ENVELOPE_BINDING_REQUIRED");
   expect(verifyReceipt).not.toHaveBeenCalled();
   expect(next).not.toHaveBeenCalled();
+});
+
+
+test("receipt without a distinct identity or matching scope is denied", async () => {
+  for (const badClaims of [
+    claims({ identity_id: "" }),
+    claims({ scopes: ["different.capability"] }),
+    claims({ provenance_sequence: -1 }),
+  ]) {
+    const middleware = createParallelGateMiddleware({ verifyReceipt: async () => badClaims });
+    const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
+    const res = response();
+    const next = jest.fn();
+    await middleware(req, res, next);
+    expect(res.statusCode).toBe(403);
+    expect(res.body.code).toBe("GATEONE_RECEIPT_BINDING_INVALID");
+    expect(next).not.toHaveBeenCalled();
+  }
 });

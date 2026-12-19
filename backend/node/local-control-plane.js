@@ -203,7 +203,7 @@ function authorizationDecision({ requestId, capability, gateAuthorization, evide
   if (typeof evidenceEmitter !== "function") {
     throw new TypeError("signed SCAR evidence emitter is required");
   }
-  const evidence = emitEvidence({
+  const evidence = evidenceEmitter({
     event_id: eventId,
     type: "authorization_decision",
     request_id: requestId,
@@ -283,7 +283,7 @@ function createShortcutRoute({
         inferenceCompleted = true;
         stateStore.recordUsage();
         const outputHash = pqcProvider.hash(Buffer.from(output, "utf8"));
-        const evidence = evidenceEmitter({
+        const evidence = emitEvidence({
           event_id: `evidence-${crypto.randomUUID()}`,
           type: "local_inference_completed",
           request_id: requestId,
