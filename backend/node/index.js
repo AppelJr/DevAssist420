@@ -136,7 +136,7 @@ const validateChatInput = [
 
 function binding(action, payload, capability, prefix) {
   const digest = pqcProvider.hash(Buffer.from(canonicalJson({ action, ...payload }), "utf8"));
-  return { task_id: `${prefix}:${digest.slice(0, 32)}`, task_digest: digest, capability };
+  return { task_id: `${prefix}:${digest.slice(0, 32)}`, task_digest: digest, capability, scope: capability };
 }
 
 function memoryReadBinding() {
@@ -313,6 +313,7 @@ async function handleChat(req, res) {
   const authorization = authorizationDecision({
     requestId,
     capability: task.capability,
+    scope: task.scope,
     gateAuthorization: req.parallelAuthorization,
     evidenceEmitter,
   });

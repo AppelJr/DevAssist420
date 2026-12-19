@@ -162,10 +162,10 @@ function shortcutTaskBinding({ text, modelId, maxTokens, pqcProvider }) {
     max_tokens: maxTokens,
   };
   const taskDigest = pqcProvider.hash(Buffer.from(canonicalJson(task), "utf8"));
-  return { task_id: `shortcut:${taskDigest.slice(0, 32)}`, task_digest: taskDigest, capability: "speak_response" };
+  return { task_id: `shortcut:${taskDigest.slice(0, 32)}`, task_digest: taskDigest, capability: "speak_response", scope: "speak_response" };
 }
 
-function authorizationDecision({ requestId, capability, gateAuthorization, evidenceEmitter }) {
+function authorizationDecision({ requestId, capability, scope = capability, gateAuthorization, evidenceEmitter }) {
   const expiry = Date.parse(gateAuthorization?.expires_at_utc || "");
   const valid = gateAuthorization?.signature_verified === true &&
     gateAuthorization.issuer === "gateone" &&
@@ -176,13 +176,14 @@ function authorizationDecision({ requestId, capability, gateAuthorization, evide
     typeof gateAuthorization.identity_id === "string" &&
     gateAuthorization.identity_id.length > 0 &&
     Array.isArray(gateAuthorization.scopes) &&
-    gateAuthorization.scopes.includes(capability) &&
+    gateAuthorization.scopes.includes(scope) &&
     Number.isFinite(expiry) && expiry > Date.now();
   const decision = valid ? "GATEONE_AUTHORIZED" : "ACCESS_DENIED";
   const eventId = `evidence-${crypto.randomUUID()}`;
   const core = {
     request_id: requestId,
     requested_action: capability,
+    requested_scope: scope,
     decision,
     reason: valid ? "gateone_receipt_verified" : "gateone_receipt_missing_or_invalid",
     identity_id: valid ? gateAuthorization.identity_id : null,
@@ -242,6 +243,7 @@ function createShortcutRoute({
     const authorization = authorizationDecision({
       requestId,
       capability: expectedTask.capability,
+      scope: expectedTask.scope,
       gateAuthorization: req.parallelAuthorization,
       evidenceEmitter: emitEvidence,
     });

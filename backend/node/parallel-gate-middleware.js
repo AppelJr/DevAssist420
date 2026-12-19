@@ -32,11 +32,13 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
     const taskId = body && body.task_id;
     const taskDigest = body && body.task_digest;
     const capability = body && body.capability;
+    const scope = body && body.scope;
     const receipt = req.sovereigntyAuthorization;
 
     if (typeof taskId !== "string" || !taskId.trim() ||
         !validTaskDigest(taskDigest) ||
-        typeof capability !== "string" || !capability.trim()) {
+        typeof capability !== "string" || !capability.trim() ||
+        typeof scope !== "string" || !scope.trim()) {
       return deny(res, 400, "TASK_ENVELOPE_BINDING_REQUIRED");
     }
     if (!receipt) return deny(res, 403, "GATE_AUTHORIZATION_REQUIRED");
@@ -47,6 +49,7 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
         task_id: taskId,
         task_digest: taskDigest,
         capability,
+        scope,
       });
     } catch {
       return deny(res, 503, "GATEONE_VERIFIER_UNAVAILABLE");
@@ -63,7 +66,7 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
         typeof claims.identity_id !== "string" ||
         !claims.identity_id ||
         !Array.isArray(claims.scopes) ||
-        !claims.scopes.includes(capability) ||
+        !claims.scopes.includes(scope) ||
         !(claims.provenance_sequence === null ||
           (Number.isInteger(claims.provenance_sequence) && claims.provenance_sequence >= 0)) ||
         typeof claims.expires_at_utc !== "string") {
@@ -78,6 +81,7 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
     req.parallelTaskId = taskId;
     req.parallelTaskDigest = taskDigest;
     req.parallelCapability = capability;
+    req.parallelScope = scope;
     req.parallelAuthorizationId = claims.authorization_id;
     req.parallelAuthorization = claims;
     req.sovereigntyIdentity = { id: claims.identity_id };

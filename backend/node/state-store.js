@@ -179,6 +179,7 @@ class LocalStateStore {
       task_id: `memory-delete:${entry.id}`,
       task_digest: this.pqcProvider.hash(Buffer.from(canonicalJson(task), "utf8")),
       capability: "memory.delete",
+      scope: "memory.delete",
     };
   }
 
@@ -239,7 +240,7 @@ class LocalStateStore {
       authorization.identity_id.length > 0 &&
       authorization.identity_id === entry.author &&
       Array.isArray(authorization.scopes) &&
-      authorization.scopes.includes(task.capability);
+      authorization.scopes.includes(task.scope);
     if (!validAuthorization) {
       throw stateError("Deletion requires a task-bound GateOne v2 ML-DSA-87 receipt", "GATEONE_AUTHORIZATION_REQUIRED", 403);
     }

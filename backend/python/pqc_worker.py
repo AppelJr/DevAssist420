@@ -40,6 +40,9 @@ def verify_gate_receipt(request: dict) -> dict | None:
         return None
     if receipt["capability_id"] != expected.get("capability") or not public_key_b64:
         return None
+    expected_scope = expected.get("scope")
+    if not isinstance(expected_scope, str) or not expected_scope.strip():
+        return None
     for key in ("authorization_id", "identity_id", "capability_id", "policy_hash", "issued_at", "expires_at", "signature_b64"):
         if not isinstance(receipt[key], str) or not receipt[key].strip():
             return None
@@ -48,7 +51,7 @@ def verify_gate_receipt(request: dict) -> dict | None:
         return None
     if not isinstance(scopes, list) or not scopes or not all(isinstance(x, str) and x for x in scopes):
         return None
-    if scopes != sorted(set(scopes)) or receipt["capability_id"] not in scopes:
+    if scopes != sorted(set(scopes)) or expected_scope not in scopes:
         return None
     sequence = receipt["provenance_sequence"]
     if sequence is not None and (isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 0):
