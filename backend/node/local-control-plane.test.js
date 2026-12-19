@@ -56,7 +56,8 @@ describe("authorization-aware Shortcut route", () => {
     const address = await listen(inferenceServer)
     process.env.DEVASSIST_INFERENCE_URL = `http://127.0.0.1:${address.port}/v1/chat`
     process.env.DEVASSIST_STATE_PATH = statePath
-    process.env.DEVASSIST_STATE_SECRET = "shortcut-integration-test-secret"
+    process.env.DEVASSIST_PQC_KEY_DIR = path.join(os.tmpdir(), `devassist-shortcut-keys-${process.pid}`)
+    process.env.DEVASSIST_EVIDENCE_PATH = path.join(os.tmpdir(), `devassist-shortcut-evidence-${process.pid}.jsonl`)
     app = require("./index")
   })
 
@@ -68,9 +69,12 @@ describe("authorization-aware Shortcut route", () => {
   afterAll(async () => {
     if (inferenceServer) await new Promise((resolve) => inferenceServer.close(resolve))
     if (fs.existsSync(statePath)) fs.unlinkSync(statePath)
+    fs.rmSync(process.env.DEVASSIST_PQC_KEY_DIR, { recursive: true, force: true })
+    if (fs.existsSync(process.env.DEVASSIST_EVIDENCE_PATH)) fs.unlinkSync(process.env.DEVASSIST_EVIDENCE_PATH)
     delete process.env.DEVASSIST_INFERENCE_URL
     delete process.env.DEVASSIST_STATE_PATH
-    delete process.env.DEVASSIST_STATE_SECRET
+    delete process.env.DEVASSIST_PQC_KEY_DIR
+    delete process.env.DEVASSIST_EVIDENCE_PATH
   })
 
   test("caller-supplied owner label cannot authenticate the Shortcut route", async () => {

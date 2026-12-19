@@ -9,7 +9,8 @@
     "test": "jest",
     "lint": "eslint node",
     "security-audit": "npm audit",
-    "test:runtime": "node --test node/*.node-test.js"
+    "test:runtime": "node --test node/*.node-test.js",
+    "build": "node --check node/index.js && node --check node/state-store.js && node --check node/pqc-provider.js && node --check node/local-control-plane.js && node --check node/council-verifier.js && node --check node/parallel-gate-middleware.js"
   },
   "dependencies": {
     "express": "^4.22.3",
