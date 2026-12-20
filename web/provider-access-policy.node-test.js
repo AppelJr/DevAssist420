@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
-function boot() {
+function boot(fetchImpl) {
   const store = new Map();
   const requests = [];
   class CustomEvent { constructor(type, init) { this.type = type; this.detail = init && init.detail; } }
@@ -20,7 +20,7 @@ function boot() {
     CustomEvent,
     dispatchEvent: () => true,
     WebSocket: FakeWebSocket,
-    fetch: async (input) => ({ ok: true, url: String(input) })
+    fetch: fetchImpl || (async (input) => ({ ok: true, url: String(input) }))
   };
   const context = { window, URL, CustomEvent, Promise, Error, JSON, Object, Array, String, Number, Math, RegExp, AbortController };
   vm.runInNewContext(fs.readFileSync(require.resolve("./provider-access-policy.js"), "utf8"), context);
@@ -83,4 +83,13 @@ test("custom provider registration requires HTTPS and creates a scoped route", (
   assert.equal(policy.providerForHost("model.example"), "private-model");
   assert.equal(policy.set("Custom", "BLOCK"), true);
   assert.equal(policy.isAllowed("private-model"), false);
+});
+
+test("blocking a provider aborts its tracked in-flight browser request", async () => {
+  const { policy, window } = boot((input, init) => new Promise((resolve, reject) => {
+    init.signal.addEventListener("abort", () => reject(new Error("request aborted")), { once: true });
+  }));
+  const pending = window.fetch("https://api.anthropic.com/v1/messages");
+  policy.set("Anthropic", "BLOCK");
+  await assert.rejects(pending, /request aborted/);
 });
