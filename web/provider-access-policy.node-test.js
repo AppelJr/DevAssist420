@@ -93,3 +93,9 @@ test("blocking a provider aborts its tracked in-flight browser request", async (
   policy.set("Anthropic", "BLOCK");
   await assert.rejects(pending, /request aborted/);
 });
+
+test("regional cloud provider API hosts resolve to their blocked silo", () => {
+  const { policy } = boot();
+  assert.equal(policy.providerForHost("bedrock-runtime.us-east-1.amazonaws.com"), "AWS");
+  assert.equal(policy.providerForHost("tenant.openai.azure.com"), "Azure");
+});
