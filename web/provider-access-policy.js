@@ -72,6 +72,7 @@
     return base;
   }
   var state = read();
+  var inflight = Object.create(null);
   function persist() {
     state.version = VERSION;
     try { root.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return true; }
@@ -115,6 +116,12 @@
     var p = canonical(provider);
     if (!p || CATALOG.indexOf(p) < 0 || (status !== "ALLOW" && status !== "BLOCK")) return false;
     state.overrides[p] = status;
+    if (status === "BLOCK") {
+      Object.keys(inflight).forEach(function (key) {
+        var applies = p === "Custom" ? !!registeredCustom(key) : canonical(key) === p;
+        if (applies) (inflight[key] || []).slice().forEach(function (controller) { try { controller.abort(); } catch (_) {} });
+      });
+    }
     if (!persist()) return false;
     record("PROVIDER_POLICY_CHANGED", { provider: p, status: status, version: VERSION });
     render();
@@ -170,9 +177,24 @@
       '<label style="font:8px var(--mono);color:var(--t2)">Watcher interval (s)<input id="sgk-watcher" type="number" min="1" max="300" value="' + t.watcher_interval + '" class="fi-inp" style="width:100%"></label>' +
       '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
       '<button class="btn btn-p" id="sgk-save-tunables" type="button">Save tunables</button>' +
-      '<span id="sgk-policy-message" style="font:8px var(--mono);color:var(--t3);align-self:center"></span></div>';
+      '<span id="sgk-policy-message" style="font:8px var(--mono);color:var(--t3);align-self:center"></span></div>' +
+      '<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--wire)">' +
+      '<div style="font:9px var(--mono);color:var(--t1);margin-bottom:6px">REGISTER CUSTOM MODEL</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 2fr auto;gap:6px">' +
+      '<input id="sgk-custom-id" class="fi-inp" placeholder="provider-id" aria-label="Custom provider ID">' +
+      '<input id="sgk-custom-endpoint" class="fi-inp" placeholder="https://provider.example/v1" aria-label="Custom HTTPS endpoint">' +
+      '<button class="btn-s" id="sgk-register-custom" type="button">Register</button></div>' +
+      '<div style="font:8px var(--mono);color:var(--t3);margin-top:5px">HTTPS endpoint required. Custom providers remain subject to the Custom silo Allow/Block control.</div></div>';
     host.querySelectorAll("button[data-provider]").forEach(function (button) {
       button.addEventListener("click", function () { set(button.getAttribute("data-provider"), button.getAttribute("data-status")); });
+    });
+    var register = host.querySelector("#sgk-register-custom");
+    if (register) register.addEventListener("click", function () {
+      var id = host.querySelector("#sgk-custom-id").value.trim();
+      var endpoint = host.querySelector("#sgk-custom-endpoint").value.trim();
+      var ok = registerCustomProvider(id, endpoint);
+      var msg = host.querySelector("#sgk-policy-message");
+      if (msg) msg.textContent = ok ? "Custom provider registered" : "Registration rejected";
     });
     var save = host.querySelector("#sgk-save-tunables");
     if (save) save.addEventListener("click", function () {
@@ -204,7 +226,19 @@
       if (provider && !guard(provider, "fetch")) {
         return Promise.reject(new Error("PROVIDER_POLICY_BLOCKED: " + provider));
       }
-      return originalFetch(input, init);
+      if (!provider) return originalFetch(input, init);
+      var controller = new AbortController();
+      var requestInit = Object.assign({}, init || {}, { signal: controller.signal });
+      var sourceSignal = (init && init.signal) || (input && input.signal);
+      if (sourceSignal) {
+        if (sourceSignal.aborted) controller.abort();
+        else sourceSignal.addEventListener("abort", function () { controller.abort(); }, { once: true });
+      }
+      inflight[provider] = inflight[provider] || [];
+      inflight[provider].push(controller);
+      return originalFetch(input, requestInit).finally(function () {
+        inflight[provider] = (inflight[provider] || []).filter(function (item) { return item !== controller; });
+      });
     };
     guardedFetch.__sgkPolicyWrapped = true;
     root.fetch = guardedFetch;
