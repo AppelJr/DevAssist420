@@ -297,10 +297,12 @@
     if (!root.PANELS || typeof root.PANELS.settings !== "function" || root.PANELS.settings.__sgkPolicyWrapped) return;
     var original = root.PANELS.settings;
     var wrapped = function () {
-      return original.apply(this, arguments) +
+      var markup = original.apply(this, arguments) +
         '<div class="card" style="margin-bottom:10px"><div class="card-title">🛡 Provider Access Policy</div>' +
         '<div style="font:8px var(--mono);color:var(--t3);margin-bottom:8px">Owner-controlled live routing · Provider credentials remain in their existing isolated stores.</div>' +
         '<div id="sgk-provider-policy"></div></div>';
+      if (typeof root.setTimeout === "function") root.setTimeout(render, 0);
+      return markup;
     };
     wrapped.__sgkPolicyWrapped = true;
     root.PANELS.settings = wrapped;
