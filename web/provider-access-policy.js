@@ -115,14 +115,18 @@
   function set(provider, status) {
     var p = canonical(provider);
     if (!p || CATALOG.indexOf(p) < 0 || (status !== "ALLOW" && status !== "BLOCK")) return false;
+    var previous = state.overrides[p];
     state.overrides[p] = status;
+    if (!persist()) {
+      if (previous === undefined) delete state.overrides[p]; else state.overrides[p] = previous;
+      return false;
+    }
     if (status === "BLOCK") {
       Object.keys(inflight).forEach(function (key) {
         var applies = p === "Custom" ? !!registeredCustom(key) : canonical(key) === p;
         if (applies) (inflight[key] || []).slice().forEach(function (controller) { try { controller.abort(); } catch (_) {} });
       });
     }
-    if (!persist()) return false;
     record("PROVIDER_POLICY_CHANGED", { provider: p, status: status, version: VERSION });
     render();
     return true;
