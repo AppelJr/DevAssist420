@@ -40,7 +40,7 @@
 
 ### 2026-12-20 — Provider policy and sovereignty baseline integration
 
-- **Actor:** Appel420 (owner-authorized work; implementation performed under AppelJr repository connection)
+- **Actor:** AppelJr (GitHub write identity), acting under Appel420's explicit owner authorization
 - **Silo:** SILO-LOCAL
 - **Work:**
   - Restored Provider Access Policy v1.2.0 in the existing DevAssist420 dashboard.
