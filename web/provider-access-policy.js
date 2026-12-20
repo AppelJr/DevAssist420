@@ -103,6 +103,8 @@
   function providerForHost(host) {
     var h = String(host || "").toLowerCase().replace(/\.$/, "");
     if (HOSTS[h]) return HOSTS[h];
+    var suffix = Object.keys(HOSTS).find(function (known) { return h.endsWith("." + known); });
+    if (suffix) return HOSTS[suffix];
     var custom = state.registered_custom.find(function (x) { return x.host.toLowerCase() === h; });
     return custom ? custom.id : null;
   }
