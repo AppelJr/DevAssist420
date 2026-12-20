@@ -22,7 +22,7 @@ function boot() {
     WebSocket: FakeWebSocket,
     fetch: async (input) => ({ ok: true, url: String(input) })
   };
-  const context = { window, URL, CustomEvent, Promise, Error, JSON, Object, Array, String, Number, Math, RegExp };
+  const context = { window, URL, CustomEvent, Promise, Error, JSON, Object, Array, String, Number, Math, RegExp, AbortController };
   vm.runInNewContext(fs.readFileSync(require.resolve("./provider-access-policy.js"), "utf8"), context);
   return { policy: window.SGKProviderPolicy, store, window, requests };
 }
