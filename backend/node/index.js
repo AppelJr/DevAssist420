@@ -7,6 +7,8 @@ const winston = require("winston")
 const { LocalStateStore } = require("./state-store")
 const { createShortcutRoute } = require("./local-control-plane")
 const { createInferenceProvider } = require("./inference-provider")
+const { requireParallelGateAuthorization } = require("./parallel-gate-middleware")
+const { createGateOneReceiptVerifier } = require("./gateone-receipt-verifier")
 
 const app = express()
 const HOST = process.env.HOST || "127.0.0.1"
@@ -31,6 +33,33 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }))
 const logger = winston.createLogger({ level: "info", format: winston.format.combine(winston.format.timestamp(), winston.format.errors({ stack: true }), winston.format.json()), defaultMeta: { service: "devassist-api" }, transports: [new winston.transports.File({ filename: "error.log", level: "error" }), new winston.transports.File({ filename: "combined.log" })] })
 if (process.env.NODE_ENV !== "production") logger.add(new winston.transports.Console({ format: winston.format.simple() }))
 
+// GateOne v2 is the only authorization source for inference. The verifier
+// uses a fixed local Python adapter; missing local PQC/trust configuration
+// leaves health available but denies inference with a visible 503.
+app.locals.verifyGateOneReceipt = createGateOneReceiptVerifier()
+app.locals.parallelRequiredCapability = "ai.inference"
+app.locals.parallelAudience = "devassist420"
+app.locals.buildParallelTaskPayload = (req) => {
+  const body = req.body || {}
+  const normalizedMessages = Array.isArray(body.messages)
+    ? body.messages
+    : [{ role: "user", content: String(body.message || "").trim() }]
+  const requestedMaxTokens = body.maxTokens ?? body.max_tokens
+  const maxTokens = Number(requestedMaxTokens ?? stateStore.state.maxTokens)
+  const modelId = typeof body.modelId === "string" && body.modelId
+    ? body.modelId
+    : stateStore.selectedModel.id
+  const context = body.context && typeof body.context === "object" && !Array.isArray(body.context)
+    ? body.context
+    : {}
+  return {
+    messages: normalizedMessages,
+    model_id: modelId,
+    max_tokens: maxTokens,
+    context,
+  }
+}
+
 const validateChatInput = [body().custom((value) => { const message = value?.message; const messages = value?.messages; const validMessage = typeof message === "string" && message.trim().length > 0 && message.length <= 1000; const validMessages = Array.isArray(messages) && messages.length > 0 && messages.length <= 32 && messages.every((entry) => entry && ["system", "user", "assistant"].includes(entry.role) && typeof entry.content === "string" && entry.content.trim().length > 0 && entry.content.length <= 10000) && messages.some((entry) => entry.role === "user"); if (!validMessage && !validMessages) throw new Error("Provide message or a bounded messages array containing a user message"); if (value?.stream !== undefined && value.stream !== false) throw new Error("Streaming is not supported"); if (value?.context !== undefined && (!value.context || typeof value.context !== "object" || Array.isArray(value.context) || Buffer.byteLength(JSON.stringify(value.context)) > 65536)) throw new Error("context must be an object no larger than 64 KiB"); return true }), body("deviceId").optional().isUUID(), body("timestamp").optional().isNumeric(), body("maxTokens").optional().isInt({ min: 1, max: 8192 }), body("max_tokens").optional().isInt({ min: 1, max: 8192 }), body("modelId").optional().isString().trim().isLength({ min: 1, max: 120 }), body("runtimeMode").optional().isIn(["offline", "hybrid", "online"])]
 function handleHealthCheck(req, res) { res.json({ status: "healthy", timestamp: new Date().toISOString(), version: "4.2.0", localOnly: LOOPBACK_HOSTS.has(HOST) || (HOST === "0.0.0.0" && containerBindAllowed) }) }
 function handleSecurityReport(req, res) { res.json(stateStore.getSecurityReport()) }
@@ -47,30 +76,33 @@ async function handleChat(req, res) {
     return res.status(400).json({ error: "Validation failed", details: errors.array() })
   }
 
-  const { message, messages, modelId, runtimeMode } = req.body
-  const requestedMaxTokens = req.body.maxTokens ?? req.body.max_tokens
-  const normalizedMessages = Array.isArray(messages)
-    ? messages
-    : [{ role: "user", content: message.trim() }]
+  const { runtimeMode } = req.body
+  // Use the exact server-built payload that GateOne authorized. Do not read
+  // mutable runtime defaults again after the asynchronous verifier returns.
+  const taskPayload = req.parallelTaskPayload
+  if (!taskPayload) {
+    return res.status(503).json({ error: "Inference unavailable", code: "AUTHORIZED_TASK_PAYLOAD_MISSING", retryable: false, execution_performed: false })
+  }
+  const normalizedMessages = taskPayload.messages
+  const boundedMaxTokens = taskPayload.max_tokens
+  const effectiveModelId = taskPayload.model_id
+  const effectiveContext = taskPayload.context
 
   // Request overrides must never mutate persistent runtime configuration.
   const effectiveRuntimeMode = runtimeMode || stateStore.state.runtimeMode
-  const boundedMaxTokens = Number(requestedMaxTokens ?? stateStore.state.maxTokens)
 
   try {
     const responseText = await infer({
       messages: normalizedMessages,
       maxTokens: boundedMaxTokens,
-      modelId,
-      context: req.body.context && typeof req.body.context === "object" && !Array.isArray(req.body.context)
-        ? req.body.context
-        : {},
+      modelId: effectiveModelId,
+      context: effectiveContext,
     })
     stateStore.recordUsage()
     res.json({
       message: responseText,
       response: responseText,
-      model: modelId || stateStore.selectedModel.id,
+      model: effectiveModelId,
       runtimeMode: effectiveRuntimeMode,
       maxTokens: boundedMaxTokens,
       timestamp: Date.now(),
@@ -108,7 +140,7 @@ app.post(["/api/v1/runtime/max-tokens", "/api/runtime/max-tokens"], handleMaxTok
 app.get(["/api/v1/memory", "/api/memory"], handleMemoryList)
 app.post(["/api/v1/memory", "/api/memory"], handleMemoryCreate)
 app.delete(["/api/v1/memory/:id", "/api/memory/:id"], handleMemoryDelete)
-app.post(["/api/v1/chat", "/api/chat"], validateChatInput, handleChat)
+app.post(["/api/v1/chat", "/api/chat"], validateChatInput, requireParallelGateAuthorization, handleChat)
 app.post("/api/v1/shortcut/route", createShortcutRoute({ executeInference: ({ text, modelId, maxTokens }) => infer({ messages: [{ role: "user", content: text }], maxTokens, modelId, context: { source: "shortcut" } }), stateStore, logger }))
 app.use((error, req, res, _next) => { logger.error("Unhandled error", { error: error.message, stack: error.stack }); res.status(500).json({ error: "Internal server error" }) })
 app.use("*", (req, res) => res.status(404).json({ error: "Not found" }))
