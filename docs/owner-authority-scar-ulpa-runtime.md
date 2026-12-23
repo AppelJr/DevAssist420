@@ -15,6 +15,7 @@ Existing route and capability handling
    |
    v
 auditedInfer
+   |  SCAR invocation-start record before the call
    |  one ULPA event around each actual inference-adapter call
    v
 Provider adapter
@@ -47,7 +48,7 @@ Default storage is under:
 
 `$HOME/Admin/On Device Memory Storage/audit/`
 
-The writer uses restrictive directory/file permissions, append mode, fsync, and a per-file lock directory. SCAR currently uses a SHA3-512 hash chain; ULPA uses SHA-256 so its ledger envelope is compatible with the existing Python `HashChainLedger`. Existing chain corruption refuses further appends. These are tamper-evident integrity chains, not signer authenticity. SCAR SHA3-512 is not the required BLAKE3 implementation.
+The writer uses restrictive directory/file permissions, append mode, fsync, and a per-file lock directory with bounded waiting and stale-owner recovery. SCAR currently uses a SHA3-512 hash chain; ULPA uses SHA-256 so its ledger envelope is compatible with the existing Python `HashChainLedger`. Existing chain corruption refuses further appends. These are tamper-evident integrity chains, not signer authenticity. SCAR SHA3-512 is not the required BLAKE3 implementation.
 
 Read-only endpoints:
 
