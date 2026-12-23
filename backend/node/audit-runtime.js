@@ -151,7 +151,7 @@ function appendChain(filePath, payload, algorithm = "sha3-512") {
     const body = { sequence: state.entries + 1, ...payload, prev_hash: state.head_hash }
     assertNoContent(body)
     const entry = { ...body, entry_hash: digest(body, algorithm) }
-    const line = Buffer.from(stableJson(entry) + "\\n", "utf8")
+    const line = Buffer.from(stableJson(entry) + "\n", "utf8")
     const noFollow = fs.constants.O_NOFOLLOW || 0
     const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600)
     try {
