@@ -52,6 +52,7 @@ jobs:
           printf '%s' "$report" | node -e '
             const value = JSON.parse(require("fs").readFileSync(0, "utf8"));
             if (value.reporting_currency !== "USD" || !value.scar.valid || !value.ulpa.valid) process.exit(1);
+            if (!value.turn_reports.some((turn) => turn.session_ref === process.env.SESSION_REF && turn.status === "NOT_APPLICABLE")) process.exit(1);
           '
           scar="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/scar)"
           printf '%s' "$scar" | node -e '
