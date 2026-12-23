@@ -48,7 +48,7 @@ test("provider invocation produces one correlated ULPA event and SCAR reference"
   assert.equal(recorded.ulpa.currency, "USD");
   assert.equal(recorded.ulpa.cost_microunits, null);
   assert.equal(runtime.ulpaEntries().length, 1);
-  assert.equal(verifyChain(runtime.ulpaPath).valid, true);
+  assert.equal(verifyChain(runtime.ulpaPath, "sha256").valid, true);
   assert.equal(runtime.scarEntries().some((entry) => entry.event_type === "ULPA_INVOCATION_RECORDED"), true);
 });
 
