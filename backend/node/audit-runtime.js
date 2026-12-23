@@ -232,12 +232,13 @@ class AuditRuntime {
       evidence_status: evidenceStatus,
       input_tokens: Number.isSafeInteger(inputTokens) && inputTokens >= 0 ? inputTokens : null,
       output_tokens: Number.isSafeInteger(outputTokens) && outputTokens >= 0 ? outputTokens : null,
-      cost_usd_microunits: Number.isSafeInteger(costUsdMicrounits) && costUsdMicrounits >= 0 ? costUsdMicrounits : null,
-      reporting_currency: "USD",
+      cost_microunits: Number.isSafeInteger(costUsdMicrounits) && costUsdMicrounits >= 0 ? costUsdMicrounits : null,
+      currency: "USD",
       billing_status: Number.isSafeInteger(costUsdMicrounits) ? "PENDING_RECONCILIATION" : "UNVERIFIABLE",
+      billing_evidence_kind: Number.isSafeInteger(costUsdMicrounits) ? "PROVIDER_BILLING_EXPORT" : null,
       billing_evidence_ref: billingEvidenceRef,
+      evidence_ref: null,
       measurement_source: "DevAssist420 provider adapter boundary",
-      content_retained: false,
     };
     const ulpa = appendChain(this.ulpaPath, event);
     const scar = appendChain(this.scarPath, {
@@ -261,9 +262,9 @@ class AuditRuntime {
     const scarState = verifyChain(this.scarPath);
     const ulpaState = verifyChain(this.ulpaPath);
     const invocations = readEntries(this.ulpaPath);
-    const verified = invocations.filter((event) => event.evidence_status === "VERIFIED" && event.billing_status === "VERIFIED" && Number.isSafeInteger(event.cost_usd_microunits));
+    const verified = invocations.filter((event) => event.evidence_status === "VERIFIED" && event.billing_status === "VERIFIED" && Number.isSafeInteger(event.cost_microunits));
     const unknown = invocations.length - verified.length;
-    const total = verified.reduce((sum, event) => sum + event.cost_usd_microunits, 0);
+    const total = verified.reduce((sum, event) => sum + event.cost_microunits, 0);
     return {
       reporting_currency: "USD",
       invocation_count: invocations.length,
