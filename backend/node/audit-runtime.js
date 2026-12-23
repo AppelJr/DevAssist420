@@ -137,7 +137,7 @@ function releaseLock(lockPath, token) {
   }
 }
 
-function appendChain(filePath, payload, algorithm = "sha3-512") {
+function appendChain(filePath, payload, algorithm = "sha3-512", prepare = null) {
   const target = safeFile(filePath)
   const lockPath = `${target}.lock`
   const lockToken = acquireLock(lockPath)
@@ -198,21 +198,21 @@ class AuditRuntime {
   } = {}) {
     this.scarPath = safeFile(scarPath);
     this.ulpaPath = safeFile(ulpaPath);
-    this.sessionSequences = new Map();
   }
 
-  beginTurn(req) {
-    const supplied = req.sessionID || req.session?.id || req.headers?.["x-sovereignty-session"];
-    const sessionRef = typeof supplied === "string" && /^[A-Za-z0-9._:-]{16,128}$/.test(supplied)
-      ? supplied
-      : crypto.randomUUID();
-    const priorSequence = this.sessionSequences.has(sessionRef) ? this.sessionSequences.get(sessionRef) : this.latestSequence(sessionRef);
-    const sequence = priorSequence + 1;
-    this.sessionSequences.set(sessionRef, sequence);
+  beginTurn(req, res = null) {
+    const headerRef = req.headers?.["x-sovereignty-session"];
+    const cookieRef = cookieValue(req.headers?.cookie, "sovereignty_session");
+    const candidate = [req.sessionID, req.session?.id, headerRef, cookieRef].find(validSessionRef);
+    const sessionRef = candidate || crypto.randomUUID();
+    if (!candidate) {
+      const secure = Boolean(req.secure || req.headers?.["x-forwarded-proto"] === "https");
+      appendSessionCookie(res, sessionRef, secure);
+    }
     const context = {
       session_ref: sessionRef,
       turn_ref: crypto.randomUUID(),
-      turn_sequence: sequence,
+      turn_sequence: null,
       request_id: crypto.randomUUID(),
       started_at: new Date().toISOString(),
     };
@@ -222,7 +222,6 @@ class AuditRuntime {
         observed_at: context.started_at,
         session_ref: context.session_ref,
         turn_ref: context.turn_ref,
-        turn_sequence: context.turn_sequence,
         request_id: context.request_id,
         who: "UNVERIFIED_REQUEST_PRINCIPAL",
         what: "HTTP_IO_TURN_STARTED",
@@ -237,23 +236,19 @@ class AuditRuntime {
         identity: { creator_id: "UNVERIFIED" },
         provenance: { source: "DevAssist420 HTTP middleware", process: `pid:${process.pid}` },
         integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      }, "sha3-512", (payload, entries) => {
+        const previous = entries
+          .filter((entry) => entry.session_ref === sessionRef && Number.isSafeInteger(entry.turn_sequence))
+          .reduce((max, entry) => Math.max(max, entry.turn_sequence), 0);
+        const turnSequence = previous + 1;
+        context.turn_sequence = turnSequence;
+        return { ...payload, turn_sequence: turnSequence };
       });
     } catch (error) {
       context.scar_start_error = error.message;
     }
     return context;
   }
-
-  latestSequence(sessionRef) {
-    try {
-      return this.scarEntries()
-        .filter((entry) => entry.session_ref === sessionRef && Number.isSafeInteger(entry.turn_sequence))
-        .reduce((max, entry) => Math.max(max, entry.turn_sequence), 0);
-    } catch {
-      return 0;
-    }
-  }
-
   completeTurn(context, req, res) {
     try {
       return appendChain(this.scarPath, {
