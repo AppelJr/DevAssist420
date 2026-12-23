@@ -108,7 +108,9 @@
         "owner_decision",
         "network_authorized",
         "deployment_authorized",
-        "deployment_authorization_id"
+        "deployment_authorization_id",
+        "audience",
+        "task_digest"
       ],
       "properties": {
         "decision": {
@@ -179,6 +181,14 @@
             "null"
           ],
           "minLength": 1
+        },
+        "audience": {
+          "type": "string",
+          "minLength": 1
+        },
+        "task_digest": {
+          "type": "string",
+          "pattern": "^(sha256:[0-9a-f]{64}|blake3-512:[0-9a-f]{128})$"
         }
       }
     },
