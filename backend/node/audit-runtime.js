@@ -425,9 +425,11 @@ class AuditRuntime {
     const turnReports = [...turns.values()].map((turn) => {
       const hasPending = turn.pending_invocation_refs.length > 0;
       const hasInvocation = turn.invocations.length > 0;
-      const allVerified = hasInvocation && !hasPending && turn.invocations.every((item) =>
-        item.invocation_status === "PASS" && item.evidence_status === "VERIFIED" && item.billing_status === "VERIFIED" && item.cost_usd !== null
+      const allBillingVerified = hasInvocation && !hasPending && turn.invocations.every((item) =>
+        item.billing_status === "VERIFIED" && Number.isSafeInteger(item.cost_microunits)
       );
+      const allEvidenceVerified = hasInvocation && turn.invocations.every((item) => item.evidence_status === "VERIFIED");
+      const allInvocationPass = hasInvocation && turn.invocations.every((item) => item.invocation_status === "PASS");
       const failed = turn.invocations.some((item) => item.invocation_status === "FAIL");
       const quarantined = turn.invocations.some((item) => item.invocation_status === "QUARANTINE");
       const status = !turn.completed_at ? "INCOMPLETE"
@@ -435,8 +437,8 @@ class AuditRuntime {
         : !hasInvocation ? "NOT_APPLICABLE"
         : failed ? "FAIL"
         : quarantined ? "QUARANTINE"
-        : allVerified ? "VERIFIED" : "UNVERIFIABLE";
-      const turnCost = allVerified
+        : allBillingVerified && allEvidenceVerified && allInvocationPass ? "VERIFIED" : "UNVERIFIABLE";
+      const turnCost = allBillingVerified
         ? turn.invocations.reduce((sum, item) => sum + item.cost_microunits, 0)
         : null;
       return {
@@ -444,7 +446,7 @@ class AuditRuntime {
         invocation_count: turn.invocations.length + turn.pending_invocation_refs.length,
         billing_status: !hasInvocation && !hasPending ? "NOT_APPLICABLE"
           : hasPending ? "PENDING"
-          : allVerified ? "VERIFIED" : "UNVERIFIABLE",
+          : allBillingVerified ? "VERIFIED" : "UNVERIFIABLE",
         cost_usd: turnCost === null ? null : usdString(turnCost),
         status,
       };
