@@ -119,6 +119,24 @@ test("interrupted provider invocation remains pending, not missing or zero-cost"
   assert.equal(report.verified_cost_usd, null);
 });
 
+test("stale append lock is recovered safely", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const scarPath = path.join(dir, "scar.jsonl");
+  const runtime = new AuditRuntime({ scarPath, ulpaPath: path.join(dir, "ulpa.jsonl") });
+  const lockPath = scarPath + ".lock";
+  fs.mkdirSync(lockPath);
+  fs.writeFileSync(path.join(lockPath, "owner.json"), JSON.stringify({
+    pid: 2147483647,
+    token: "stale-lock",
+    acquired_at_ms: Date.now(),
+  }));
+  const req = { headers: {}, path: "/api/chat", method: "POST" };
+  const context = runtime.beginTurn(req);
+  assert.equal(Boolean(context.scar_start), true);
+  assert.equal(verifyChain(scarPath).valid, true);
+});
+
 test("tampered SCAR entry is detected", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
