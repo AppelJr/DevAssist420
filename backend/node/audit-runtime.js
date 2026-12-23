@@ -5,7 +5,6 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const GENESIS = "0".repeat(128);
 const SENSITIVE_KEYS = new Set([
   "prompt", "completion", "response", "request", "messages", "message",
   "content", "embedding", "payload", "raw_payload", "api_key", "token",
@@ -104,7 +103,7 @@ function staleLock(lockPath) {
 function acquireLock(lockPath, timeoutMs = 5000) {
   const token = crypto.randomUUID()
   const started = Date.now()
-  while (true) {
+  while (Date.now() - started < timeoutMs) {
     try {
       fs.mkdirSync(lockPath, { mode: 0o700 })
       const ownerPath = path.join(lockPath, "owner.json")
@@ -123,14 +122,11 @@ function acquireLock(lockPath, timeoutMs = 5000) {
         fs.rmSync(lockPath, { recursive: true, force: true })
         continue
       }
-      if (Date.now() - started >= timeoutMs) {
-        throw new Error("Timed out waiting for audit ledger lock")
-      }
       sleepSync(10)
     }
   }
+  throw new Error("Timed out waiting for audit ledger lock")
 }
-
 function releaseLock(lockPath, token) {
   try {
     const owner = JSON.parse(fs.readFileSync(path.join(lockPath, "owner.json"), "utf8"))
