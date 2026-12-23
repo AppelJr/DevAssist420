@@ -1,0 +1,41 @@
+{
+  "schema_version": "sovereignty.lifecycle.event/1.0",
+  "event_id": "evt-fixture-0001",
+  "transaction_id": "txn-fixture-0001",
+  "sequence": 1,
+  "occurred_at_utc": "2026-12-22T00:00:00Z",
+  "event_type": "HYDRATION_COMPLETED",
+  "lifecycle_state": "HYDRATED",
+  "identity": {
+    "identity_id": "owner-fixture",
+    "issuer": "local-owner-registry",
+    "kind": "HUMAN_OWNER"
+  },
+  "authorization": {
+    "decision": "NOT_EVALUATED",
+    "authorization_id": null,
+    "granted_to_identity_id": null,
+    "capability_id": null,
+    "scopes": [],
+    "policy_epoch": "epoch-fixture-1",
+    "expires_at_utc": null,
+    "owner_decision": null,
+    "network_authorized": false,
+    "deployment_authorized": false,
+    "deployment_authorization_id": null
+  },
+  "provenance": {
+    "source_id": "local-session-store",
+    "process_id": "hydration-fixture",
+    "artifact_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "plane_origin": "owner-device"
+  },
+  "payload_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "previous_hash": null,
+  "hash_profile": {
+    "algorithm": "sha256",
+    "canonicalization": "sorted-key-json-utf8-v1"
+  },
+  "evidence_hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "signature_ref": null
+}
