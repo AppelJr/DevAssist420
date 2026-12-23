@@ -70,6 +70,31 @@ test("USD report never converts unknown billing to zero", (t) => {
   assert.equal(report.unverified_or_pending_count, 1);
 });
 
+test("turn sequence continues after runtime restart", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const scarPath = path.join(dir, "scar.jsonl");
+  const ulpaPath = path.join(dir, "ulpa.jsonl");
+  const first = new AuditRuntime({ scarPath, ulpaPath });
+  const req = { headers: { "x-sovereignty-session": "session-ref-000000000003" }, path: "/api/chat", method: "POST" };
+  assert.equal(first.beginTurn(req).turn_sequence, 1);
+  const second = new AuditRuntime({ scarPath, ulpaPath });
+  assert.equal(second.beginTurn(req).turn_sequence, 2);
+});
+
+test("empty ledger is not reported as verified zero-cost usage", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const runtime = new AuditRuntime({
+    scarPath: path.join(dir, "scar.jsonl"),
+    ulpaPath: path.join(dir, "ulpa.jsonl"),
+  });
+  const report = runtime.report();
+  assert.equal(report.invocation_count, 0);
+  assert.equal(report.total_cost_status, "NOT_APPLICABLE");
+  assert.equal(report.verified_cost_usd, null);
+});
+
 test("tampered SCAR entry is detected", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
