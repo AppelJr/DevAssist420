@@ -82,32 +82,86 @@ function verifyChain(filePath, algorithm = "sha3-512") {
   return { valid: errors.length === 0, entries, head_hash: previous, errors };
 }
 
-function appendChain(filePath, payload, algorithm = "sha3-512") {
-  const target = safeFile(filePath);
-  const lockPath = `${target}.lock`;
-  fs.mkdirSync(lockPath, { mode: 0o700 });
-  try {
-    const state = verifyChain(target, algorithm);
-    if (!state.valid) throw new Error(`Existing audit chain is invalid: ${state.errors.join("; ")}`);
-    const body = { sequence: state.entries + 1, ...payload, prev_hash: state.head_hash };
-    assertNoContent(body);
-    const entry = { ...body, entry_hash: digest(body, algorithm) };
-    const line = Buffer.from(stableJson(entry) + "\n", "utf8");
-    const noFollow = fs.constants.O_NOFOLLOW || 0;
-    const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600);
+function sleepSync(milliseconds) {
+  const cell = new Int32Array(new SharedArrayBuffer(4))
+  Atomics.wait(cell, 0, 0, milliseconds)
+}
+
+function staleLock(lockPath) {
+  let stat
+  try { stat = fs.statSync(lockPath) } catch { return false }
+  let owner
+  try { owner = JSON.parse(fs.readFileSync(path.join(lockPath, "owner.json"), "utf8")) }
+  catch { return Date.now() - stat.mtimeMs > 10000 }
+  if (!Number.isSafeInteger(owner.pid) || !Number.isSafeInteger(owner.acquired_at_ms)) {
+    return Date.now() - stat.mtimeMs > 10000
+  }
+  if (Date.now() - owner.acquired_at_ms > 30000) return true
+  try { process.kill(owner.pid, 0); return false }
+  catch (error) { return error.code === "ESRCH" }
+}
+
+function acquireLock(lockPath, timeoutMs = 5000) {
+  const token = crypto.randomUUID()
+  const started = Date.now()
+  while (true) {
     try {
-      const written = fs.writeSync(fd, line);
-      if (written !== line.length) throw new Error("Short audit ledger write");
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
+      fs.mkdirSync(lockPath, { mode: 0o700 })
+      const ownerPath = path.join(lockPath, "owner.json")
+      const fd = fs.openSync(ownerPath, "wx", 0o600)
+      try {
+        fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, token, acquired_at_ms: Date.now() }))
+        fs.fsyncSync(fd)
+      } finally { fs.closeSync(fd) }
+      return token
+    } catch (error) {
+      if (error.code !== "EEXIST") {
+        fs.rmSync(lockPath, { recursive: true, force: true })
+        throw error
+      }
+      if (staleLock(lockPath)) {
+        fs.rmSync(lockPath, { recursive: true, force: true })
+        continue
+      }
+      if (Date.now() - started >= timeoutMs) {
+        throw new Error("Timed out waiting for audit ledger lock")
+      }
+      sleepSync(10)
     }
-    return entry;
-  } finally {
-    fs.rmdirSync(lockPath);
   }
 }
 
+function releaseLock(lockPath, token) {
+  try {
+    const owner = JSON.parse(fs.readFileSync(path.join(lockPath, "owner.json"), "utf8"))
+    if (owner.token === token) fs.rmSync(lockPath, { recursive: true, force: true })
+  } catch (error) {
+    if (error.code === "ENOENT") return
+    throw error
+  }
+}
+
+function appendChain(filePath, payload, algorithm = "sha3-512") {
+  const target = safeFile(filePath)
+  const lockPath = `${target}.lock`
+  const lockToken = acquireLock(lockPath)
+  try {
+    const state = verifyChain(target, algorithm)
+    if (!state.valid) throw new Error(`Existing audit chain is invalid: ${state.errors.join("; ")}`)
+    const body = { sequence: state.entries + 1, ...payload, prev_hash: state.head_hash }
+    assertNoContent(body)
+    const entry = { ...body, entry_hash: digest(body, algorithm) }
+    const line = Buffer.from(stableJson(entry) + "\\n", "utf8")
+    const noFollow = fs.constants.O_NOFOLLOW || 0
+    const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600)
+    try {
+      const written = fs.writeSync(fd, line)
+      if (written !== line.length) throw new Error("Short audit ledger write")
+      fs.fsyncSync(fd)
+    } finally { fs.closeSync(fd) }
+    return entry
+  } finally { releaseLock(lockPath, lockToken) }
+}
 function readEntries(filePath, algorithm = "sha3-512") {
   if (!fs.existsSync(filePath)) return [];
   const state = verifyChain(filePath, algorithm);
