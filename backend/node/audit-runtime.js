@@ -231,13 +231,31 @@ class AuditRuntime {
     });
   }
 
-  recordInvocation({ context, provider, model, inputTokens = null, outputTokens = null, costUsdMicrounits = null, status, billingEvidenceRef = null, evidenceRef = null }) {
+  beginInvocation(context, { invocationRef = crypto.randomUUID(), provider, model } = {}) {
+    return appendChain(this.scarPath, {
+      event_type: "PROVIDER_INVOCATION_STARTED",
+      observed_at: new Date().toISOString(),
+      session_ref: context?.session_ref || "UNRESOLVED",
+      turn_ref: context?.turn_ref || "UNRESOLVED",
+      turn_sequence: Number.isSafeInteger(context?.turn_sequence) ? context.turn_sequence : null,
+      invocation_ref: invocationRef,
+      provider: typeof provider === "string" && provider ? provider : "UNRESOLVED",
+      model: typeof model === "string" && model ? model : "UNRESOLVED",
+      identity: { creator_id: "UNVERIFIED" },
+      authorization: { status: "NOT_ASSERTED_BY_AUDIT_LAYER" },
+      provenance: { source: "DevAssist420 provider adapter boundary", process: `pid:${process.pid}` },
+      result: { invocation_status: "STARTED" },
+      integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+    });
+  }
+
+  recordInvocation({ context, invocationRef = crypto.randomUUID(), provider, model, inputTokens = null, outputTokens = null, costUsdMicrounits = null, status, billingEvidenceRef = null, evidenceRef = null }) {
     const event = {
       schema_version: "ulpa.event/1.1",
       event_type: "PROVIDER_INVOCATION",
       observed_at: new Date().toISOString(),
       event_id: crypto.randomUUID(),
-      invocation_ref: crypto.randomUUID(),
+      invocation_ref: invocationRef,
       question_ref: crypto.randomUUID(),
       session_ref: context?.session_ref || "UNRESOLVED",
       turn_ref: context?.turn_ref || "UNRESOLVED",
@@ -278,12 +296,17 @@ class AuditRuntime {
     const scarState = verifyChain(this.scarPath);
     const ulpaState = verifyChain(this.ulpaPath, "sha256");
     const invocations = readEntries(this.ulpaPath, "sha256");
+    const scarEntries = readEntries(this.scarPath);
+    const recordedRefs = new Set(invocations.map((event) => event.invocation_ref));
+    const pendingRefs = [...new Set(scarEntries.filter((event) => event.event_type === "PROVIDER_INVOCATION_STARTED").map((event) => event.invocation_ref))].filter((ref) => !recordedRefs.has(ref));
     const verified = invocations.filter((event) => event.evidence_status === "VERIFIED" && event.billing_status === "VERIFIED" && Number.isSafeInteger(event.cost_microunits));
-    const unknown = invocations.length - verified.length;
+    const unknown = invocations.length - verified.length + pendingRefs.length;
     const total = verified.reduce((sum, event) => sum + event.cost_microunits, 0);
     return {
       reporting_currency: "USD",
-      invocation_count: invocations.length,
+      invocation_count: invocations.length + pendingRefs.length,
+      completed_invocation_count: invocations.length,
+      pending_invocation_count: pendingRefs.length,
       verified_billing_count: verified.length,
       unverified_or_pending_count: unknown,
       verified_cost_usd_microunits: invocations.length > 0 && unknown === 0 ? total : null,
