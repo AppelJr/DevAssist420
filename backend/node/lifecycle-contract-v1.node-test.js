@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const root = path.resolve(__dirname, "../../..");
+const root = path.resolve(__dirname, "../..");
 const event = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/lifecycle-event-v1.json"), "utf8"));
 const schema = JSON.parse(fs.readFileSync(path.join(root, "schemas/lifecycle-event-v1.schema.json"), "utf8"));
 const required = schema.required;
@@ -25,13 +25,13 @@ function shapeValid(value) {
 
 function canExecute(value) {
   const a = value.authorization;
-  return value.lifecycle_state === "RUNTIME_ALLOWED"
+  return Boolean(value.lifecycle_state === "RUNTIME_ALLOWED"
     && a.decision === "ALLOW"
     && a.authorization_id
     && a.granted_to_identity_id === value.identity.identity_id
     && a.capability_id
     && a.scopes.length > 0
-    && a.expires_at_utc;
+    && a.expires_at_utc);
 }
 
 test("structural fixture conforms to required lifecycle envelope", () => {
