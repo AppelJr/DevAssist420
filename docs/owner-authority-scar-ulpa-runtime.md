@@ -47,7 +47,7 @@ Default storage is under:
 
 `$HOME/Admin/On Device Memory Storage/audit/`
 
-The writer uses restrictive directory/file permissions, append mode, fsync, a per-file lock directory, and a SHA3-512 hash chain. Existing chain corruption refuses further appends. This establishes tamper-evident hash-chain integrity only.
+The writer uses restrictive directory/file permissions, append mode, fsync, and a per-file lock directory. SCAR currently uses a SHA3-512 hash chain; ULPA uses SHA-256 so its ledger envelope is compatible with the existing Python `HashChainLedger`. Existing chain corruption refuses further appends. These are tamper-evident integrity chains, not signer authenticity. SCAR SHA3-512 is not the required BLAKE3 implementation.
 
 Read-only endpoints:
 
