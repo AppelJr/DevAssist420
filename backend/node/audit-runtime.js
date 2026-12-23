@@ -170,6 +170,27 @@ function usdString(microunits) {
   return `$${(microunits / 1_000_000).toFixed(6)} USD`;
 }
 
+function validSessionRef(value) {
+  return typeof value === "string" && value.length >= 16 && value.length <= 128 && /^[A-Za-z0-9_-]+$/.test(value)
+}
+
+function cookieValue(header, name) {
+  if (typeof header !== "string") return null
+  for (const item of header.split(";")) {
+    const index = item.indexOf("=")
+    if (index < 0) continue
+    if (item.slice(0, index).trim() === name) return item.slice(index + 1).trim()
+  }
+  return null
+}
+
+function appendSessionCookie(res, sessionRef, secure) {
+  if (!res || typeof res.setHeader !== "function") return
+  const cookie = `sovereignty_session=${sessionRef}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000${secure ? "; Secure" : ""}`
+  const existing = typeof res.getHeader === "function" ? res.getHeader("Set-Cookie") : null
+  const values = Array.isArray(existing) ? existing : existing ? [existing] : []
+  res.setHeader("Set-Cookie", [...values, cookie])
+}
 class AuditRuntime {
   constructor({
     scarPath = process.env.DEVASSIST_SCAR_PATH || path.join(os.homedir(), "Admin", "On Device Memory Storage", "audit", "devassist-scar.jsonl"),
