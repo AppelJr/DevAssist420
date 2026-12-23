@@ -144,7 +144,8 @@ function appendChain(filePath, payload, algorithm = "sha3-512", prepare = null) 
   try {
     const state = verifyChain(target, algorithm)
     if (!state.valid) throw new Error(`Existing audit chain is invalid: ${state.errors.join("; ")}`)
-    const body = { sequence: state.entries + 1, ...payload, prev_hash: state.head_hash }
+    const prepared = prepare ? prepare(payload, readEntries(target, algorithm)) : payload
+    const body = { sequence: state.entries + 1, ...prepared, prev_hash: state.head_hash }
     assertNoContent(body)
     const entry = { ...body, entry_hash: digest(body, algorithm) }
     const line = Buffer.from(stableJson(entry) + "\n", "utf8")
