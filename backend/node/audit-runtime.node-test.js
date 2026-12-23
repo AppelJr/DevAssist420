@@ -32,6 +32,32 @@ test("every HTTP turn gets durable SCAR start and completion records", (t) => {
   assert.equal(report.turn_reports[0].cost_usd, null);
 });
 
+test("session cookie preserves a stable session enum across HTTP turns", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const runtime = new AuditRuntime({
+    scarPath: path.join(dir, "scar.jsonl"),
+    ulpaPath: path.join(dir, "ulpa.jsonl"),
+  });
+  const headers = {};
+  const response = {
+    getHeader(name) { return headers[name]; },
+    setHeader(name, value) { headers[name] = value; },
+  };
+  const first = runtime.beginTurn({ headers: {}, path: "/api/chat", method: "POST" }, response);
+  const cookieHeader = headers["Set-Cookie"].find((value) => value.startsWith("sovereignty_session="));
+  assert.equal(Boolean(cookieHeader), true);
+  assert.equal(cookieHeader.includes("HttpOnly"), true);
+  assert.equal(cookieHeader.includes("SameSite=Strict"), true);
+  const second = runtime.beginTurn({
+    headers: { cookie: `sovereignty_session=${first.session_ref}` },
+    path: "/api/chat",
+    method: "POST",
+  }, response);
+  assert.equal(second.session_ref, first.session_ref);
+  assert.equal(second.turn_sequence, 2);
+});
+
 test("provider invocation produces one correlated ULPA event and SCAR reference", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
