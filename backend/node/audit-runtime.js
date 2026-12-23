@@ -353,8 +353,91 @@ class AuditRuntime {
     const totalInvocationCount = invocations.length + pendingRefs.length;
     const unknown = totalInvocationCount - verified.length;
     const total = verified.reduce((sum, event) => sum + event.cost_microunits, 0);
+    const turns = new Map();
+    const turnKey = (sessionRef, turnRef) => `${sessionRef}:${turnRef}`;
+    for (const event of scarEntries) {
+      if (!event.session_ref || !event.turn_ref) continue;
+      const key = turnKey(event.session_ref, event.turn_ref);
+      if (!turns.has(key)) {
+        turns.set(key, {
+          session_ref: event.session_ref,
+          turn_ref: event.turn_ref,
+          turn_sequence: event.turn_sequence,
+          started_at: null,
+          completed_at: null,
+          invocation_refs: [],
+          pending_invocation_refs: [],
+          invocations: [],
+        });
+      }
+      const turn = turns.get(key);
+      if (event.event_type === "TURN_STARTED") turn.started_at = event.observed_at;
+      if (event.event_type === "TURN_COMPLETED") turn.completed_at = event.observed_at;
+      if (event.event_type === "PROVIDER_INVOCATION_STARTED" && pendingRefs.includes(event.invocation_ref)) {
+        turn.pending_invocation_refs.push(event.invocation_ref);
+      }
+    }
+    for (const event of invocations) {
+      const key = turnKey(event.session_ref || "UNRESOLVED", event.turn_ref || "UNRESOLVED");
+      if (!turns.has(key)) {
+        turns.set(key, {
+          session_ref: event.session_ref || "UNRESOLVED",
+          turn_ref: event.turn_ref || "UNRESOLVED",
+          turn_sequence: event.turn_sequence,
+          started_at: null,
+          completed_at: null,
+          invocation_refs: [],
+          pending_invocation_refs: [],
+          invocations: [],
+        });
+      }
+      const turn = turns.get(key);
+      turn.invocation_refs.push(event.invocation_ref);
+      turn.invocations.push({
+        invocation_ref: event.invocation_ref,
+        provider: event.provider,
+        model: event.model,
+        invocation_status: event.invocation_status,
+        evidence_status: event.evidence_status,
+        billing_status: event.billing_status,
+        cost_usd: event.billing_status === "VERIFIED" && Number.isSafeInteger(event.cost_microunits)
+          ? usdString(event.cost_microunits) : null,
+      });
+    }
+    const turnReports = [...turns.values()].map((turn) => {
+      const hasPending = turn.pending_invocation_refs.length > 0;
+      const hasInvocation = turn.invocations.length > 0;
+      const allVerified = hasInvocation && !hasPending && turn.invocations.every((item) =>
+        item.invocation_status === "PASS" && item.evidence_status === "VERIFIED" && item.billing_status === "VERIFIED" && item.cost_usd !== null
+      );
+      const failed = turn.invocations.some((item) => item.invocation_status === "FAIL");
+      const quarantined = turn.invocations.some((item) => item.invocation_status === "QUARANTINE");
+      const status = !turn.completed_at ? "INCOMPLETE"
+        : hasPending ? "PENDING"
+        : !hasInvocation ? "NOT_APPLICABLE"
+        : failed ? "FAIL"
+        : quarantined ? "QUARANTINE"
+        : allVerified ? "VERIFIED" : "UNVERIFIABLE";
+      const turnCost = allVerified
+        ? turn.invocations.reduce((sum, item) => sum + Number(item.cost_usd), 0)
+        : null;
+      return {
+        ...turn,
+        invocation_count: turn.invocations.length + turn.pending_invocation_refs.length,
+        billing_status: !hasInvocation && !hasPending ? "NOT_APPLICABLE"
+          : hasPending ? "PENDING"
+          : allVerified ? "VERIFIED" : "UNVERIFIABLE",
+        cost_usd: turnCost === null ? null : turnCost.toFixed(6),
+        status,
+      };
+    }).sort((a, b) => String(a.session_ref).localeCompare(String(b.session_ref))
+      || (a.turn_sequence || 0) - (b.turn_sequence || 0));
+    const sessionCount = new Set(turnReports.map((turn) => turn.session_ref)).size;
     return {
       reporting_currency: "USD",
+      turn_count: turnReports.length,
+      session_count: sessionCount,
+      turn_reports: turnReports,
       invocation_count: totalInvocationCount,
       completed_invocation_count: invocations.length,
       pending_invocation_count: pendingRefs.length,
