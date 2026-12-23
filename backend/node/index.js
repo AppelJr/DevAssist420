@@ -7,6 +7,7 @@ const winston = require("winston")
 const { LocalStateStore } = require("./state-store")
 const { createShortcutRoute } = require("./local-control-plane")
 const { createInferenceProvider } = require("./inference-provider")
+const { AuditRuntime } = require("./audit-runtime")
 
 const app = express()
 const HOST = process.env.HOST || "127.0.0.1"
@@ -18,12 +19,48 @@ if (!LOOPBACK_HOSTS.has(HOST) && !(HOST === "0.0.0.0" && containerBindAllowed)) 
 const PORT = Number(process.env.PORT || process.env.BRIDGE_PORT) || 9897
 const stateStore = new LocalStateStore()
 const infer = createInferenceProvider()
+const auditRuntime = new AuditRuntime()
+
+async function auditedInfer(auditContext, options) {
+  let output
+  let failure = null
+  try { output = await infer(options) } catch (error) { failure = error }
+  try {
+    const recorded = auditRuntime.recordInvocation({
+      context: auditContext,
+      provider: "local-inference-adapter",
+      model: options.modelId || stateStore.selectedModel.id,
+      status: failure ? "FAIL" : "PASS",
+      evidenceStatus: "UNVERIFIABLE",
+    })
+    if (auditContext) {
+      auditContext.ulpa_status = "RECORDED_UNVERIFIABLE"
+      auditContext.invocation_ref = recorded.ulpa.invocation_ref
+    }
+  } catch (auditError) {
+    if (auditContext) auditContext.ulpa_status = "WRITE_FAILED"
+    logger.error("ULPA invocation append failed", { code: auditError.code || "ULPA_WRITE_FAILED" })
+  }
+  if (failure) throw failure
+  return output
+}
 const rateLimitWindowMs = 15 * 60 * 1000
 const rateLimitMax = Number(process.env.DEVASSIST_RATE_LIMIT_MAX || 100)
 
 app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], scriptSrc: ["'self'"], imgSrc: ["'self'", "data:", "https:"] } } }))
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://127.0.0.1:9898,http://localhost:9898").split(",").map((origin) => origin.trim()).filter(Boolean)
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)), credentials: true, optionsSuccessStatus: 200 }))
+app.use((req, res, next) => {
+  req.auditContext = auditRuntime.beginTurn(req)
+  res.setHeader("X-SCAR-Start-Status", req.auditContext.scar_start ? "RECORDED" : "WRITE_FAILED")
+  res.on("finish", () => {
+    const result = auditRuntime.completeTurn(req.auditContext, req, res)
+    if (!result || result.recorded === false) {
+      console.error("SCAR turn completion append failed", { requestId: req.auditContext.request_id })
+    }
+  })
+  next()
+})
 app.use("/api/", rateLimit({ windowMs: rateLimitWindowMs, max: rateLimitMax, standardHeaders: true, legacyHeaders: false, handler: (req, res) => { stateStore.recordUsage({ rateLimited: true }); res.status(429).json({ error: "Rate limit exceeded", retryAfterSeconds: Math.ceil(rateLimitWindowMs / 1000) }) } }))
 app.use(express.json({ limit: "10mb" }))
 app.use(express.urlencoded({ extended: true, limit: "10mb" }))
@@ -58,7 +95,7 @@ async function handleChat(req, res) {
   const boundedMaxTokens = Number(requestedMaxTokens ?? stateStore.state.maxTokens)
 
   try {
-    const responseText = await infer({
+    const responseText = await auditedInfer(req.auditContext, {
       messages: normalizedMessages,
       maxTokens: boundedMaxTokens,
       modelId,
@@ -77,6 +114,7 @@ async function handleChat(req, res) {
       network_accessed: true,
       external_network_accessed: false,
       network_scope: "loopback",
+      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION" },
     })
   } catch (error) {
     const unavailable = error.statusCode === 503
@@ -109,7 +147,19 @@ app.get(["/api/v1/memory", "/api/memory"], handleMemoryList)
 app.post(["/api/v1/memory", "/api/memory"], handleMemoryCreate)
 app.delete(["/api/v1/memory/:id", "/api/memory/:id"], handleMemoryDelete)
 app.post(["/api/v1/chat", "/api/chat"], validateChatInput, handleChat)
-app.post("/api/v1/shortcut/route", createShortcutRoute({ executeInference: ({ text, modelId, maxTokens }) => infer({ messages: [{ role: "user", content: text }], maxTokens, modelId, context: { source: "shortcut" } }), stateStore, logger }))
+app.post("/api/v1/shortcut/route", createShortcutRoute({ executeInference: ({ text, modelId, maxTokens, auditContext }) => auditedInfer(auditContext, { messages: [{ role: "user", content: text }], maxTokens, modelId, context: { source: "shortcut" } }), stateStore, logger, auditRuntime }))
+app.get("/api/audit/report", (req, res) => {
+  try { res.json(auditRuntime.report()) }
+  catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
+})
+app.get("/api/audit/scar", (req, res) => {
+  try { res.json({ entries: auditRuntime.scarEntries(), verification: require("./audit-runtime").verifyChain(auditRuntime.scarPath) }) }
+  catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
+})
+app.get("/api/audit/ulpa", (req, res) => {
+  try { res.json({ entries: auditRuntime.ulpaEntries(), verification: require("./audit-runtime").verifyChain(auditRuntime.ulpaPath), reporting_currency: "USD" }) }
+  catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
+})
 app.use((error, req, res, _next) => { logger.error("Unhandled error", { error: error.message, stack: error.stack }); res.status(500).json({ error: "Internal server error" }) })
 app.use("*", (req, res) => res.status(404).json({ error: "Not found" }))
 if (require.main === module) app.listen(PORT, HOST, () => console.log(`DevAssist API server running on ${HOST}:${PORT}`))
