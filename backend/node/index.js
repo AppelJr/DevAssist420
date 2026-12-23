@@ -159,7 +159,7 @@ app.get("/api/audit/scar", (req, res) => {
   catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
 })
 app.get("/api/audit/ulpa", (req, res) => {
-  try { res.json({ entries: auditRuntime.ulpaEntries(), verification: require("./audit-runtime").verifyChain(auditRuntime.ulpaPath), reporting_currency: "USD" }) }
+  try { res.json({ entries: auditRuntime.ulpaEntries(), verification: require("./audit-runtime").verifyChain(auditRuntime.ulpaPath, "sha256"), reporting_currency: "USD" }) }
   catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
 })
 app.use((error, req, res, _next) => { logger.error("Unhandled error", { error: error.message, stack: error.stack }); res.status(500).json({ error: "Internal server error" }) })
