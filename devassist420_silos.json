@@ -1,0 +1,130 @@
+{
+  "version": "1.2.0",
+  "updated": "2026-12-20",
+  "principle": "Live status is owner policy, not hardcoded. Toggle Allow/Block in Settings. Fail-closed for unknown providers. mTLS/Keycloak/FedRAMP auth unchanged.",
+  "policy_storage": "localStorage:sgk_provider_policy_v1",
+  "default_allow": [
+    "xAI",
+    "Local",
+    "OpenAI",
+    "Anthropic",
+    "Custom"
+  ],
+  "default_block": [
+    "Google",
+    "Meta",
+    "Mistral",
+    "Cohere",
+    "Perplexity",
+    "Together",
+    "Fireworks",
+    "Groq",
+    "AWS",
+    "Azure",
+    "Vercel"
+  ],
+  "tunables": {
+    "retry_limit": 2,
+    "lane_timeout": 60,
+    "watcher_interval": 30
+  },
+  "silos": [
+    {
+      "id": "SILO-XAI",
+      "provider": "xAI / Grok",
+      "status": "ALLOW",
+      "live_traffic": "Yes (preferred)"
+    },
+    {
+      "id": "SILO-LOCAL",
+      "provider": "On-device / Local bridge",
+      "status": "ALLOW",
+      "live_traffic": "Yes (9897/9898/9899 only)"
+    },
+    {
+      "id": "SILO-CUSTOM",
+      "provider": "Owner-registered models",
+      "status": "ALLOW",
+      "live_traffic": "Opt-in"
+    },
+    {
+      "id": "SILO-OPENAI",
+      "provider": "OpenAI / GPT",
+      "status": "ALLOW",
+      "live_traffic": "Yes"
+    },
+    {
+      "id": "SILO-ANTHROPIC",
+      "provider": "Anthropic / Claude",
+      "status": "ALLOW",
+      "live_traffic": "Yes"
+    },
+    {
+      "id": "SILO-GOOGLE",
+      "provider": "Google / Gemini",
+      "status": "BLOCK",
+      "live_traffic": "No"
+    },
+    {
+      "id": "SILO-META",
+      "provider": "Meta / Llama",
+      "status": "BLOCK",
+      "live_traffic": "No"
+    },
+    {
+      "id": "SILO-MISTRAL",
+      "provider": "Mistral",
+      "status": "BLOCK",
+      "live_traffic": "No"
+    },
+    {
+      "id": "SILO-COHERE",
+      "provider": "Cohere",
+      "status": "BLOCK",
+      "live_traffic": "No"
+    },
+    {
+      "id": "SILO-PERPLEXITY",
+      "provider": "Perplexity",
+      "status": "BLOCK",
+      "live_traffic": "No"
+    },
+    {
+      "id": "SILO-TOGETHER",
+      "provider": "Together",
+      "status": "BLOCK",
+      "live_traffic": "No"
+    },
+    {
+      "id": "SILO-FIREWORKS",
+      "provider": "Fireworks",
+      "status": "BLOCK",
+      "live_traffic": "No"
+    },
+    {
+      "id": "SILO-GROQ",
+      "provider": "Groq",
+      "status": "BLOCK",
+      "live_traffic": "No"
+    },
+    {
+      "id": "SILO-AWS",
+      "provider": "AWS",
+      "status": "BLOCK",
+      "live_traffic": "No"
+    },
+    {
+      "id": "SILO-AZURE",
+      "provider": "Azure",
+      "status": "BLOCK",
+      "live_traffic": "No"
+    },
+    {
+      "id": "SILO-VERCEL",
+      "provider": "Vercel",
+      "status": "BLOCK",
+      "live_traffic": "No"
+    }
+  ],
+  "note": "Defaults are starting state only. Owner can reinstate or block any listed provider at any time via Settings → Provider Access Policy. OpenAI and Anthropic are ALLOWED in this version to resolve the previous contradiction with COLLABORATION.md."
+}
