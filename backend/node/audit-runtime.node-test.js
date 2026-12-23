@@ -1,0 +1,111 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+const { AuditRuntime, verifyChain } = require("./audit-runtime");
+
+test("every HTTP turn gets durable SCAR start and completion records", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const runtime = new AuditRuntime({
+    scarPath: path.join(dir, "scar.jsonl"),
+    ulpaPath: path.join(dir, "ulpa.jsonl"),
+  });
+  const req = { headers: { "x-sovereignty-session": "session-ref-000000000001" }, path: "/api/chat", method: "POST" };
+  const context = runtime.beginTurn(req);
+  const result = runtime.completeTurn(context, req, { statusCode: 200 });
+  assert.equal(Boolean(context.scar_start), true);
+  assert.equal(Boolean(result.entry_hash), true);
+  assert.equal(verifyChain(runtime.scarPath).valid, true);
+  const entries = runtime.scarEntries();
+  assert.deepEqual(entries.map((entry) => entry.event_type), ["TURN_STARTED", "TURN_COMPLETED"]);
+  assert.equal(entries[0].session_ref, entries[1].session_ref);
+  assert.equal(entries[0].turn_ref, entries[1].turn_ref);
+  assert.equal(entries[0].turn_sequence, 1);
+});
+
+test("provider invocation produces one correlated ULPA event and SCAR reference", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const runtime = new AuditRuntime({
+    scarPath: path.join(dir, "scar.jsonl"),
+    ulpaPath: path.join(dir, "ulpa.jsonl"),
+  });
+  const req = { headers: { "x-sovereignty-session": "session-ref-000000000002" }, path: "/api/chat", method: "POST" };
+  const context = runtime.beginTurn(req);
+  const recorded = runtime.recordInvocation({
+    context, provider: "local-inference-adapter", model: "local-text", status: "PASS",
+  });
+  assert.equal(recorded.ulpa.event_type, "PROVIDER_INVOCATION");
+  assert.equal(recorded.ulpa.session_ref, context.session_ref);
+  assert.equal(recorded.ulpa.turn_ref, context.turn_ref);
+  assert.equal(recorded.ulpa.turn_sequence, context.turn_sequence);
+  assert.equal(recorded.ulpa.evidence_status, "UNVERIFIABLE");
+  assert.equal(recorded.ulpa.billing_status, "UNVERIFIABLE");
+  assert.equal(recorded.ulpa.currency, "USD");
+  assert.equal(recorded.ulpa.cost_microunits, null);
+  assert.equal(runtime.ulpaEntries().length, 1);
+  assert.equal(verifyChain(runtime.ulpaPath, "sha256").valid, true);
+  assert.equal(runtime.scarEntries().some((entry) => entry.event_type === "ULPA_INVOCATION_RECORDED"), true);
+});
+
+test("USD report never converts unknown billing to zero", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const runtime = new AuditRuntime({
+    scarPath: path.join(dir, "scar.jsonl"),
+    ulpaPath: path.join(dir, "ulpa.jsonl"),
+  });
+  const req = { headers: {}, path: "/api/chat", method: "POST" };
+  const context = runtime.beginTurn(req);
+  runtime.recordInvocation({ context, provider: "local-inference-adapter", model: "local-text", status: "PASS" });
+  const report = runtime.report();
+  assert.equal(report.reporting_currency, "USD");
+  assert.equal(report.total_cost_status, "INCOMPLETE");
+  assert.equal(report.verified_cost_usd, null);
+  assert.equal(report.known_verified_subtotal_usd, null);
+  assert.equal(report.unverified_or_pending_count, 1);
+});
+
+test("turn sequence continues after runtime restart", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const scarPath = path.join(dir, "scar.jsonl");
+  const ulpaPath = path.join(dir, "ulpa.jsonl");
+  const first = new AuditRuntime({ scarPath, ulpaPath });
+  const req = { headers: { "x-sovereignty-session": "session-ref-000000000003" }, path: "/api/chat", method: "POST" };
+  assert.equal(first.beginTurn(req).turn_sequence, 1);
+  const second = new AuditRuntime({ scarPath, ulpaPath });
+  assert.equal(second.beginTurn(req).turn_sequence, 2);
+});
+
+test("empty ledger is not reported as verified zero-cost usage", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const runtime = new AuditRuntime({
+    scarPath: path.join(dir, "scar.jsonl"),
+    ulpaPath: path.join(dir, "ulpa.jsonl"),
+  });
+  const report = runtime.report();
+  assert.equal(report.invocation_count, 0);
+  assert.equal(report.total_cost_status, "NOT_APPLICABLE");
+  assert.equal(report.verified_cost_usd, null);
+});
+
+test("tampered SCAR entry is detected", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const scarPath = path.join(dir, "scar.jsonl");
+  const runtime = new AuditRuntime({ scarPath, ulpaPath: path.join(dir, "ulpa.jsonl") });
+  const req = { headers: {}, path: "/api/chat", method: "POST" };
+  runtime.beginTurn(req);
+  const lines = fs.readFileSync(scarPath, "utf8").trim().split("\n");
+  const entry = JSON.parse(lines[0]);
+  entry.result = "TAMPERED";
+  lines[0] = JSON.stringify(entry);
+  fs.writeFileSync(scarPath, lines.join("\n") + "\n");
+  assert.equal(verifyChain(scarPath).valid, false);
+});
