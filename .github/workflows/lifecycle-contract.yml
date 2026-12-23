@@ -28,7 +28,7 @@ jobs:
           : "${GITHUB_SHA:?GITHUB_SHA is required}"
           git init "$GITHUB_WORKSPACE"
           git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git -C "$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git -C "$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$GITHUB_REF" "$GITHUB_SHA"
           git -C "$GITHUB_WORKSPACE" checkout --detach "$GITHUB_SHA"
       - name: Verify Node.js
         run: node --version
