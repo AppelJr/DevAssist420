@@ -1,0 +1,267 @@
+"use strict";
+
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const GENESIS = "0".repeat(128);
+const SENSITIVE_KEYS = new Set([
+  "prompt", "completion", "response", "request", "messages", "message",
+  "content", "embedding", "payload", "raw_payload", "api_key", "token",
+  "secret", "authorization_header", "credential",
+]);
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const key of Object.keys(value).sort()) out[key] = canonical(value[key]);
+    return out;
+  }
+  return value;
+}
+
+function stableJson(value) {
+  return JSON.stringify(canonical(value));
+}
+
+function digest(value) {
+  return crypto.createHash("sha3-512").update(stableJson(value), "utf8").digest("hex");
+}
+
+function assertNoContent(value, pathName = "event") {
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value)) {
+    if (SENSITIVE_KEYS.has(key.toLowerCase())) {
+      throw new Error(`Sensitive field prohibited in audit record: ${pathName}.${key}`);
+    }
+    if (child && typeof child === "object") assertNoContent(child, `${pathName}.${key}`);
+  }
+}
+
+function safeFile(filePath) {
+  const resolved = path.resolve(filePath);
+  fs.mkdirSync(path.dirname(resolved), { recursive: true, mode: 0o700 });
+  try {
+    const stat = fs.lstatSync(resolved);
+    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Audit target must be a regular non-symlink file");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  return resolved;
+}
+
+function verifyChain(filePath) {
+  if (!fs.existsSync(filePath)) return { valid: true, entries: 0, head_hash: GENESIS, errors: [] };
+  let previous = GENESIS;
+  let entries = 0;
+  const errors = [];
+  const raw = fs.readFileSync(filePath, "utf8");
+  const lines = raw.split("\n");
+  if (lines.length && lines[lines.length - 1] !== "") {
+    errors.push("incomplete trailing record");
+    return { valid: false, entries, head_hash: previous, errors };
+  }
+  for (let index = 0; index < lines.length - 1; index += 1) {
+    let entry;
+    try { entry = JSON.parse(lines[index]); } catch { errors.push(`line ${index + 1}: invalid JSON`); break; }
+    const { entry_hash: actual, ...body } = entry;
+    if (body.prev_hash !== previous || actual !== digest(body)) {
+      errors.push(`line ${index + 1}: hash-chain mismatch`);
+      break;
+    }
+    previous = actual;
+    entries += 1;
+  }
+  return { valid: errors.length === 0, entries, head_hash: previous, errors };
+}
+
+function appendChain(filePath, payload) {
+  const target = safeFile(filePath);
+  const lockPath = `${target}.lock`;
+  fs.mkdirSync(lockPath, { mode: 0o700 });
+  try {
+    const state = verifyChain(target);
+    if (!state.valid) throw new Error(`Existing audit chain is invalid: ${state.errors.join("; ")}`);
+    const body = { sequence: state.entries + 1, ...payload, prev_hash: state.head_hash };
+    assertNoContent(body);
+    const entry = { ...body, entry_hash: digest(body) };
+    const line = Buffer.from(stableJson(entry) + "\n", "utf8");
+    const noFollow = fs.constants.O_NOFOLLOW || 0;
+    const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600);
+    try {
+      const written = fs.writeSync(fd, line);
+      if (written !== line.length) throw new Error("Short audit ledger write");
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return entry;
+  } finally {
+    fs.rmdirSync(lockPath);
+  }
+}
+
+function readEntries(filePath) {
+  if (!fs.existsSync(filePath)) return [];
+  const state = verifyChain(filePath);
+  if (!state.valid) throw new Error(`Audit chain verification failed: ${state.errors.join("; ")}`);
+  return fs.readFileSync(filePath, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+}
+
+function usdString(microunits) {
+  if (!Number.isSafeInteger(microunits)) return null;
+  return `$${(microunits / 1_000_000).toFixed(6)} USD`;
+}
+
+class AuditRuntime {
+  constructor({
+    scarPath = process.env.DEVASSIST_SCAR_PATH || path.join(os.homedir(), "Admin", "On Device Memory Storage", "audit", "devassist-scar.jsonl"),
+    ulpaPath = process.env.DEVASSIST_ULPA_PATH || path.join(os.homedir(), "Admin", "On Device Memory Storage", "audit", "ulpa-invocations.jsonl"),
+  } = {}) {
+    this.scarPath = safeFile(scarPath);
+    this.ulpaPath = safeFile(ulpaPath);
+    this.sessionSequences = new Map();
+  }
+
+  beginTurn(req) {
+    const supplied = req.headers?.["x-sovereignty-session"];
+    const sessionRef = typeof supplied === "string" && /^[A-Za-z0-9._:-]{16,128}$/.test(supplied)
+      ? supplied
+      : crypto.randomUUID();
+    const sequence = (this.sessionSequences.get(sessionRef) || 0) + 1;
+    this.sessionSequences.set(sessionRef, sequence);
+    const context = {
+      session_ref: sessionRef,
+      turn_ref: crypto.randomUUID(),
+      turn_sequence: sequence,
+      request_id: crypto.randomUUID(),
+      started_at: new Date().toISOString(),
+    };
+    try {
+      context.scar_start = appendChain(this.scarPath, {
+        event_type: "TURN_STARTED",
+        observed_at: context.started_at,
+        session_ref: context.session_ref,
+        turn_ref: context.turn_ref,
+        turn_sequence: context.turn_sequence,
+        request_id: context.request_id,
+        who: "UNVERIFIED_REQUEST_PRINCIPAL",
+        what: "HTTP_IO_TURN_STARTED",
+        where: req.path || req.url || "unknown",
+        why: "session evidence capture",
+        how: req.method || "unknown",
+        authorization: "NOT_ASSERTED_BY_AUDIT_LAYER",
+        memory_loaded: "UNVERIFIED",
+        network_accessed: false,
+        files_changed: [],
+        result: "STARTED",
+        identity: { creator_id: "UNVERIFIED" },
+        provenance: { source: "DevAssist420 HTTP middleware", process: `pid:${process.pid}` },
+        integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      });
+    } catch (error) {
+      context.scar_start_error = error.message;
+    }
+    return context;
+  }
+
+  completeTurn(context, req, res) {
+    try {
+      return appendChain(this.scarPath, {
+        event_type: "TURN_COMPLETED",
+        observed_at: new Date().toISOString(),
+        session_ref: context.session_ref,
+        turn_ref: context.turn_ref,
+        turn_sequence: context.turn_sequence,
+        request_id: context.request_id,
+        who: "UNVERIFIED_REQUEST_PRINCIPAL",
+        what: "HTTP_IO_TURN_COMPLETED",
+        where: req.path || req.url || "unknown",
+        why: "session evidence capture",
+        how: req.method || "unknown",
+        authorization: "NOT_ASSERTED_BY_AUDIT_LAYER",
+        memory_loaded: "UNVERIFIED",
+        network_accessed: Boolean(req.socket && !req.socket.remoteAddress?.startsWith("127.")),
+        files_changed: [],
+        result: { http_status: res.statusCode, scar_start_recorded: Boolean(context.scar_start) },
+        identity: { creator_id: "UNVERIFIED" },
+        provenance: { source: "DevAssist420 HTTP middleware", process: `pid:${process.pid}` },
+        integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      });
+    } catch (error) {
+      return { recorded: false, error: error.message };
+    }
+  }
+
+  recordInvocation({ context, provider, model, inputTokens = null, outputTokens = null, costUsdMicrounits = null, status, evidenceStatus = "UNVERIFIABLE", billingEvidenceRef = null }) {
+    const event = {
+      schema_version: "ulpa.event/1.1",
+      event_type: "PROVIDER_INVOCATION",
+      observed_at: new Date().toISOString(),
+      event_id: crypto.randomUUID(),
+      invocation_ref: crypto.randomUUID(),
+      question_ref: crypto.randomUUID(),
+      session_ref: context?.session_ref || "UNRESOLVED",
+      turn_ref: context?.turn_ref || "UNRESOLVED",
+      turn_sequence: Number.isSafeInteger(context?.turn_sequence) ? context.turn_sequence : null,
+      provider: typeof provider === "string" && provider ? provider : "UNRESOLVED",
+      model: typeof model === "string" && model ? model : "UNRESOLVED",
+      invocation_status: status === "FAIL" ? "FAIL" : "PASS",
+      evidence_status: evidenceStatus,
+      input_tokens: Number.isSafeInteger(inputTokens) && inputTokens >= 0 ? inputTokens : null,
+      output_tokens: Number.isSafeInteger(outputTokens) && outputTokens >= 0 ? outputTokens : null,
+      cost_usd_microunits: Number.isSafeInteger(costUsdMicrounits) && costUsdMicrounits >= 0 ? costUsdMicrounits : null,
+      reporting_currency: "USD",
+      billing_status: Number.isSafeInteger(costUsdMicrounits) ? "PENDING_RECONCILIATION" : "UNVERIFIABLE",
+      billing_evidence_ref: billingEvidenceRef,
+      measurement_source: "DevAssist420 provider adapter boundary",
+      content_retained: false,
+    };
+    const ulpa = appendChain(this.ulpaPath, event);
+    const scar = appendChain(this.scarPath, {
+      event_type: "ULPA_INVOCATION_RECORDED",
+      observed_at: event.observed_at,
+      session_ref: event.session_ref,
+      turn_ref: event.turn_ref,
+      turn_sequence: event.turn_sequence,
+      invocation_ref: event.invocation_ref,
+      ulpa_entry_hash: ulpa.entry_hash,
+      identity: { creator_id: "UNVERIFIED" },
+      authorization: { status: "NOT_ASSERTED_BY_AUDIT_LAYER" },
+      provenance: { source: "DevAssist420 provider adapter boundary", process: `pid:${process.pid}` },
+      result: { invocation_status: event.invocation_status, evidence_status: event.evidence_status, billing_status: event.billing_status },
+      integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+    });
+    return { ulpa, scar };
+  }
+
+  report() {
+    const scarState = verifyChain(this.scarPath);
+    const ulpaState = verifyChain(this.ulpaPath);
+    const invocations = readEntries(this.ulpaPath);
+    const verified = invocations.filter((event) => event.evidence_status === "VERIFIED" && event.billing_status === "VERIFIED" && Number.isSafeInteger(event.cost_usd_microunits));
+    const unknown = invocations.length - verified.length;
+    const total = verified.reduce((sum, event) => sum + event.cost_usd_microunits, 0);
+    return {
+      reporting_currency: "USD",
+      invocation_count: invocations.length,
+      verified_billing_count: verified.length,
+      unverified_or_pending_count: unknown,
+      verified_cost_usd_microunits: unknown === 0 ? total : null,
+      verified_cost_usd: unknown === 0 ? usdString(total) : null,
+      known_verified_subtotal_usd: usdString(total),
+      total_cost_status: unknown === 0 ? "VERIFIED" : "INCOMPLETE",
+      scar: scarState,
+      ulpa: ulpaState,
+      signature_status: "NOT_CONFIGURED",
+      note: "Hash-chain integrity is not signer authenticity. Unknown billing is never reported as zero.",
+    };
+  }
+
+  scarEntries() { return readEntries(this.scarPath); }
+  ulpaEntries() { return readEntries(this.ulpaPath); }
+}
+
+module.exports = { AuditRuntime, appendChain, verifyChain, readEntries, usdString };
