@@ -25,6 +25,11 @@ test("every HTTP turn gets durable SCAR start and completion records", (t) => {
   assert.equal(entries[0].session_ref, entries[1].session_ref);
   assert.equal(entries[0].turn_ref, entries[1].turn_ref);
   assert.equal(entries[0].turn_sequence, 1);
+  const report = runtime.report();
+  assert.equal(report.turn_count, 1);
+  assert.equal(report.turn_reports[0].session_ref, context.session_ref);
+  assert.equal(report.turn_reports[0].status, "NOT_APPLICABLE");
+  assert.equal(report.turn_reports[0].cost_usd, null);
 });
 
 test("provider invocation produces one correlated ULPA event and SCAR reference", (t) => {
@@ -52,6 +57,12 @@ test("provider invocation produces one correlated ULPA event and SCAR reference"
   assert.equal(runtime.ulpaEntries().length, 1);
   assert.equal(verifyChain(runtime.ulpaPath, "sha256").valid, true);
   assert.equal(runtime.scarEntries().some((entry) => entry.event_type === "ULPA_INVOCATION_RECORDED"), true);
+  runtime.completeTurn(context, req, { statusCode: 200 });
+  const turn = runtime.report().turn_reports.find((item) => item.turn_ref === context.turn_ref);
+  assert.equal(turn.status, "UNVERIFIABLE");
+  assert.equal(turn.invocation_count, 1);
+  assert.equal(turn.billing_status, "UNVERIFIABLE");
+  assert.equal(turn.cost_usd, null);
 });
 
 test("USD report never converts unknown billing to zero", (t) => {
@@ -64,11 +75,14 @@ test("USD report never converts unknown billing to zero", (t) => {
   const req = { headers: {}, path: "/api/chat", method: "POST" };
   const context = runtime.beginTurn(req);
   runtime.recordInvocation({ context, provider: "local-inference-adapter", model: "local-text", status: "PASS" });
+  runtime.completeTurn(context, req, { statusCode: 200 });
   const report = runtime.report();
   assert.equal(report.reporting_currency, "USD");
   assert.equal(report.total_cost_status, "INCOMPLETE");
   assert.equal(report.verified_cost_usd, null);
   assert.equal(report.known_verified_subtotal_usd, null);
+  assert.equal(report.turn_reports[0].status, "UNVERIFIABLE");
+  assert.equal(report.turn_reports[0].cost_usd, null);
   assert.equal(report.unverified_or_pending_count, 1);
 });
 
