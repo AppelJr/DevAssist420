@@ -130,7 +130,8 @@ class AuditRuntime {
     const sessionRef = typeof supplied === "string" && /^[A-Za-z0-9._:-]{16,128}$/.test(supplied)
       ? supplied
       : crypto.randomUUID();
-    const sequence = (this.sessionSequences.get(sessionRef) || 0) + 1;
+    const priorSequence = this.sessionSequences.has(sessionRef) ? this.sessionSequences.get(sessionRef) : this.latestSequence(sessionRef);
+    const sequence = priorSequence + 1;
     this.sessionSequences.set(sessionRef, sequence);
     const context = {
       session_ref: sessionRef,
@@ -165,6 +166,16 @@ class AuditRuntime {
       context.scar_start_error = error.message;
     }
     return context;
+  }
+
+  latestSequence(sessionRef) {
+    try {
+      return this.scarEntries()
+        .filter((entry) => entry.session_ref === sessionRef && Number.isSafeInteger(entry.turn_sequence))
+        .reduce((max, entry) => Math.max(max, entry.turn_sequence), 0);
+    } catch {
+      return 0;
+    }
   }
 
   completeTurn(context, req, res) {
@@ -215,7 +226,7 @@ class AuditRuntime {
     });
   }
 
-  recordInvocation({ context, provider, model, inputTokens = null, outputTokens = null, costUsdMicrounits = null, status, evidenceStatus = "UNVERIFIABLE", billingEvidenceRef = null }) {
+  recordInvocation({ context, provider, model, inputTokens = null, outputTokens = null, costUsdMicrounits = null, status, evidenceStatus = "UNVERIFIABLE", billingEvidenceRef = null, evidenceRef = null }) {
     const event = {
       schema_version: "ulpa.event/1.1",
       event_type: "PROVIDER_INVOCATION",
@@ -230,14 +241,14 @@ class AuditRuntime {
       model: typeof model === "string" && model ? model : "UNRESOLVED",
       invocation_status: status === "FAIL" ? "FAIL" : "PASS",
       evidence_status: evidenceStatus,
-      input_tokens: Number.isSafeInteger(inputTokens) && inputTokens >= 0 ? inputTokens : null,
-      output_tokens: Number.isSafeInteger(outputTokens) && outputTokens >= 0 ? outputTokens : null,
-      cost_microunits: Number.isSafeInteger(costUsdMicrounits) && costUsdMicrounits >= 0 ? costUsdMicrounits : null,
+      input_tokens: evidenceRef && Number.isSafeInteger(inputTokens) && inputTokens >= 0 ? inputTokens : null,
+      output_tokens: evidenceRef && Number.isSafeInteger(outputTokens) && outputTokens >= 0 ? outputTokens : null,
+      cost_microunits: billingEvidenceRef && Number.isSafeInteger(costUsdMicrounits) && costUsdMicrounits >= 0 ? costUsdMicrounits : null,
       currency: "USD",
-      billing_status: Number.isSafeInteger(costUsdMicrounits) ? "PENDING_RECONCILIATION" : "UNVERIFIABLE",
-      billing_evidence_kind: Number.isSafeInteger(costUsdMicrounits) ? "PROVIDER_BILLING_EXPORT" : null,
-      billing_evidence_ref: billingEvidenceRef,
-      evidence_ref: null,
+      billing_status: billingEvidenceRef && Number.isSafeInteger(costUsdMicrounits) ? "PENDING" : "UNVERIFIABLE",
+      billing_evidence_kind: billingEvidenceRef && Number.isSafeInteger(costUsdMicrounits) ? "PROVIDER_BILLING_EXPORT" : null,
+      billing_evidence_ref: billingEvidenceRef && Number.isSafeInteger(costUsdMicrounits) ? billingEvidenceRef : null,
+      evidence_ref: evidenceRef,
       measurement_source: "DevAssist420 provider adapter boundary",
     };
     const ulpa = appendChain(this.ulpaPath, event);
@@ -272,7 +283,7 @@ class AuditRuntime {
       unverified_or_pending_count: unknown,
       verified_cost_usd_microunits: unknown === 0 ? total : null,
       verified_cost_usd: unknown === 0 ? usdString(total) : null,
-      known_verified_subtotal_usd: usdString(total),
+      known_verified_subtotal_usd: verified.length ? usdString(total) : null,
       total_cost_status: unknown === 0 ? "VERIFIED" : "INCOMPLETE",
       scar: scarState,
       ulpa: ulpaState,
