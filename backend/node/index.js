@@ -21,6 +21,18 @@ const stateStore = new LocalStateStore()
 const infer = createInferenceProvider()
 const auditRuntime = new AuditRuntime()
 
+app.use((req, res, next) => {
+  req.auditContext = auditRuntime.beginTurn(req)
+  res.setHeader("X-SCAR-Start-Status", req.auditContext.scar_start ? "RECORDED" : "WRITE_FAILED")
+  res.on("finish", () => {
+    const result = auditRuntime.completeTurn(req.auditContext, req, res)
+    if (!result || result.recorded === false) {
+      console.error("SCAR turn completion append failed", { requestId: req.auditContext.request_id })
+    }
+  })
+  next()
+})
+
 async function auditedInfer(auditContext, options) {
   let output
   let failure = null
@@ -50,17 +62,6 @@ const rateLimitMax = Number(process.env.DEVASSIST_RATE_LIMIT_MAX || 100)
 app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], scriptSrc: ["'self'"], imgSrc: ["'self'", "data:", "https:"] } } }))
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://127.0.0.1:9898,http://localhost:9898").split(",").map((origin) => origin.trim()).filter(Boolean)
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)), credentials: true, optionsSuccessStatus: 200 }))
-app.use((req, res, next) => {
-  req.auditContext = auditRuntime.beginTurn(req)
-  res.setHeader("X-SCAR-Start-Status", req.auditContext.scar_start ? "RECORDED" : "WRITE_FAILED")
-  res.on("finish", () => {
-    const result = auditRuntime.completeTurn(req.auditContext, req, res)
-    if (!result || result.recorded === false) {
-      console.error("SCAR turn completion append failed", { requestId: req.auditContext.request_id })
-    }
-  })
-  next()
-})
 app.use("/api/", rateLimit({ windowMs: rateLimitWindowMs, max: rateLimitMax, standardHeaders: true, legacyHeaders: false, handler: (req, res) => { stateStore.recordUsage({ rateLimited: true }); res.status(429).json({ error: "Rate limit exceeded", retryAfterSeconds: Math.ceil(rateLimitWindowMs / 1000) }) } }))
 app.use(express.json({ limit: "10mb" }))
 app.use(express.urlencoded({ extended: true, limit: "10mb" }))
