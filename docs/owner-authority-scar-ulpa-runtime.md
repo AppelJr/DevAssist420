@@ -31,9 +31,9 @@ The HTTP middleware is installed before CORS, rate limiting, and body parsing. I
 
 ## Session and turn identifiers
 
-- The client should send a stable opaque `X-Sovereignty-Session` value for every request in the same session.
+- The client may send a stable opaque `X-Sovereignty-Session` value for every request in the same session.
 - A trusted Express `req.sessionID` or `req.session.id` takes precedence when present.
-- If neither exists, the middleware generates a new session UUID for that request. Those requests are individually auditable but cannot be grouped into a multi-turn session.
+- If neither exists, the middleware creates a session UUID and returns it in an HTTP-only, SameSite=Strict `sovereignty_session` cookie so subsequent same-origin requests retain the same session enumeration.
 - Turn sequence is recovered from the existing SCAR chain when the process restarts.
 - These identifiers are correlation metadata only. They are not identity credentials and do not grant authorization.
 
