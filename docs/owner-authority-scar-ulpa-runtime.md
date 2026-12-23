@@ -52,11 +52,11 @@ The writer uses restrictive directory/file permissions, append mode, fsync, and 
 
 Read-only endpoints:
 
-- `GET /api/audit/report`
+- `GET /api/audit/report` (includes a per-session/per-turn report with `VERIFIED`, `UNVERIFIABLE`, `PENDING`, `INCOMPLETE`, `NOT_APPLICABLE`, `FAIL`, or `QUARANTINE` status)
 - `GET /api/audit/scar`
 - `GET /api/audit/ulpa`
 
-The report uses USD as the reporting currency. Missing usage or billing remains null and UNVERIFIABLE; it is never converted to zero. A verified total is emitted only when every invocation in the report has verified invocation and billing evidence.
+The report uses USD as the reporting currency and enumerates every observed HTTP turn. Turns without a provider invocation are `NOT_APPLICABLE`, not zero-cost. Missing usage or billing remains null and `UNVERIFIABLE`; it is never converted to zero. A provider start without a completion record remains `PENDING` or `INCOMPLETE`. A verified total is emitted only when every invocation in the report has verified invocation and billing evidence.
 
 ## Explicit security boundaries
 
