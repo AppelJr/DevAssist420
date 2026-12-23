@@ -1,0 +1,258 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sovereignty.invalid/schemas/lifecycle-event-v1.schema.json",
+  "title": "Sovereignty Lifecycle Event v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "transaction_id",
+    "sequence",
+    "occurred_at_utc",
+    "event_type",
+    "lifecycle_state",
+    "identity",
+    "authorization",
+    "provenance",
+    "payload_digest",
+    "previous_hash",
+    "hash_profile",
+    "evidence_hash",
+    "signature_ref"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "sovereignty.lifecycle.event/1.0"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "transaction_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurred_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "event_type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lifecycle_state": {
+      "enum": [
+        "CREATED",
+        "HYDRATED",
+        "ROUTED",
+        "ORCHESTRATED",
+        "CAPABILITY_CHECKED",
+        "PROVISIONING_APPROVED",
+        "RUNTIME_ALLOWED",
+        "EXECUTION_STARTED",
+        "EXECUTION_COMPLETED",
+        "VALIDATED",
+        "SEALED",
+        "DEHYDRATED",
+        "HUMAN_REVIEW",
+        "QUARANTINED",
+        "ISOLATED",
+        "RECOVERED"
+      ]
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity_id",
+        "issuer",
+        "kind"
+      ],
+      "properties": {
+        "identity_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "HUMAN_OWNER",
+            "COORDINATOR",
+            "SERVICE",
+            "MODEL",
+            "SYSTEM",
+            "WATCHDOG"
+          ]
+        }
+      }
+    },
+    "authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "authorization_id",
+        "granted_to_identity_id",
+        "capability_id",
+        "scopes",
+        "policy_epoch",
+        "expires_at_utc",
+        "owner_decision",
+        "network_authorized",
+        "deployment_authorized",
+        "deployment_authorization_id"
+      ],
+      "properties": {
+        "decision": {
+          "enum": [
+            "NOT_EVALUATED",
+            "ALLOW",
+            "DENY",
+            "DISCUSS"
+          ]
+        },
+        "authorization_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "granted_to_identity_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "capability_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "policy_epoch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expires_at_utc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "owner_decision": {
+          "enum": [
+            "ACCEPT",
+            "DENY",
+            "DISCUSS",
+            null
+          ]
+        },
+        "network_authorized": {
+          "type": "boolean"
+        },
+        "deployment_authorized": {
+          "type": "boolean"
+        },
+        "deployment_authorization_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "process_id",
+        "artifact_digest",
+        "plane_origin"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "process_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_digest": {
+          "type": "string",
+          "pattern": "^(sha256:[0-9a-f]{64}|blake3-512:[0-9a-f]{128})$"
+        },
+        "plane_origin": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "payload_digest": {
+      "type": "string",
+      "pattern": "^(sha256:[0-9a-f]{64}|blake3-512:[0-9a-f]{128})$"
+    },
+    "previous_hash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^(sha256:[0-9a-f]{64}|blake3-512:[0-9a-f]{128})$"
+    },
+    "hash_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "canonicalization"
+      ],
+      "properties": {
+        "algorithm": {
+          "enum": [
+            "sha256",
+            "blake3-512"
+          ]
+        },
+        "canonicalization": {
+          "enum": [
+            "sorted-key-json-utf8-v1",
+            "rfc8785"
+          ]
+        }
+      }
+    },
+    "evidence_hash": {
+      "type": "string",
+      "pattern": "^(sha256:[0-9a-f]{64}|blake3-512:[0-9a-f]{128})$"
+    },
+    "signature_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    }
+  }
+}
