@@ -300,19 +300,20 @@ class AuditRuntime {
     const recordedRefs = new Set(invocations.map((event) => event.invocation_ref));
     const pendingRefs = [...new Set(scarEntries.filter((event) => event.event_type === "PROVIDER_INVOCATION_STARTED").map((event) => event.invocation_ref))].filter((ref) => !recordedRefs.has(ref));
     const verified = invocations.filter((event) => event.evidence_status === "VERIFIED" && event.billing_status === "VERIFIED" && Number.isSafeInteger(event.cost_microunits));
-    const unknown = invocations.length - verified.length + pendingRefs.length;
+    const totalInvocationCount = invocations.length + pendingRefs.length;
+    const unknown = totalInvocationCount - verified.length;
     const total = verified.reduce((sum, event) => sum + event.cost_microunits, 0);
     return {
       reporting_currency: "USD",
-      invocation_count: invocations.length + pendingRefs.length,
+      invocation_count: totalInvocationCount,
       completed_invocation_count: invocations.length,
       pending_invocation_count: pendingRefs.length,
       verified_billing_count: verified.length,
       unverified_or_pending_count: unknown,
-      verified_cost_usd_microunits: invocations.length > 0 && unknown === 0 ? total : null,
-      verified_cost_usd: invocations.length > 0 && unknown === 0 ? usdString(total) : null,
+      verified_cost_usd_microunits: totalInvocationCount > 0 && unknown === 0 ? total : null,
+      verified_cost_usd: totalInvocationCount > 0 && unknown === 0 ? usdString(total) : null,
       known_verified_subtotal_usd: verified.length ? usdString(total) : null,
-      total_cost_status: invocations.length === 0 ? "NOT_APPLICABLE" : unknown === 0 ? "VERIFIED" : "INCOMPLETE",
+      total_cost_status: totalInvocationCount === 0 ? "NOT_APPLICABLE" : unknown === 0 ? "VERIFIED" : "INCOMPLETE",
       scar: scarState,
       ulpa: ulpaState,
       signature_status: "NOT_CONFIGURED",
