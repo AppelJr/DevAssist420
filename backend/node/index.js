@@ -1,3 +1,4 @@
+const crypto = require("crypto")
 const express = require("express")
 const cors = require("cors")
 const helmet = require("helmet")
@@ -34,16 +35,27 @@ app.use((req, res, next) => {
 })
 
 async function auditedInfer(auditContext, options) {
+  const provider = "local-inference-adapter"
+  const model = options.modelId || stateStore.selectedModel.id
+  const invocationRef = crypto.randomUUID()
+  try {
+    auditRuntime.beginInvocation(auditContext, { invocationRef, provider, model })
+    if (auditContext) auditContext.invocation_start_status = "RECORDED"
+  } catch (auditError) {
+    if (auditContext) auditContext.invocation_start_status = "WRITE_FAILED"
+    logger.error("SCAR invocation-start append failed", { code: auditError.code || "SCAR_WRITE_FAILED" })
+  }
+
   let output
   let failure = null
   try { output = await infer(options) } catch (error) { failure = error }
   try {
     const recorded = auditRuntime.recordInvocation({
       context: auditContext,
-      provider: "local-inference-adapter",
-      model: options.modelId || stateStore.selectedModel.id,
+      invocationRef,
+      provider,
+      model,
       status: failure ? "FAIL" : "PASS",
-      evidenceStatus: "UNVERIFIABLE",
     })
     if (auditContext) {
       auditContext.ulpa_status = "RECORDED_UNVERIFIABLE"
@@ -55,8 +67,7 @@ async function auditedInfer(auditContext, options) {
   }
   if (failure) throw failure
   return output
-}
-const rateLimitWindowMs = 15 * 60 * 1000
+}const rateLimitWindowMs = 15 * 60 * 1000
 const rateLimitMax = Number(process.env.DEVASSIST_RATE_LIMIT_MAX || 100)
 
 app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], scriptSrc: ["'self'"], imgSrc: ["'self'", "data:", "https:"] } } }))
@@ -115,7 +126,7 @@ async function handleChat(req, res) {
       network_accessed: true,
       external_network_accessed: false,
       network_scope: "loopback",
-      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION" },
+      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
     })
   } catch (error) {
     const unavailable = error.statusCode === 503
@@ -134,7 +145,7 @@ async function handleChat(req, res) {
       network_accessed: networkAccessed,
       external_network_accessed: false,
       network_scope: networkAccessed ? "loopback" : "none",
-      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION" },
+      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
     })
   }
 }
