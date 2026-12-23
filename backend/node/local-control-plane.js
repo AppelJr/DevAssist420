@@ -54,7 +54,7 @@ function authorizationDecision({ requestId, actorType, capability, riskLevel, co
   return authorization
 }
 
-function createShortcutRoute({ executeInference, stateStore, logger, circuit = new LocalCircuit(), governor = new SafetyGovernor() }) {
+function createShortcutRoute({ executeInference, stateStore, logger, auditRuntime = null, circuit = new LocalCircuit(), governor = new SafetyGovernor() }) {
   return async (req, res) => {
     const validationError = validateRequest(req.body)
     if (validationError) return res.status(400).json({ error: "Validation failed", message: validationError, network_accessed: false })
@@ -70,6 +70,10 @@ function createShortcutRoute({ executeInference, stateStore, logger, circuit = n
     const scopeMatch = Array.isArray(identity?.capabilities) && identity.capabilities.includes(capability)
     const authorization = authorizationDecision({ requestId, actorType, capability, riskLevel, confirmation, override, scopeMatch })
     const safety = governor.evaluate({ capability, consent: confirmation, scopeMatch, circuitState: circuit.state, text })
+    if (auditRuntime) {
+      try { auditRuntime.recordAuthorization(req.auditContext, authorization, safety) }
+      catch (error) { logger.error("SCAR authorization append failed", { requestId, code: error.code || "SCAR_WRITE_FAILED" }) }
+    }
 
     if (authorization.decision === "ACCESS_DENIED" || authorization.decision === "CONFIRMATION_REQUIRED") {
       return res.status(authorization.decision === "CONFIRMATION_REQUIRED" ? 409 : 403).json({
@@ -111,6 +115,7 @@ function createShortcutRoute({ executeInference, stateStore, logger, circuit = n
           text,
           modelId: stateStore.selectedModel.id,
           maxTokens: stateStore.state.maxTokens,
+          auditContext: req.auditContext,
         })
         if (typeof output !== "string" || !output.trim()) {
           const error = new Error("Inference provider returned no usable text")
