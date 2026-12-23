@@ -23,7 +23,7 @@ const infer = createInferenceProvider()
 const auditRuntime = new AuditRuntime()
 
 app.use((req, res, next) => {
-  req.auditContext = auditRuntime.beginTurn(req)
+  req.auditContext = auditRuntime.beginTurn(req, res)
   res.setHeader("X-SCAR-Start-Status", req.auditContext.scar_start ? "RECORDED" : "WRITE_FAILED")
   res.on("finish", () => {
     const result = auditRuntime.completeTurn(req.auditContext, req, res)
