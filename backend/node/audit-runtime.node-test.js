@@ -36,8 +36,10 @@ test("provider invocation produces one correlated ULPA event and SCAR reference"
   });
   const req = { headers: { "x-sovereignty-session": "session-ref-000000000002" }, path: "/api/chat", method: "POST" };
   const context = runtime.beginTurn(req);
+  const invocationRef = "invocation-ref-0000000000001";
+  runtime.beginInvocation(context, { invocationRef, provider: "local-inference-adapter", model: "local-text" });
   const recorded = runtime.recordInvocation({
-    context, provider: "local-inference-adapter", model: "local-text", status: "PASS",
+    context, invocationRef, provider: "local-inference-adapter", model: "local-text", status: "PASS",
   });
   assert.equal(recorded.ulpa.event_type, "PROVIDER_INVOCATION");
   assert.equal(recorded.ulpa.session_ref, context.session_ref);
@@ -92,6 +94,28 @@ test("empty ledger is not reported as verified zero-cost usage", (t) => {
   const report = runtime.report();
   assert.equal(report.invocation_count, 0);
   assert.equal(report.total_cost_status, "NOT_APPLICABLE");
+  assert.equal(report.verified_cost_usd, null);
+});
+
+test("interrupted provider invocation remains pending, not missing or zero-cost", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const runtime = new AuditRuntime({
+    scarPath: path.join(dir, "scar.jsonl"),
+    ulpaPath: path.join(dir, "ulpa.jsonl"),
+  });
+  const req = { headers: {}, path: "/api/chat", method: "POST" };
+  const context = runtime.beginTurn(req);
+  runtime.beginInvocation(context, {
+    invocationRef: "invocation-ref-pending-00001",
+    provider: "local-inference-adapter",
+    model: "local-text",
+  });
+  const report = runtime.report();
+  assert.equal(report.invocation_count, 1);
+  assert.equal(report.completed_invocation_count, 0);
+  assert.equal(report.pending_invocation_count, 1);
+  assert.equal(report.total_cost_status, "INCOMPLETE");
   assert.equal(report.verified_cost_usd, null);
 });
 
