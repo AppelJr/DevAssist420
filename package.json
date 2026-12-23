@@ -4,6 +4,6 @@
   "private": true,
   "scripts": {
     "csm:monitor": "node backend/node/csm-monitor.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test"
   }
 }
