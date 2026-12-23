@@ -354,7 +354,7 @@ class AuditRuntime {
     const unknown = totalInvocationCount - verified.length;
     const total = verified.reduce((sum, event) => sum + event.cost_microunits, 0);
     const turns = new Map();
-    const turnKey = (sessionRef, turnRef) => `${sessionRef}:${turnRef}`;
+    const turnKey = (sessionRef, turnRef) => JSON.stringify([sessionRef, turnRef]);
     for (const event of scarEntries) {
       if (!event.session_ref || !event.turn_ref) continue;
       const key = turnKey(event.session_ref, event.turn_ref);
@@ -400,6 +400,8 @@ class AuditRuntime {
         invocation_status: event.invocation_status,
         evidence_status: event.evidence_status,
         billing_status: event.billing_status,
+        cost_microunits: event.billing_status === "VERIFIED" && Number.isSafeInteger(event.cost_microunits)
+          ? event.cost_microunits : null,
         cost_usd: event.billing_status === "VERIFIED" && Number.isSafeInteger(event.cost_microunits)
           ? usdString(event.cost_microunits) : null,
       });
@@ -419,7 +421,7 @@ class AuditRuntime {
         : quarantined ? "QUARANTINE"
         : allVerified ? "VERIFIED" : "UNVERIFIABLE";
       const turnCost = allVerified
-        ? turn.invocations.reduce((sum, item) => sum + Number(item.cost_usd), 0)
+        ? turn.invocations.reduce((sum, item) => sum + item.cost_microunits, 0)
         : null;
       return {
         ...turn,
@@ -427,7 +429,7 @@ class AuditRuntime {
         billing_status: !hasInvocation && !hasPending ? "NOT_APPLICABLE"
           : hasPending ? "PENDING"
           : allVerified ? "VERIFIED" : "UNVERIFIABLE",
-        cost_usd: turnCost === null ? null : turnCost.toFixed(6),
+        cost_usd: turnCost === null ? null : usdString(turnCost),
         status,
       };
     }).sort((a, b) => String(a.session_ref).localeCompare(String(b.session_ref))
