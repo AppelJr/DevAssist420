@@ -57,7 +57,7 @@ function authorizationDecision({ requestId, actorType, capability, riskLevel, co
 function createShortcutRoute({ executeInference, stateStore, logger, auditRuntime = null, circuit = new LocalCircuit(), governor = new SafetyGovernor() }) {
   return async (req, res) => {
     const validationError = validateRequest(req.body)
-    if (validationError) return res.status(400).json({ error: "Validation failed", message: validationError, network_accessed: false })
+    if (validationError) return res.status(400).json({ error: "Validation failed", message: validationError, network_accessed: false, audit: req.auditContext ? { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence } : null })
 
     const requestId = crypto.randomUUID()
     const text = req.body.text.trim()
@@ -85,10 +85,11 @@ function createShortcutRoute({ executeInference, stateStore, logger, auditRuntim
         user_alert: true,
         execution_performed: false,
         network_accessed: false,
+        audit: req.auditContext ? { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence } : null,
       })
     }
     if (safety.decision !== "allow") {
-      return res.status(403).json({ request_id: requestId, status: "blocked", authorization, safety, user_alert: true, execution_performed: false, network_accessed: false })
+      return res.status(403).json({ request_id: requestId, status: "blocked", authorization, safety, user_alert: true, execution_performed: false, network_accessed: false, audit: req.auditContext ? { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence } : null })
     }
     if (capability !== "speak_response") {
       return res.status(503).json({
@@ -101,10 +102,11 @@ function createShortcutRoute({ executeInference, stateStore, logger, auditRuntim
         external_network_accessed: false,
         authorization,
         safety,
+        audit: req.auditContext ? { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence } : null,
       })
     }
     if (typeof executeInference !== "function") {
-      return res.status(503).json({ request_id: requestId, status: "unavailable", code: "LOCAL_INFERENCE_NOT_CONFIGURED", execution_performed: false, network_accessed: false, external_network_accessed: false, authorization, safety })
+      return res.status(503).json({ request_id: requestId, status: "unavailable", code: "LOCAL_INFERENCE_NOT_CONFIGURED", execution_performed: false, network_accessed: false, external_network_accessed: false, authorization, safety, audit: req.auditContext ? { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence } : null })
     }
 
     let inferenceCompleted = false
@@ -161,6 +163,7 @@ function createShortcutRoute({ executeInference, stateStore, logger, auditRuntim
             final_output_hash: outputHash,
           },
           evidence,
+          audit: { session_ref: req.auditContext?.session_ref, turn_ref: req.auditContext?.turn_ref, turn_sequence: req.auditContext?.turn_sequence, ulpa_status: req.auditContext?.ulpa_status || "NO_PROVIDER_INVOCATION" },
         }
       })
       return res.json(response)
@@ -189,6 +192,7 @@ function createShortcutRoute({ executeInference, stateStore, logger, auditRuntim
         authorization,
         safety,
         verdict: { action: "unattested", algorithm: "none", signature_status: "not_implemented" },
+        audit: { session_ref: req.auditContext?.session_ref, turn_ref: req.auditContext?.turn_ref, turn_sequence: req.auditContext?.turn_sequence, ulpa_status: req.auditContext?.ulpa_status || "NO_PROVIDER_INVOCATION" },
       })
     }
   }
