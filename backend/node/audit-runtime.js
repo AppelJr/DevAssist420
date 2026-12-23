@@ -26,8 +26,12 @@ function stableJson(value) {
   return JSON.stringify(canonical(value));
 }
 
-function digest(value) {
-  return crypto.createHash("sha3-512").update(stableJson(value), "utf8").digest("hex");
+function digest(value, algorithm = "sha3-512") {
+  return crypto.createHash(algorithm).update(stableJson(value), "utf8").digest("hex");
+}
+
+function genesisFor(algorithm = "sha3-512") {
+  return "0".repeat(algorithm === "sha256" ? 64 : 128);
 }
 
 function assertNoContent(value, pathName = "event") {
@@ -52,9 +56,10 @@ function safeFile(filePath) {
   return resolved;
 }
 
-function verifyChain(filePath) {
-  if (!fs.existsSync(filePath)) return { valid: true, entries: 0, head_hash: GENESIS, errors: [] };
-  let previous = GENESIS;
+function verifyChain(filePath, algorithm = "sha3-512") {
+  const genesis = genesisFor(algorithm);
+  if (!fs.existsSync(filePath)) return { valid: true, entries: 0, head_hash: genesis, errors: [] };
+  let previous = genesis;
   let entries = 0;
   const errors = [];
   const raw = fs.readFileSync(filePath, "utf8");
@@ -67,7 +72,7 @@ function verifyChain(filePath) {
     let entry;
     try { entry = JSON.parse(lines[index]); } catch { errors.push(`line ${index + 1}: invalid JSON`); break; }
     const { entry_hash: actual, ...body } = entry;
-    if (body.prev_hash !== previous || actual !== digest(body)) {
+    if (body.prev_hash !== previous || actual !== digest(body, algorithm)) {
       errors.push(`line ${index + 1}: hash-chain mismatch`);
       break;
     }
@@ -77,16 +82,16 @@ function verifyChain(filePath) {
   return { valid: errors.length === 0, entries, head_hash: previous, errors };
 }
 
-function appendChain(filePath, payload) {
+function appendChain(filePath, payload, algorithm = "sha3-512") {
   const target = safeFile(filePath);
   const lockPath = `${target}.lock`;
   fs.mkdirSync(lockPath, { mode: 0o700 });
   try {
-    const state = verifyChain(target);
+    const state = verifyChain(target, algorithm);
     if (!state.valid) throw new Error(`Existing audit chain is invalid: ${state.errors.join("; ")}`);
     const body = { sequence: state.entries + 1, ...payload, prev_hash: state.head_hash };
     assertNoContent(body);
-    const entry = { ...body, entry_hash: digest(body) };
+    const entry = { ...body, entry_hash: digest(body, algorithm) };
     const line = Buffer.from(stableJson(entry) + "\n", "utf8");
     const noFollow = fs.constants.O_NOFOLLOW || 0;
     const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600);
@@ -103,9 +108,9 @@ function appendChain(filePath, payload) {
   }
 }
 
-function readEntries(filePath) {
+function readEntries(filePath, algorithm = "sha3-512") {
   if (!fs.existsSync(filePath)) return [];
-  const state = verifyChain(filePath);
+  const state = verifyChain(filePath, algorithm);
   if (!state.valid) throw new Error(`Audit chain verification failed: ${state.errors.join("; ")}`);
   return fs.readFileSync(filePath, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
 }
@@ -251,7 +256,7 @@ class AuditRuntime {
       evidence_ref: evidenceRef,
       measurement_source: "DevAssist420 provider adapter boundary",
     };
-    const ulpa = appendChain(this.ulpaPath, event);
+    const ulpa = appendChain(this.ulpaPath, event, "sha256");
     const scar = appendChain(this.scarPath, {
       event_type: "ULPA_INVOCATION_RECORDED",
       observed_at: event.observed_at,
@@ -271,8 +276,8 @@ class AuditRuntime {
 
   report() {
     const scarState = verifyChain(this.scarPath);
-    const ulpaState = verifyChain(this.ulpaPath);
-    const invocations = readEntries(this.ulpaPath);
+    const ulpaState = verifyChain(this.ulpaPath, "sha256");
+    const invocations = readEntries(this.ulpaPath, "sha256");
     const verified = invocations.filter((event) => event.evidence_status === "VERIFIED" && event.billing_status === "VERIFIED" && Number.isSafeInteger(event.cost_microunits));
     const unknown = invocations.length - verified.length;
     const total = verified.reduce((sum, event) => sum + event.cost_microunits, 0);
@@ -293,7 +298,7 @@ class AuditRuntime {
   }
 
   scarEntries() { return readEntries(this.scarPath); }
-  ulpaEntries() { return readEntries(this.ulpaPath); }
+  ulpaEntries() { return readEntries(this.ulpaPath, "sha256"); }
 }
 
-module.exports = { AuditRuntime, appendChain, verifyChain, readEntries, usdString };
+module.exports = { AuditRuntime, appendChain, verifyChain, readEntries, usdString, genesisFor };
