@@ -133,6 +133,7 @@ async function handleChat(req, res) {
       network_accessed: networkAccessed,
       external_network_accessed: false,
       network_scope: networkAccessed ? "loopback" : "none",
+      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION" },
     })
   }
 }
