@@ -126,7 +126,7 @@ class AuditRuntime {
   }
 
   beginTurn(req) {
-    const supplied = req.headers?.["x-sovereignty-session"];
+    const supplied = req.sessionID || req.session?.id || req.headers?.["x-sovereignty-session"];
     const sessionRef = typeof supplied === "string" && /^[A-Za-z0-9._:-]{16,128}$/.test(supplied)
       ? supplied
       : crypto.randomUUID();
@@ -226,7 +226,7 @@ class AuditRuntime {
     });
   }
 
-  recordInvocation({ context, provider, model, inputTokens = null, outputTokens = null, costUsdMicrounits = null, status, evidenceStatus = "UNVERIFIABLE", billingEvidenceRef = null, evidenceRef = null }) {
+  recordInvocation({ context, provider, model, inputTokens = null, outputTokens = null, costUsdMicrounits = null, status, billingEvidenceRef = null, evidenceRef = null }) {
     const event = {
       schema_version: "ulpa.event/1.1",
       event_type: "PROVIDER_INVOCATION",
@@ -240,7 +240,7 @@ class AuditRuntime {
       provider: typeof provider === "string" && provider ? provider : "UNRESOLVED",
       model: typeof model === "string" && model ? model : "UNRESOLVED",
       invocation_status: status === "FAIL" ? "FAIL" : "PASS",
-      evidence_status: evidenceStatus,
+      evidence_status: "UNVERIFIABLE",
       input_tokens: evidenceRef && Number.isSafeInteger(inputTokens) && inputTokens >= 0 ? inputTokens : null,
       output_tokens: evidenceRef && Number.isSafeInteger(outputTokens) && outputTokens >= 0 ? outputTokens : null,
       cost_microunits: billingEvidenceRef && Number.isSafeInteger(costUsdMicrounits) && costUsdMicrounits >= 0 ? costUsdMicrounits : null,
