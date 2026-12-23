@@ -171,7 +171,7 @@ function usdString(microunits) {
 }
 
 function validSessionRef(value) {
-  return typeof value === "string" && value.length >= 16 && value.length <= 128 && /^[A-Za-z0-9_-]+$/.test(value)
+  return typeof value === "string" && value.length >= 16 && value.length <= 128 && /^[A-Za-z0-9._:-]+$/.test(value)
 }
 
 function cookieValue(header, name) {
