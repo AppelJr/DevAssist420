@@ -195,6 +195,26 @@ class AuditRuntime {
     }
   }
 
+  recordAuthorization(context, authorization, safety) {
+    return appendChain(this.scarPath, {
+      event_type: "AUTHORIZATION_DECISION",
+      observed_at: new Date().toISOString(),
+      session_ref: context?.session_ref || "UNRESOLVED",
+      turn_ref: context?.turn_ref || "UNRESOLVED",
+      turn_sequence: Number.isSafeInteger(context?.turn_sequence) ? context.turn_sequence : null,
+      identity: { creator_id: authorization?.actor_type === "owner" ? "OWNER_CLAIM_UNVERIFIED" : "UNVERIFIED" },
+      authorization: {
+        decision: authorization?.decision || "UNRESOLVED",
+        reason: authorization?.reason || "UNRESOLVED",
+        evidence_status: authorization?.evidence_status || "UNSIGNED_LOCAL_JSONL",
+        owner_cryptographic_verification: "NOT_IMPLEMENTED_IN_THIS_ROUTE",
+      },
+      provenance: { source: "DevAssist420 local-control-plane", process: `pid:${process.pid}` },
+      result: { safety_decision: safety?.decision || "UNRESOLVED", capability: authorization?.requested_action || "UNRESOLVED" },
+      integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+    });
+  }
+
   recordInvocation({ context, provider, model, inputTokens = null, outputTokens = null, costUsdMicrounits = null, status, evidenceStatus = "UNVERIFIABLE", billingEvidenceRef = null }) {
     const event = {
       schema_version: "ulpa.event/1.1",
