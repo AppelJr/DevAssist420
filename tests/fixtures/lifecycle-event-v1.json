@@ -22,7 +22,9 @@
     "owner_decision": null,
     "network_authorized": false,
     "deployment_authorized": false,
-    "deployment_authorization_id": null
+    "deployment_authorization_id": null,
+    "audience": "lifecycle-contract-test",
+    "task_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
   },
   "provenance": {
     "source_id": "local-session-store",
