@@ -38,6 +38,34 @@ jobs:
           done
           docker compose -f backend/docker-compose.yml logs
           exit 1
+      - name: Verify per-turn SCAR and ULPA reporting endpoints
+        run: |
+          session_ref="runtime-smoke-session-000000000001"
+          export SESSION_REF="$session_ref"
+          curl --silent --show-error --output /dev/null \
+            -X POST \
+            -H "Content-Type: application/json" \
+            -H "X-Sovereignty-Session: $session_ref" \
+            -d '{}' \
+            http://127.0.0.1:9897/api/chat
+          report="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/report)"
+          printf '%s' "$report" | node -e '
+            const value = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            if (value.reporting_currency !== "USD" || !value.scar.valid || !value.ulpa.valid) process.exit(1);
+            if (!value.turn_reports.some((turn) => turn.session_ref === process.env.SESSION_REF && turn.status === "NOT_APPLICABLE")) process.exit(1);
+          '
+          scar="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/scar)"
+          printf '%s' "$scar" | node -e '
+            const value = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            const events = value.entries.filter((entry) => entry.session_ref === process.env.SESSION_REF);
+            if (!events.some((entry) => entry.event_type === "TURN_STARTED")) process.exit(1);
+            if (!events.some((entry) => entry.event_type === "TURN_COMPLETED")) process.exit(1);
+          '
+          ulpa="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/ulpa)"
+          printf '%s' "$ulpa" | node -e '
+            const value = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            if (value.reporting_currency !== "USD" || !value.verification.valid) process.exit(1);
+          '
       - name: Stop backend container
         if: always()
         env:
