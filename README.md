@@ -1,4 +1,4 @@
-[![Python package](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml)
+[![Python package](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml)
 ## DevAssist420 - Professional iOS Development Assistant
 
 Local-first iOS application with a Node.js API and loopback inference adapter. The Node API does not currently verify JWTs or establish trusted owner identity, so it is not a production-authenticated remote service. See [Runtime Security Status](docs/RUNTIME_SECURITY_STATUS.md) for source-backed boundaries.
@@ -38,8 +38,8 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 
 ### Prerequisites
 - Xcode 15.0+
-- iOS 15.0+ (Xcode project deployment target)
-- Node.js 24.0+
+- iOS 18.1+ (project deployment target)
+- Node.js 18.0+
 
 ### iOS Setup
 1. Open `DevAssist420-iOS.xcodeproj` in Xcode
@@ -113,11 +113,11 @@ The inspected Node route does not establish ML-DSA, SLH-DSA, Ed25519, ML-KEM, BL
 
 ## 🧪 Testing
 
-### iOS Testing
+### iOS Build Verification
 \`\`\`bash
-xcodebuild test \
+xcodebuild build \
   -project DevAssist420-iOS.xcodeproj \
-  -scheme DevAssist420 \
+  -scheme DevAssist420-iOS \
   -destination 'platform=iOS ,name=iPhone 17 Pro max'
 \`\`\`
 

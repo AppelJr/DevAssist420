@@ -5,7 +5,7 @@ import os.log
 class SecurityManager {
     static let shared = SecurityManager()
     
-    private let logger = Logger(subsystem: "com.devassist420.app", category: "Security")
+    private let logger = Logger(subsystem: "com.devassist.app", category: "Security")
     
     private init() {}
     

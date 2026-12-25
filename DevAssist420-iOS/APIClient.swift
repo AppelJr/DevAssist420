@@ -275,8 +275,8 @@ class APIClient {
 
         var request = URLRequest(url: url)
         request.httpMethod = "DELETE"
-        request.setValue(confirmDelete ? "true" : "false", forHTTPHeaderField: "X-DevAssist420-Confirm-Delete")
-        request.setValue(signature, forHTTPHeaderField: "X-DevAssist420-Delete-Signature")
+        request.setValue(confirmDelete ? "true" : "false", forHTTPHeaderField: "X-DevAssist-Confirm-Delete")
+        request.setValue(signature, forHTTPHeaderField: "X-DevAssist-Delete-Signature")
 
         URLSession.shared.dataTask(with: request) { _, response, error in
             DispatchQueue.main.async {

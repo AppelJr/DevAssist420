@@ -7,12 +7,12 @@ class Configuration {
     
     // MARK: - API Configuration
     var apiBaseURL: String {
-        if let override = ProcessInfo.processInfo.environment["DEVASSIST420_API_BASE_URL"],
+        if let override = ProcessInfo.processInfo.environment["DEVASSIST_API_BASE_URL"],
            !override.isEmpty {
             return validatedLocalBaseURL(override)
         }
 
-        if let plistValue = Bundle.main.object(forInfoDictionaryKey: "DEVASSIST420_API_BASE_URL") as? String,
+        if let plistValue = Bundle.main.object(forInfoDictionaryKey: "DEVASSIST_API_BASE_URL") as? String,
            !plistValue.isEmpty {
             return validatedLocalBaseURL(plistValue)
         }
