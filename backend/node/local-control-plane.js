@@ -5,8 +5,6 @@ const { SafetyGovernor } = require("./safety-governor")
 
 const MAX_TEXT_LENGTH = 10000
 const REMOTE_URL_PATTERN = /\bhttps?:\/\/(?!127\.0\.0\.1(?::\d+)?(?:\/|$)|localhost(?::\d+)?(?:\/|$))[^\s]+/i
-const ACTOR_TYPES = new Set(["owner", "delegated", "model", "tool", "plugin"])
-const HIGH_RISK = new Set(["high", "critical"])
 
 class LocalCircuit {
   constructor({ failureThreshold = 3, cooldownMs = 10000 } = {}) { this.failureThreshold = failureThreshold; this.cooldownMs = cooldownMs; this.failures = 0; this.openedAt = 0 }
@@ -61,7 +59,6 @@ function createShortcutRoute({ executeInference, stateStore, logger, circuit = n
     const requestId = crypto.randomUUID()
     const text = req.body.text.trim()
     const capability = req.parallelCapability || req.body.capability
-    const riskLevel = governor.capabilities[capability]?.risk || "critical"
     const confirmation = req.body.confirmation === true
     const scopeMatch = Array.isArray(claims.scopes) && claims.scopes.includes(req.parallelScope)
     const authorization = authorizationEvidence(claims, requestId, capability)
