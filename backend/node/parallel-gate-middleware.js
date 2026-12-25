@@ -1,5 +1,22 @@
 "use strict";
 
+const GATEONE_METADATA_KEYS = new Set([
+  "task_id", "task_digest", "capability_id", "capability",
+  "target", "intent", "scope", "task_envelope", "task_payload", "gateone_receipt",
+]);
+
+function normalizeJson(value) {
+  if (Array.isArray(value)) return value.map(normalizeJson);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, normalizeJson(value[key])]));
+  }
+  return value;
+}
+
+function sameJson(left, right) {
+  return JSON.stringify(normalizeJson(left)) === JSON.stringify(normalizeJson(right));
+}
+
 function validTaskDigest(value) {
   if (typeof value !== "string" || value.length !== 128) return false;
   for (let index = 0; index < value.length; index += 1) {
@@ -49,6 +66,7 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
 
     if (!taskEnvelope || typeof taskEnvelope !== "object" || Array.isArray(taskEnvelope) ||
         !taskPayload || typeof taskPayload !== "object" || Array.isArray(taskPayload) ||
+        !taskPayload.input || typeof taskPayload.input !== "object" || Array.isArray(taskPayload.input) ||
         typeof taskId !== "string" || !taskId.trim() ||
         !validTaskDigest(taskDigest) ||
         typeof capabilityId !== "string" || !capabilityId.trim() ||
@@ -63,6 +81,12 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
         taskEnvelope.digest !== taskDigest ||
         taskEnvelope.target !== target ||
         taskEnvelope.intent !== intent ||
+        taskPayload.operation !== intent ||
+        taskPayload.target !== target ||
+        taskPayload.capability_id !== capabilityId ||
+        taskPayload.capability !== capabilityName ||
+        taskPayload.scope !== scope ||
+        !sameJson(taskPayload.input, Object.fromEntries(Object.entries(body).filter(([key]) => !GATEONE_METADATA_KEYS.has(key)))) ||
         !taskEnvelope.constraints ||
         !Array.isArray(taskEnvelope.constraints.scope) ||
         !taskEnvelope.constraints.scope.includes(scope)) {
