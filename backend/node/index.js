@@ -170,7 +170,18 @@ function handleModelSelection(req, res) { try { res.json({ active: stateStore.se
 function handleRuntimeMode(req, res) { try { res.json({ runtimeMode: stateStore.setRuntimeMode(req.body.runtimeMode) }) } catch (error) { res.status(400).json({ error: error.message }) } }
 function handleMaxTokens(req, res) { try { res.json({ maxTokens: stateStore.setMaxTokens(req.body.maxTokens) }) } catch (error) { res.status(400).json({ error: error.message }) } }
 function handleMemoryList(req, res) { res.json({ memory: stateStore.listMemory() }) }
-function handleMemoryCreate(req, res) { try { res.status(201).json({ memory: stateStore.addMemory(req.body) }) } catch (error) { res.status(400).json({ error: error.message }) } }
+function handleMemoryCreate(req, res) {
+  try {
+    const memory = stateStore.addMemory({
+      content: req.body.content,
+      kind: req.body.kind || "text",
+      author: req.parallelAuthorization.identity_id,
+    });
+    return res.status(201).json({ memory, authorization: req.parallelAuthorization });
+  } catch (error) {
+    return res.status(error.statusCode || 400).json({ error: error.message, code: error.code });
+  }
+}
 function handleMemoryDelete(req, res) {
   try {
     stateStore.deleteMemory(req.params.id, {
@@ -240,6 +251,7 @@ async function handleChat(req, res) {
       network_scope: networkAccessed ? "loopback" : "none",
       execution_performed: error.executionPerformed === true,
       evidence_recorded: req.auditContext.ulpa_status === "RECORDED_UNVERIFIABLE",
+      authorization: req.parallelAuthorization ? { decision: "GATEONE_AUTHORIZED" } : { decision: "NOT_AUTHORIZED" },
       audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, authorization_event_hash: req.auditContext.authorization_event_hash || null, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
     })
   }
