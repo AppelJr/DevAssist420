@@ -175,7 +175,7 @@ function createShortcutRoute({ executeInference, stateStore, logger, circuit = n
         request_id: requestId,
         status: "unavailable",
         code: error.code || "INFERENCE_ERROR",
-        execution_performed: inferenceCompleted,
+        execution_performed: inferenceCompleted || error.executionPerformed === true,
         evidence_recorded: evidenceRecorded,
         network_accessed: networkAccessed,
         external_network_accessed: false,
