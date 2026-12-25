@@ -39,6 +39,7 @@ app.use((req, res, next) => {
 async function auditedInfer(auditContext, options) {
   const provider = "local-inference-adapter"
   const model = options.modelId || stateStore.selectedModel.id
+  if (typeof infer.preflight === "function") infer.preflight()
   const invocationRef = crypto.randomUUID()
   try {
     auditRuntime.beginInvocation(auditContext, { invocationRef, provider, model })
