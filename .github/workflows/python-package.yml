@@ -1,4 +1,4 @@
-name: Python backend tests
+name: Native Python backend verification
 
 on:
   push:
@@ -10,26 +10,32 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: [ "3.14" ]
-
+  python-backend:
+    name: Python 3.14 native syntax and tests
+    runs-on: [self-hosted, linux, ARM64]
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: ${{ matrix.python-version }}
-      - name: Install test and lint tools
+      - name: Checkout source with native Git
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r backend/python/requirements.txt
-          python -m pip install flake8 pytest
-      - name: Lint Python sources
+          set -Eeuo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+
+      - name: Verify preinstalled Python 3.14 and PQC libraries
         run: |
-          flake8 backend/python --count --select=E9,F63,F7,F82 --show-source --statistics
-      - name: Run Python tests
-        run: PYTHONPATH=backend/python python -m pytest backend/python/tests -q --strict-markers
+          set -Eeuo pipefail
+          python3 -c 'import sys; assert sys.version_info >= (3, 14)'
+          python3 -c 'import oqs, blake3'
+      - name: Compile Python sources
+        run: python3 -m compileall -q backend/python
+      - name: Run Python standard-library test suite
+        env:
+          PYTHONPATH: backend/python
+        run: python3 -m unittest discover -s backend/python/tests -v
+      - name: Run actual PQC conformance
+        run: python3 backend/python/pqc_conformance.py
