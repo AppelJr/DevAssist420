@@ -46,7 +46,7 @@ for (const manifest of [manifestPath, lockPath]) {
 const workflows = path.join(repositoryRoot, ".github", "workflows");
 for (const file of walk(workflows).filter((item) => /\.(yml|yaml)$/i.test(item))) {
   const content = fs.readFileSync(file, "utf8");
-  if (/^\s*uses\s*:/m.test(content)) failures.push({ file: path.relative(repositoryRoot, file), error: "third-party workflow action reference is prohibited" });
+  if (/^\s*(?:-\s*)?uses\s*:/m.test(content)) failures.push({ file: path.relative(repositoryRoot, file), error: "third-party workflow action reference is prohibited" });
 }
 
 const report = {
