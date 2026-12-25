@@ -1,0 +1,36 @@
+name: Lifecycle Contract v1 Conformance
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ["integration/lifecycle-contract-v1-20261222"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lifecycle-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository without external actions
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is required}"
+          : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
+          : "${GITHUB_REF:?GITHUB_REF is required}"
+          : "${GITHUB_SHA:?GITHUB_SHA is required}"
+          git init "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --no-tags --depth=1 origin "$GITHUB_REF" "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach "$GITHUB_SHA"
+      - name: Verify Node.js
+        run: node --version
+      - name: Run lifecycle contract conformance
+        run: node --test backend/node/lifecycle-contract-v1.node-test.js

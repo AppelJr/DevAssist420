@@ -153,129 +153,71 @@ function validateRequest(body) {
   return null;
 }
 
-function shortcutTaskBinding({ text, modelId, maxTokens, pqcProvider }) {
-  if (typeof text !== "string" || !text.trim()) throw new TypeError("shortcut text is required");
-  const task = {
-    action: "shortcut.speak_response",
-    input_hash: pqcProvider.hash(Buffer.from(text.trim(), "utf8")),
-    model_id: modelId,
-    max_tokens: maxTokens,
-  };
-  const taskDigest = pqcProvider.hash(Buffer.from(canonicalJson(task), "utf8"));
-  return { task_id: `shortcut:${taskDigest.slice(0, 32)}`, task_digest: taskDigest, capability: "speak_response", scope: "speak_response" };
-}
-
-function authorizationDecision({ requestId, capability, scope = capability, gateAuthorization, evidenceEmitter }) {
-  const expiry = Date.parse(gateAuthorization?.expires_at_utc || "");
-  const valid = gateAuthorization?.signature_verified === true &&
-    gateAuthorization.issuer === "gateone" &&
-    gateAuthorization.decision === "ALLOW" &&
-    gateAuthorization.capability === capability &&
-    typeof gateAuthorization.authorization_id === "string" &&
-    gateAuthorization.authorization_id.length > 0 &&
-    typeof gateAuthorization.identity_id === "string" &&
-    gateAuthorization.identity_id.length > 0 &&
-    Array.isArray(gateAuthorization.scopes) &&
-    gateAuthorization.scopes.includes(scope) &&
-    Number.isFinite(expiry) && expiry > Date.now();
-  const decision = valid ? "GATEONE_AUTHORIZED" : "ACCESS_DENIED";
-  const eventId = `evidence-${crypto.randomUUID()}`;
-  const core = {
-    request_id: requestId,
-    requested_action: capability,
-    requested_scope: scope,
-    decision,
-    reason: valid ? "gateone_receipt_verified" : "gateone_receipt_missing_or_invalid",
-    identity_id: valid ? gateAuthorization.identity_id : null,
-    authorization_id: valid ? gateAuthorization.authorization_id : null,
-    provenance_sequence: valid ? gateAuthorization.provenance_sequence : null,
-    ui_state: valid ? "Authorization" : "AccessDENIED",
-    override: false,
-    policy_modified: false,
-    user_alert: !valid,
-    options: valid ? ["continue"] : ["request_owner_approval", "review_evidence", "cancel"],
-    evidence_event_id: eventId,
-    evidence_status: "SIGNED_SCAR_JSONL",
-    hash_algorithm: HASH_ALGORITHM,
-    signature_algorithm: SIGNATURE_ALGORITHM,
-    network_accessed: false,
-    verdict: { action: decision, algorithm: SIGNATURE_ALGORITHM, signature_status: "VERIFIED" },
-  };
-  if (typeof evidenceEmitter !== "function") {
-    throw new TypeError("signed SCAR evidence emitter is required");
-  }
-  const evidence = evidenceEmitter({
-    event_id: eventId,
-    type: "authorization_decision",
-    request_id: requestId,
-    authorization: core,
-    timestamp: new Date().toISOString(),
-    network_accessed: false,
-    external_network_accessed: false,
-    network_scope: "none",
-  });
-  if (!evidence?.recorded || evidence.signature_status !== "VERIFIED" ||
-      evidence.hash_algorithm !== HASH_ALGORITHM || evidence.signature_algorithm !== SIGNATURE_ALGORITHM) {
-    throw evidenceError("Authorization decision could not be sealed in signed SCAR", "SCAR_EVIDENCE_NOT_SEALED");
-  }
-  return { ...core, evidence_hash: evidence.entry_hash };
-}
-
-function createShortcutRoute({
-  executeInference, stateStore, logger, pqcProvider, evidenceKeyPair,
-  evidencePath, evidenceEmitter: injectedEvidenceEmitter, circuit = new LocalCircuit(), governor = new SafetyGovernor(),
-}) {
-  const emitEvidence = injectedEvidenceEmitter || createEvidenceRecorder({ pqcProvider, evidenceKeyPair, filePath: evidencePath || evidenceFile() });
+function createShortcutRoute({ executeInference, stateStore, logger, auditRuntime = null, circuit = new LocalCircuit(), governor = new SafetyGovernor() }) {
   return async (req, res) => {
-    const validationError = validateRequest(req.body);
-    if (validationError) return res.status(400).json({ error: "Validation failed", message: validationError, network_accessed: false });
-    const requestId = crypto.randomUUID();
-    const text = req.body.text.trim();
-    const modelId = stateStore.selectedModel.id;
-    const maxTokens = stateStore.state.maxTokens;
-    const expectedTask = shortcutTaskBinding({ text, modelId, maxTokens, pqcProvider });
-    if (req.body.task_id !== expectedTask.task_id ||
-        req.body.task_digest !== expectedTask.task_digest ||
-        req.body.capability !== expectedTask.capability) {
-      return res.status(400).json({ error: "Task binding does not match the actual inference request", code: "TASK_ENVELOPE_BINDING_MISMATCH", execution_performed: false });
+    const validationError = validateRequest(req.body)
+    if (validationError) return res.status(400).json({ error: "Validation failed", message: validationError, network_accessed: false, audit: req.auditContext ? { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence } : null })
+
+    const requestId = crypto.randomUUID()
+    const text = req.body.text.trim()
+    const identity = req.sovereigntyIdentity
+    const actorType = identity?.actorType || "unknown"
+    const capability = req.body.capability || "speak_response"
+    const riskLevel = governor.capabilities[capability]?.risk || "critical"
+    const confirmation = identity?.confirmation === true
+    const override = identity?.override === true
+    const scopeMatch = Array.isArray(identity?.capabilities) && identity.capabilities.includes(capability)
+    const authorization = authorizationDecision({ requestId, actorType, capability, riskLevel, confirmation, override, scopeMatch })
+    const safety = governor.evaluate({ capability, consent: confirmation, scopeMatch, circuitState: circuit.state, text })
+    if (auditRuntime) {
+      try { auditRuntime.recordAuthorization(req.auditContext, authorization, safety) }
+      catch (error) { logger.error("SCAR authorization append failed", { requestId, code: error.code || "SCAR_WRITE_FAILED" }) }
     }
 
-    const authorization = authorizationDecision({
-      requestId,
-      capability: expectedTask.capability,
-      scope: expectedTask.scope,
-      gateAuthorization: req.parallelAuthorization,
-      evidenceEmitter: emitEvidence,
-    });
-    if (authorization.decision !== "GATEONE_AUTHORIZED") {
-      return res.status(403).json({
-        request_id: requestId, status: "blocked", code: "GATEONE_AUTHORIZATION_REQUIRED",
-        authorization, user_alert: true, execution_performed: false, network_accessed: false,
-      });
+    if (authorization.decision === "ACCESS_DENIED" || authorization.decision === "CONFIRMATION_REQUIRED") {
+      return res.status(authorization.decision === "CONFIRMATION_REQUIRED" ? 409 : 403).json({
+        request_id: requestId,
+        status: authorization.decision === "CONFIRMATION_REQUIRED" ? "confirmation_required" : "blocked",
+        code: identity ? "AUTHORIZATION_DENIED" : "OWNER_IDENTITY_UNVERIFIED",
+        authorization,
+        safety,
+        user_alert: true,
+        execution_performed: false,
+        network_accessed: false,
+        audit: req.auditContext ? { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence } : null,
+      })
     }
-    const safety = governor.evaluate({
-      capability: expectedTask.capability,
-      consent: true,
-      scopeMatch: true,
-      circuitState: circuit.state,
-      text,
-    });
     if (safety.decision !== "allow") {
-      return res.status(403).json({ request_id: requestId, status: "blocked", authorization, safety, user_alert: true, execution_performed: false, network_accessed: false });
+      return res.status(403).json({ request_id: requestId, status: "blocked", authorization, safety, user_alert: true, execution_performed: false, network_accessed: false, audit: req.auditContext ? { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence } : null })
+    }
+    if (capability !== "speak_response") {
+      return res.status(503).json({
+        request_id: requestId,
+        status: "unavailable",
+        code: "CAPABILITY_EXECUTOR_NOT_CONFIGURED",
+        capability,
+        execution_performed: false,
+        network_accessed: false,
+        external_network_accessed: false,
+        authorization,
+        safety,
+        audit: req.auditContext ? { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence } : null,
+      })
     }
     if (typeof executeInference !== "function") {
-      return res.status(503).json({
-        request_id: requestId, status: "unavailable", code: "LOCAL_INFERENCE_NOT_CONFIGURED",
-        execution_performed: false, network_accessed: false, external_network_accessed: false,
-        authorization, safety,
-      });
+      return res.status(503).json({ request_id: requestId, status: "unavailable", code: "LOCAL_INFERENCE_NOT_CONFIGURED", execution_performed: false, network_accessed: false, external_network_accessed: false, authorization, safety, audit: req.auditContext ? { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence } : null })
     }
 
     let inferenceCompleted = false;
     let evidenceRecorded = false;
     try {
       const response = await circuit.run(async () => {
-        const output = await executeInference({ text, modelId, maxTokens });
+        const output = await executeInference({
+          text,
+          modelId: stateStore.selectedModel.id,
+          maxTokens: stateStore.state.maxTokens,
+          auditContext: req.auditContext,
+        })
         if (typeof output !== "string" || !output.trim()) {
           const error = new Error("Inference provider returned no usable text");
           error.code = "INVALID_INFERENCE_RESULT";
@@ -327,9 +269,10 @@ function createShortcutRoute({
             final_output_hash: outputHash,
           },
           evidence,
-        };
-      });
-      return res.json(response);
+          audit: { session_ref: req.auditContext?.session_ref, turn_ref: req.auditContext?.turn_ref, turn_sequence: req.auditContext?.turn_sequence, ulpa_status: req.auditContext?.ulpa_status || "NO_PROVIDER_INVOCATION" },
+        }
+      })
+      return res.json(response)
     } catch (error) {
       const noNetworkCodes = new Set([
         "INFERENCE_PROVIDER_NOT_CONFIGURED", "INVALID_PROVIDER_URL",
@@ -344,9 +287,12 @@ function createShortcutRoute({
         execution_performed: inferenceCompleted, evidence_recorded: evidenceRecorded,
         network_accessed: networkAccessed, external_network_accessed: false,
         network_scope: networkAccessed ? "loopback" : "none",
-        circuit: { state: circuit.state }, authorization, safety,
-        verdict: { action: "NOT_FINALIZED", algorithm: SIGNATURE_ALGORITHM, signature_status: "NOT_VERIFIED" },
-      });
+        circuit: { state: circuit.state },
+        authorization,
+        safety,
+        verdict: { action: "unattested", algorithm: "none", signature_status: "not_implemented" },
+        audit: { session_ref: req.auditContext?.session_ref, turn_ref: req.auditContext?.turn_ref, turn_sequence: req.auditContext?.turn_sequence, ulpa_status: req.auditContext?.ulpa_status || "NO_PROVIDER_INVOCATION" },
+      })
     }
   };
 }

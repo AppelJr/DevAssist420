@@ -1,0 +1,149 @@
+{
+  "name": "Universal Sovereignty Stack",
+  "version": "1.0.0",
+  "updated": "2026-12-20",
+  "status": "architecture baseline — not a claim of implementation or certification",
+  "principle": "Provider-agnostic. Local-first. Human-owner-centric. SCAR-backed. No named external services, no vendor lanes, no cloud assumptions.",
+  "governing_rule": "No downstream success retroactively authorizes an upstream operation. Ownership, authorization, execution, containment, verification, human decision, and evidence remain distinct trust domains.",
+  "trust_planes": [
+    {
+      "id": "owner_authority",
+      "name": "Owner Authority",
+      "nodes": [
+        "IDENTITY + OWNERSHIP",
+        "SCOPED LEASE (Expiry / Revocation)",
+        "HYDRATE (REPMHL — Provenance-Preserving Recovery)",
+        "UL (User Learning)",
+        "UML (User Machine Learning)"
+      ]
+    },
+    {
+      "id": "authorization",
+      "name": "Authorization",
+      "nodes": [
+        "PROVISIONING GATE (Artifact authorization)",
+        "RUNTIME GATE (Execution authorization)",
+        "POLICY GATE (Policy decision)",
+        "RISK GATE (Independent risk decision)",
+        "INDEPENDENT JUDGE (Evaluates both decisions)"
+      ],
+      "outcomes": {
+        "DENY_OR_UNPROVEN": "QUARANTINE",
+        "ALLOW": "proceed to Execution Plane"
+      }
+    },
+    {
+      "id": "execution",
+      "name": "Execution Plane",
+      "nodes": [
+        "DYNAMIC MODEL ROUTER",
+        "COORDINATOR",
+        "OWNER-AUTHORIZED PROVIDER",
+        "O-RING ISOLATION"
+      ]
+    },
+    {
+      "id": "loss_prevention",
+      "name": "Loss Prevention Plane",
+      "nodes": [
+        "SEPTIC TANK",
+        "SANITIZATION",
+        "WASTE MANAGEMENT",
+        "RUNOFF GUARDIAN",
+        "INDEPENDENT VERIFICATION"
+      ],
+      "outcomes": {
+        "FAIL_OR_UNPROVEN": "QUARANTINE / RECOVERY",
+        "PASS": "OWNER REVIEW"
+      }
+    },
+    {
+      "id": "owner_decision",
+      "name": "Owner Decision",
+      "nodes": [
+        "ACCEPT / REJECT / REVISE",
+        "AUTHORIZED DEHYDRATE",
+        "KNOWLEDGE SEAL"
+      ]
+    },
+    {
+      "id": "three_vaults",
+      "name": "Three Vaults",
+      "nodes": [
+        {
+          "id": "private_owner_vault",
+          "name": "Private Owner Vault",
+          "description": "Owner-controlled knowledge and private context"
+        },
+        {
+          "id": "living_room_vault",
+          "name": "Living Room Vault",
+          "description": "Explicitly owner-authorized shared material"
+        },
+        {
+          "id": "machine_vault_scar",
+          "name": "Machine Vault / SCAR",
+          "description": "Append-only operational evidence and verification"
+        }
+      ],
+      "note": "KNOWLEDGE SEAL is not EVIDENCE SEAL"
+    }
+  ],
+  "four_controls": [
+    {
+      "name": "Provisioning Gate",
+      "purpose": "authorizes an artifact"
+    },
+    {
+      "name": "Runtime Gate",
+      "purpose": "authorizes an execution"
+    },
+    {
+      "name": "Human Review",
+      "purpose": "records an explicit human decision"
+    },
+    {
+      "name": "SCAR",
+      "purpose": "records evidence of what actually happened"
+    }
+  ],
+  "decision_surface": {
+    "ACCEPT": "Hash-Chain Copy → continue",
+    "DENY": "Quarantine / Isolate",
+    "DISCUSS": "Human Review → new decision"
+  },
+  "waste_management_three_beat": [
+    "Detect (threshold crossed → tighter bound)",
+    "Contain (Septic / Overflow / Smelting)",
+    "Recapture (Retry Queue or value recovery) → SCAR"
+  ],
+  "session_lifecycle": {
+    "start": "Hydration (last signed SCAR row + schema)",
+    "during": "every significant state change performs Hash-then-Copy → ledger → sign",
+    "end": "Dehydration (final signed SCAR row)",
+    "return": "Rehydration + optional Recovery path"
+  },
+  "non_negotiable_constraints": [
+    "Policy Gate, Risk Gate, and Independent Judge must have separate decision contracts and attributable outputs.",
+    "A coordinator cannot authorize itself or silently change provider selection restrictions.",
+    "Quarantine is a distinct state, not a log message or a failed execution that can be replayed.",
+    "Recovery requires fresh authorization.",
+    "Sanitization must not leak rejected content into logs or evidence.",
+    "SCAR persistence failure must invoke durable local recovery; no silent loss and no false completion.",
+    "Dehydration must bind owner, provenance, policy version, verification result, and artifact digest.",
+    "Revocation must govern in-flight operations, not just future requests.",
+    "Side-channel resistance requires separate leakage-assessment evidence; a valid signature or successful cryptographic operation does not prove it."
+  ],
+  "invariants": [
+    "Human Owner is the only authority",
+    "No silent network",
+    "No automatic external share",
+    "Evidence is not permission",
+    "Every write is Hash-then-Copy + Sign",
+    "Fail-visible (quarantine / isolate / human review), never silent fail-closed or fail-open without record"
+  ],
+  "global_rules": [
+    "ALL MATERIAL STATE TRANSITIONS → SCAR",
+    "REQUIRED EVIDENCE FAILURE → DURABLE RECOVERY"
+  ]
+}
