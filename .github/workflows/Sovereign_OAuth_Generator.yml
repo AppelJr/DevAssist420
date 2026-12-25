@@ -27,9 +27,13 @@ on:
       - "backend/**/*.js"
       - "backend/python/**/*.py"
       - "backend/python/requirements.txt"
-  release:
-    types: [published]
   workflow_dispatch:
+    inputs:
+      publish_image:
+        description: "Explicitly authorize publishing the signed container image"
+        required: true
+        type: boolean
+        default: false
 
 concurrency:
   group: oauth-api-generator-${{ github.workflow }}-${{ github.ref }}
@@ -142,14 +146,14 @@ jobs:
           skip-dirs: external,frontend,backend/node_modules
           format: table
           severity: CRITICAL,HIGH
-          ignore-unfixed: true
+          ignore-unfixed: false
           hide-progress: true
           exit-code: "1"
 
   build-sign:
     name: Multi-architecture image build, SBOM and signature
     needs: [python-check, node-check, security-scan]
-    if: github.event_name == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_image == true
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -200,9 +204,14 @@ jobs:
       - name: Sign image digest with GitHub OIDC
         env:
           COSIGN_EXPERIMENTAL: "1"
+          IMAGE_REF: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
         run: |
-          test -n "${{ steps.build.outputs.digest }}"
-          cosign sign --yes "${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}"
+          [[ "${IMAGE_REF}" =~ @sha256:[a-f0-9]{64}$ ]]
+          cosign sign --yes "${IMAGE_REF}"
+          cosign verify \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/Sovereign_OAuth_Generator.yml@${GITHUB_REF}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "${IMAGE_REF}"
 
 # Security headers are enforced by the application/reverse-proxy configuration,
 # not by this CI workflow. CI does not receive SHAMIR shares or reconstruct keys.
