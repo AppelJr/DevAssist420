@@ -82,7 +82,9 @@ function gateOneBody(overrides = {}) {
     scope,
     task_envelope: envelope,
     task_payload: { operation: intent, target, capability_id: capabilityId, capability, scope, input },
-    gateone_receipt: Object.prototype.hasOwnProperty.call(overrides, "gateone_receipt") ? overrides.gateone_receipt : { receipt_id: "opaque-test-receipt" },
+    gateone_receipt: Object.prototype.hasOwnProperty.call(overrides, "gateone_receipt")
+      ? overrides.gateone_receipt
+      : { receipt_id: "opaque-test-receipt" },
   }
 }
 
@@ -179,6 +181,7 @@ describe("GateOne-protected Shortcut route", () => {
     assert.equal(result.body.status, "completed")
     assert.equal(result.body.authorization.decision, "GATEONE_RECEIPT_VERIFIED")
     assert.equal(result.body.authorization.authorization_id, "gate-auth-shortcut-1")
+    assert.equal(typeof result.body.audit.authorization_event_hash, "string")
     assert.equal(result.body.audit.authorization_event_hash.length > 0, true)
     assert.equal(result.body.network_accessed, true)
     assert.equal(inferenceCalls, before + 1)
