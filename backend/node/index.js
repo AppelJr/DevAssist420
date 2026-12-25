@@ -106,6 +106,7 @@ const protectedPostPaths = [
   "/api/v1/runtime/mode", "/api/runtime/mode",
   "/api/v1/runtime/max-tokens", "/api/runtime/max-tokens",
   "/api/v1/memory", "/api/memory",
+  "/api/v1/memory/query", "/api/memory/query",
 ]
 const protectedDeletePaths = ["/api/v1/memory/:id", "/api/memory/:id"]
 
@@ -239,7 +240,8 @@ app.get(["/api/v1/models", "/api/models"], handleModels)
 app.post(["/api/v1/models/active", "/api/models/active"], handleModelSelection)
 app.post(["/api/v1/runtime/mode", "/api/runtime/mode"], handleRuntimeMode)
 app.post(["/api/v1/runtime/max-tokens", "/api/runtime/max-tokens"], handleMaxTokens)
-app.get(["/api/v1/memory", "/api/memory"], handleMemoryList)
+app.get(["/api/v1/memory", "/api/memory"], (req, res) => res.status(405).json({ error: "Use a GateOne-authorized memory query", code: "GATEONE_AUTHORIZED_QUERY_REQUIRED" }))
+app.post(["/api/v1/memory/query", "/api/memory/query"], ...gateOneExecutionChain, handleMemoryList)
 app.post(["/api/v1/memory", "/api/memory"], handleMemoryCreate)
 app.delete(["/api/v1/memory/:id", "/api/memory/:id"], handleMemoryDelete)
 app.post(["/api/v1/chat", "/api/chat"], validateChatInput, handleChat)
