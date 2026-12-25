@@ -206,7 +206,7 @@ app.get(["/api/v1/memory", "/api/memory"], handleMemoryList)
 app.post(["/api/v1/memory", "/api/memory"], handleMemoryCreate)
 app.delete(["/api/v1/memory/:id", "/api/memory/:id"], handleMemoryDelete)
 app.post(["/api/v1/chat", "/api/chat"], validateChatInput, handleChat)
-app.post("/api/v1/shortcut/route", createShortcutRoute({ executeInference: ({ text, modelId, maxTokens, auditContext }) => auditedInfer(auditContext, { messages: [{ role: "user", content: text }], maxTokens, modelId, context: { source: "shortcut" } }), stateStore, logger, auditRuntime }))
+app.post("/api/v1/shortcut/route", createShortcutRoute({ executeInference: ({ text, modelId, maxTokens, auditContext }) => auditedInfer(auditContext, { messages: [{ role: "user", content: text }], maxTokens, modelId, context: { source: "shortcut" } }), stateStore, logger }))
 app.get("/api/audit/report", (req, res) => {
   try { res.json(auditRuntime.report()) }
   catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
