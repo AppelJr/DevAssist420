@@ -56,7 +56,7 @@ function claims(overrides = {}) {
     task_digest: task.task_digest,
     capability: task.capability_id,
     authorization_id: "gate-auth-1",
-    identity_id: "owner:device",
+    identity_id: task.task_envelope.actor,
     provenance_sequence: 4,
     scopes: [task.scope],
     expires_at_utc: "2099-01-01T00:00:00Z",
@@ -114,8 +114,7 @@ test("verifies receipt against the exact Genesis envelope, payload, target, and 
   expect(req.parallelScope).toBe(task.scope);
   expect(req.parallelAuthorizationId).toBe("gate-auth-1");
   expect(req.parallelScope).toBe(task.scope);
-  expect(req.sovereigntyIdentity).toEqual({ id: "owner:device" });
-  expect(req.sovereigntyIdentity).toEqual({ id: "owner:device" });
+  expect(req.sovereigntyIdentity).toEqual({ id: "owner-1" });
 });
 
 test("task-mismatched authorization is denied", async () => {
@@ -226,16 +225,28 @@ test("receipt without a distinct identity or matching scope is denied", async ()
 
 
 test("receipt scope is distinct from capability identifier", async () => {
-  const verifyReceipt = jest.fn(async () => claims({ capability: "capability-opaque-7", scopes: ["ai.inference"] }));
+  const verifyReceipt = jest.fn(async () => claims({ scopes: ["ai.inference"] }));
   const middleware = createParallelGateMiddleware({ verifyReceipt });
-  const req = {
-    body: { ...task, capability: "capability-opaque-7", scope: "ai.inference" },
-    sovereigntyAuthorization: { signed: "opaque" },
+  const distinctScopeTask = {
+    ...task,
+    capability: "capability-opaque-7",
+    scope: "ai.inference",
+    task_envelope: {
+      ...task.task_envelope,
+      constraints: { scope: ["ai.inference"] },
+    },
+    task_payload: {
+      ...task.task_payload,
+      capability: "capability-opaque-7",
+      scope: "ai.inference",
+    },
   };
+  const req = { body: distinctScopeTask };
   const res = response();
   const next = jest.fn();
   await middleware(req, res, next);
   expect(next).toHaveBeenCalledTimes(1);
+  expect(req.parallelCapabilityId).toBe("cap-inference");
   expect(req.parallelCapability).toBe("capability-opaque-7");
   expect(req.parallelScope).toBe("ai.inference");
 });
