@@ -89,3 +89,14 @@ FAIL / OPEN. Jest was invoked by the assistant-authored workflow path; third-par
 - No merge, deployment, release, signing, key rotation, or cryptographic SCAR seal was performed.
 
 **Disposition remains FAIL / OPEN / INCOMPLETE.**
+
+## Additional workflow execution evidence
+
+During this remediation, the PR push also triggered two pre-existing workflows that had not been identified before the push:
+
+- Python backend tests run 51754877832 completed SUCCESS but used third-party actions/checkout and actions/setup-python, then downloaded and installed flake8 and pytest from package indexes. It ran Python tests (7 passed). The successful test result does not make this toolchain compliant; this was an owner-denied external-action and network-package execution.
+- CodeQL Advanced run 51754877824 completed SUCCESS using actions/checkout and github/codeql-action/init and analyze. This was a pre-existing workflow that had not been found during the initial sweep. It was replaced on the PR branch with Native Security Policy Verification, but the already-started historical run completed before the replacement took effect.
+- Lifecycle Contract v1 Conformance run 51754877737 completed SUCCESS using native Git checkout and node --test; its fetched workflow file contains no third-party uses directive.
+- The Python workflow's exact workflow file path remains unresolved with the current repository file-access interface. The new native lint scans all .github/workflows and is intended to fail if any uses directive remains. Full workflow inventory is NOT_VERIFIED.
+
+These workflow executions are recorded as consequences of the incomplete pre-change sweep. Do not count their green results as compliance evidence.
