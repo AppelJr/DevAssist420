@@ -299,7 +299,7 @@ class AuditRuntime {
         result: { http_status: res.statusCode, scar_start_recorded: Boolean(context.scar_start) },
         identity: { creator_id: "UNVERIFIED" },
         provenance: { source: "DevAssist420 HTTP middleware", process: `pid:${process.pid}` },
-        integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+        integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
       });
     } catch (error) {
       return { recorded: false, error: error.message };
@@ -322,7 +322,7 @@ class AuditRuntime {
       },
       provenance: { source: "DevAssist420 local-control-plane", process: `pid:${process.pid}` },
       result: { safety_decision: safety?.decision || "UNRESOLVED", capability: authorization?.requested_action || "UNRESOLVED" },
-      integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
     });
   }
 
@@ -340,7 +340,7 @@ class AuditRuntime {
       authorization: { status: "NOT_ASSERTED_BY_AUDIT_LAYER" },
       provenance: { source: "DevAssist420 provider adapter boundary", process: `pid:${process.pid}` },
       result: { invocation_status: "STARTED" },
-      integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
     });
   }
 
@@ -382,7 +382,7 @@ class AuditRuntime {
       authorization: { status: "NOT_ASSERTED_BY_AUDIT_LAYER" },
       provenance: { source: "DevAssist420 provider adapter boundary", process: `pid:${process.pid}` },
       result: { invocation_status: event.invocation_status, evidence_status: event.evidence_status, billing_status: event.billing_status },
-      integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
     });
     return { ulpa, scar };
   }
