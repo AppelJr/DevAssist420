@@ -100,7 +100,14 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }))
 // GateOne remains the sole authorization issuer. DevAssist consumes its
 // short-lived ML-DSA-87 receipt through GateOne's existing local verifier CLI.
 app.locals.verifyGateOneReceipt = createGateOneReceiptVerifier()
-const protectedExecutionPaths = ["/api/v1/chat", "/api/chat", "/api/v1/shortcut/route"]
+const protectedExecutionPaths = [
+  "/api/v1/chat", "/api/chat", "/api/v1/shortcut/route",
+  "/api/v1/models/active", "/api/models/active",
+  "/api/v1/runtime/mode", "/api/runtime/mode",
+  "/api/v1/runtime/max-tokens", "/api/runtime/max-tokens",
+  "/api/v1/memory", "/api/memory",
+  "/api/v1/memory/:id", "/api/memory/:id",
+]
 
 app.use(protectedExecutionPaths, (req, res, next) => {
   if (!req.auditContext?.scar_start || typeof req.auditContext.scar_start.entry_hash !== "string") {
