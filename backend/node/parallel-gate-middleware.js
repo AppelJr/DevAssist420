@@ -77,6 +77,7 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
         taskEnvelope.schema_version !== "sovereignty.genesis.task-envelope.v3" ||
         taskEnvelope.hash_algorithm !== "BLAKE3-512" ||
         taskEnvelope.signature_algorithm !== "ML-DSA-87" ||
+        typeof taskEnvelope.actor !== "string" || !taskEnvelope.actor.trim() ||
         taskEnvelope.envelope_id !== taskId ||
         taskEnvelope.digest !== taskDigest ||
         taskEnvelope.target !== target ||
