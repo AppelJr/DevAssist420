@@ -34,7 +34,14 @@ const task = {
     target: "repo://Sovereignty-0ne/GitSovereign",
     constraints: { scope: ["repository/read"] },
   },
-  task_payload: { operation: "ai.inference", resource_id: "repo://Sovereignty-0ne/GitSovereign" },
+  task_payload: {
+    operation: "ai.inference",
+    target: "repo://Sovereignty-0ne/GitSovereign",
+    capability_id: "cap-inference",
+    capability: "ai.inference",
+    scope: "repository/read",
+    input: {},
+  },
   gateone_receipt: { signed: "opaque" },
 };
 
@@ -43,6 +50,8 @@ function claims(overrides = {}) {
     signature_verified: true,
     issuer: "gateone",
     decision: "ALLOW",
+    hash_algorithm: "BLAKE3-512",
+    signature_algorithm: "ML-DSA-87",
     task_id: task.task_id,
     task_digest: task.task_digest,
     capability: task.capability_id,
