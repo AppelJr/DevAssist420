@@ -100,16 +100,16 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }))
 // GateOne remains the sole authorization issuer. DevAssist consumes its
 // short-lived ML-DSA-87 receipt through GateOne's existing local verifier CLI.
 app.locals.verifyGateOneReceipt = createGateOneReceiptVerifier()
-const protectedExecutionPaths = [
-  "/api/v1/chat", "/api/chat", "/api/v1/shortcut/route",
+const protectedExecutionPaths = ["/api/v1/chat", "/api/chat", "/api/v1/shortcut/route"]
+const protectedPostPaths = [
   "/api/v1/models/active", "/api/models/active",
   "/api/v1/runtime/mode", "/api/runtime/mode",
   "/api/v1/runtime/max-tokens", "/api/runtime/max-tokens",
   "/api/v1/memory", "/api/memory",
-  "/api/v1/memory/:id", "/api/memory/:id",
 ]
+const protectedDeletePaths = ["/api/v1/memory/:id", "/api/memory/:id"]
 
-app.use(protectedExecutionPaths, (req, res, next) => {
+function requireScarTurnEvidence(req, res, next) {
   if (!req.auditContext?.scar_start || typeof req.auditContext.scar_start.entry_hash !== "string") {
     return res.status(503).json({
       error: "SCAR turn evidence unavailable",
@@ -119,9 +119,9 @@ app.use(protectedExecutionPaths, (req, res, next) => {
     })
   }
   return next()
-})
-app.use(protectedExecutionPaths, requireParallelGateAuthorization)
-app.use(protectedExecutionPaths, (req, res, next) => {
+}
+
+function recordGateOneReceiptEvidence(req, res, next) {
   try {
     const claims = req.parallelAuthorization
     const entry = auditRuntime.recordAuthorization(req.auditContext, {
@@ -146,7 +146,16 @@ app.use(protectedExecutionPaths, (req, res, next) => {
       network_accessed: false,
     })
   }
-})
+}
+
+const gateOneExecutionChain = [
+  requireScarTurnEvidence,
+  requireParallelGateAuthorization,
+  recordGateOneReceiptEvidence,
+]
+app.use(protectedExecutionPaths, ...gateOneExecutionChain)
+app.post(protectedPostPaths, ...gateOneExecutionChain)
+app.delete(protectedDeletePaths, ...gateOneExecutionChain)
 
 const logger = winston.createLogger({ level: "info", format: winston.format.combine(winston.format.timestamp(), winston.format.errors({ stack: true }), winston.format.json()), defaultMeta: { service: "devassist-api" }, transports: [new winston.transports.File({ filename: "error.log", level: "error" }), new winston.transports.File({ filename: "combined.log" })] })
 if (process.env.NODE_ENV !== "production") logger.add(new winston.transports.Console({ format: winston.format.simple() }))
