@@ -48,7 +48,7 @@ function gateOnePayload(base = {}, options = {}) {
     intent,
     scope,
     task_envelope: taskEnvelope,
-    task_payload: { operation: intent, target, request: base.message || base.messages || null },
+    task_payload: { operation: intent, target, capability_id: capabilityId, capability, scope, input: base },
     gateone_receipt: { receipt_id: `test-receipt-${taskCounter}` },
   }
 }
