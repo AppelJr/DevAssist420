@@ -28,6 +28,7 @@ on:
       - "backend/**/*.js"
       - "backend/python/**/*.py"
       - "backend/python/requirements.txt"
+      - "backend/python/build_liboqs.sh"
   workflow_dispatch:
     inputs:
       publish_image:
