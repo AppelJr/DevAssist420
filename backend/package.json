@@ -6,10 +6,10 @@
   "scripts": {
     "start": "node node/server.js",
     "dev": "nodemon node/server.js",
-    "test": "jest --config jest.config.cjs",
+    "test": "node --test node/*.node-test.js node/__tests__/app.test.js node/local-control-plane.test.js node/parallel-gate-middleware.test.js node/sovereignty-loop.test.js",
     "lint": "eslint node",
     "security-audit": "npm audit",
-    "test:runtime": "node --test node/*.node-test.js node/__tests__/app.test.js node/local-control-plane.test.js"
+    "test:runtime": "node/*.node-test.js node/__tests__/app.test.js node/local-control-plane.test.js node/parallel-gate-middleware.test.js node/sovereignty-loop.test.js"
   },
   "dependencies": {
     "express": "^4.22.3",
@@ -22,7 +22,6 @@
   },
   "devDependencies": {
     "nodemon": "^3.0.1",
-    "jest": "^29.6.1",
     "eslint": "^8.45.0"
   },
   "engines": {
