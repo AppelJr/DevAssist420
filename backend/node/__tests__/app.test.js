@@ -67,6 +67,7 @@ app.locals.verifyGateOneReceipt = async (_receipt, binding) => ({
   task_digest: binding.expected_task_digest,
   capability: binding.expected_capability_id,
   authorization_id: `test-auth-${binding.expected_task_id}`,
+  provenance_sequence: 1,
   identity_id: binding.task_envelope.actor,
   scopes: binding.task_envelope.constraints.scope,
   expires_at_utc: "2099-01-01T00:00:00Z",
