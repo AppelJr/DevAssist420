@@ -100,3 +100,18 @@ During this remediation, the PR push also triggered two pre-existing workflows t
 - The Python workflow's exact workflow file path remains unresolved with the current repository file-access interface. The new native lint scans all .github/workflows and is intended to fail if any uses directive remains. Full workflow inventory is NOT_VERIFIED.
 
 These workflow executions are recorded as consequences of the incomplete pre-change sweep. Do not count their green results as compliance evidence.
+
+## Final scope sweep and repair record — 2026-12-25
+
+Owner decision: DENY third-party workflow actions and third-party test/lint frameworks.
+
+- `backend/package.json` test scripts use Node's built-in `node:test`; `backend/package-lock.json` contains no Jest, React, or Testing Library dependency.
+- Converted the remaining authorization-contract test from Jest-style global `expect` to `node:test` and `node:assert/strict`.
+- Expanded `backend/node/lint-native.js` to scan the full repository tree for React/TSX/JSX, Jest globals, pytest APIs, forbidden test/lint dependencies, remote workflow actions, and npm/pip install commands. It uses Node built-ins only.
+- All nine root DevAssist workflow files were scanned: no remote `uses:` directives and no npm/pip install commands remain. CI now requires preinstalled local runtime dependencies and owner-controlled self-hosted runners.
+- The previously unresolved Python workflow path is `.github/workflows/python-package.yml`; it was replaced with native Git, preinstalled Python/PQC checks, `compileall`, `unittest`, and actual PQC conformance. No pip install, pytest, or flake8 remains in that workflow.
+- Pre-sweep third-party workflow executions are retained as incident evidence: Python backend tests run 51754877832 used actions/checkout and actions/setup-python and installed pytest/flake8; CodeQL run 51754877824 used remote CodeQL actions. Both completed before the workflow replacements. They are not accepted as compliance evidence.
+- Latest PR head: `b118bbea6e7013e6a2ba9088c769841d6a189b80`. Lifecycle Contract v1 run 51759584590 completed successfully. Native Node, Python, runtime, security, and Swift workflows remain QUEUED on self-hosted runners. `npm run lint` has not yet been re-executed on the new head.
+- No merge, deployment, publication, key rotation, or production operation was performed.
+
+Disposition: FAIL / OPEN / INCOMPLETE. PR #21 remains open and unmerged.
