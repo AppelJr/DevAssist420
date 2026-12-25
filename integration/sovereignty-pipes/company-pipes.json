@@ -267,7 +267,8 @@
     "devassist_scar_new_events": "BLAKE3-512",
     "devassist_scar_legacy_records": "SHA3-512_READ_AND_VERIFY_ONLY",
     "gitsov_repository_evidence": "BLAKE3-512",
-    "ulpa_accounting": "SHA-256_SEPARATE_LEDGER_NOT_SCAR"
+    "ulpa_accounting": "SHA-256_SEPARATE_LEDGER_NOT_SCAR",
+    "risk_engine_task_digest": "BLAKE3-512_EXACT_GENESIS_V3_DIGEST_PASSTHROUGH_NO_REHASH"
   },
   "signature_profiles": {
     "gateone_authorization_receipt": "ML-DSA-87",
@@ -294,5 +295,9 @@
     "expires_at",
     "digest",
     "signature_b64"
-  ]
+  ],
+  "bindings": {
+    "risk_engine_target": "Genesis v3 target is passed unchanged as RiskAssessmentRequest.target_id and owner-approval target binding",
+    "risk_engine_digest": "Genesis v3 BLAKE3-512 digest is passed unchanged as RiskAssessmentRequest.request_digest"
+  }
 }
