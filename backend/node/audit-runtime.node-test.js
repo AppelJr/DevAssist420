@@ -1,6 +1,8 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const { blake3 } = require("@noble/hashes/blake3.js");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -21,6 +23,8 @@ test("every HTTP turn gets durable SCAR start and completion records", (t) => {
   assert.equal(Boolean(result.entry_hash), true);
   assert.equal(verifyChain(runtime.scarPath).valid, true);
   const entries = runtime.scarEntries();
+  assert.equal(entries[0].integrity.algorithm, "BLAKE3-512");
+  assert.equal(entries[1].integrity.algorithm, "BLAKE3-512");
   assert.deepEqual(entries.map((entry) => entry.event_type), ["TURN_STARTED", "TURN_COMPLETED"]);
   assert.equal(entries[0].session_ref, entries[1].session_ref);
   assert.equal(entries[0].turn_ref, entries[1].turn_ref);
@@ -190,4 +194,56 @@ test("tampered SCAR entry is detected", (t) => {
   lines[0] = JSON.stringify(entry);
   fs.writeFileSync(scarPath, lines.join("\n") + "\n");
   assert.equal(verifyChain(scarPath).valid, false);
+});
+
+
+
+test("legacy SHA3 SCAR history is preserved and new events use BLAKE3-512", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-migration-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const scarPath = path.join(dir, "scar.jsonl");
+  const ulpaPath = path.join(dir, "ulpa.jsonl");
+
+  function canonical(value) {
+    if (Array.isArray(value)) return value.map(canonical);
+    if (value && typeof value === "object") {
+      const output = {};
+      for (const key of Object.keys(value).sort()) output[key] = canonical(value[key]);
+      return output;
+    }
+    return value;
+  }
+  const stable = (value) => JSON.stringify(canonical(value));
+  const legacyBody = {
+    sequence: 1,
+    event_type: "LEGACY_SHA3_EVENT",
+    observed_at: "2026-12-24T00:00:00.000Z",
+    session_ref: "legacy-session-00000001",
+    turn_ref: "legacy-turn-000000001",
+    turn_sequence: 1,
+    prev_hash: "0".repeat(128),
+    integrity: {
+      algorithm: "SHA3-512",
+      chain_status: "HASH_CHAINED",
+      signer_status: "NOT_CONFIGURED",
+    },
+  };
+  const legacyHash = crypto.createHash("sha3-512").update(stable(legacyBody), "utf8").digest("hex");
+  const legacyBytes = Buffer.from(stable({ ...legacyBody, entry_hash: legacyHash }) + "\n", "utf8");
+  fs.writeFileSync(scarPath, legacyBytes);
+
+  const runtime = new AuditRuntime({ scarPath, ulpaPath });
+  assert.equal(verifyChain(scarPath).valid, true);
+  assert.deepEqual(fs.readFileSync(scarPath), legacyBytes);
+
+  const req = { headers: {}, path: "/api/chat", method: "POST" };
+  runtime.beginTurn(req);
+  const entries = runtime.scarEntries();
+  assert.equal(entries[0].integrity.algorithm, "SHA3-512");
+  assert.equal(entries[1].integrity.algorithm, "BLAKE3-512");
+  const { entry_hash: actual, ...body } = entries[1];
+  const expected = Buffer.from(blake3(Buffer.from(stable(body), "utf8"), { dkLen: 64 })).toString("hex");
+  assert.equal(actual, expected);
+  assert.equal(verifyChain(scarPath).valid, true);
+  assert.deepEqual(fs.readFileSync(scarPath).subarray(0, legacyBytes.length), legacyBytes);
 });

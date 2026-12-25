@@ -48,7 +48,7 @@ Default storage is under:
 
 `$HOME/Admin/On Device Memory Storage/audit/`
 
-The writer uses restrictive directory/file permissions, append mode, fsync, and a per-file lock directory with bounded waiting and stale-owner recovery. SCAR currently uses a SHA3-512 hash chain; ULPA uses SHA-256 so its ledger envelope is compatible with the existing Python `HashChainLedger`. Existing chain corruption refuses further appends. These are tamper-evident integrity chains, not signer authenticity. SCAR SHA3-512 is not the required BLAKE3 implementation.
+The writer uses restrictive directory/file permissions, append mode, fsync, and a per-file lock directory with bounded waiting and stale-owner recovery. New SCAR events use BLAKE3-512. Existing records explicitly marked SHA3-512 are verified as legacy history and remain byte-for-byte unchanged; the first BLAKE3-512 event links to the prior event hash. ULPA continues to use its separate SHA-256 accounting chain so its envelope remains compatible with the existing Python `HashChainLedger`. Existing chain corruption refuses further appends. These local chains are tamper-evident integrity evidence, not signer authenticity. The DevAssist Node SCAR sink is still unsigned and is not yet the GateOne signed SCAR sink.
 
 Read-only endpoints:
 

@@ -1,7 +1,7 @@
 [![Python package](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml) [![OAUTH-API-GENERATOR](https://github.com/AppelJr/DevAssist420/actions/workflows/Sovereign_OAuth_Generator.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/Sovereign_OAuth_Generator.yml)
 ## DevAssist420 - Professional iOS Development Assistant
 
-Local-first iOS application with a Node.js API and a loopback-only inference adapter. The backend does not currently establish a trusted owner identity or JWT-authenticated remote API session. See [Runtime Security Status](docs/RUNTIME_SECURITY_STATUS.md) for the implemented controls and explicit gaps.
+Local-first iOS application with a Node.js API and a loopback-only inference adapter. Protected execution and state-mutation routes consume GateOne's signed ML-DSA-87 authorization receipts and fail closed when the existing GateOne verifier is unavailable. The API remains loopback-first and does not claim a JWT-authenticated remote session. See [Runtime Security Status](docs/RUNTIME_SECURITY_STATUS.md) for verifier configuration and remaining gaps.
 
 ## 🔒 Security Features
 
@@ -23,7 +23,7 @@ Local-first iOS application with a Node.js API and a loopback-only inference ada
 ### Backend API (Node.js/Express)
 - **Security Middleware**: Helmet, CORS, rate limiting
 - **Input Validation**: python + nodelab -validator for request sanitization
-- **Evidence Logging**: local JSONL evidence records; these are not a signed or independently verified SCAR ledger
+- **Evidence Logging**: local BLAKE3-512 SCAR hash chain plus a separate SHA-256 ULPA accounting ledger; DevAssist local SCAR records are unsigned and not externally anchored
 - **Error Handling**: Proper error responses and logging
 
 ## 📱 Features
@@ -75,7 +75,7 @@ The inspected Node backend has a deliberately narrower cryptographic surface tha
 
 **Present in the inspected Node runtime:**
 - HMAC-SHA256 tags for memory entries and deletion confirmation, keyed by `DEVASSIST_STATE_SECRET`.
-- SHA3-512 digests for local inference input/output evidence.
+- SHA3-512 content fingerprints for local inference input/output evidence; the SCAR chain itself uses BLAKE3-512.
 - Loopback HTTP transport for the configured inference provider.
 
 **Not implemented in the inspected Node runtime:**
@@ -145,8 +145,8 @@ This repository does not establish an Apple App Store approval or formal complia
 - The inference adapter accepts only HTTP loopback URLs and blocks remote provider URLs.
 - Container binding is an explicit deployment option; it does not provide JWT authentication or trusted owner identity.
 - The Node state store persists JSON without encryption at rest.
-- The Shortcut authorization path fails closed when trusted identity/capability context is absent.
-- Cryptographic SCAR signing, ML-DSA attestation, and immutable remote anchoring are not implemented in the inspected Node runtime.
+- Chat, Shortcut, memory mutations/authorized queries, model selection, and runtime configuration changes require a verified GateOne receipt bound to the exact Genesis v3 task digest, target, capability, scope, and request payload.
+- DevAssist verifies GateOne ML-DSA-87 authorization receipts through GateOne's existing CLI verifier. DevAssist's own SCAR chain remains unsigned; ML-DSA SCAR signing and external anchoring are not implemented.
 
 ### CI evidence
 The Node.js CI and runtime verification workflows have completed successfully on the inspected default-branch commit. Those runs verify the commands and tests defined in those workflows only. They do not certify App Store compliance, cryptographic attestation, remote authentication, or production deployment.

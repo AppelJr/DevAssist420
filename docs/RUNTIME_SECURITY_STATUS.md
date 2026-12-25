@@ -1,49 +1,57 @@
 # DevAssist420 Runtime Security Status
 
-**Scope:** Node backend source at the default branch commit inspected for this update. This document is a source-level status record, not a certification.
+**Scope:** Integration branch `integration/lifecycle-contract-v1-20261222`. This is a source-level status record; branch CI and live device integration are separate verification gates. It is not a certification or deployment claim.
 
-## Verified implementation
+## Implemented in this branch
 
 | Control | Observed implementation | Boundary |
 |---|---|---|
 | API binding | Loopback by default; optional container bind requires explicit environment flag | Not remote authentication |
-| Inference transport | HTTP POST to configured loopback endpoint; remote URLs rejected; redirect disabled; timeout and response-size limit | No external provider invocation |
-| Input validation | Bounded chat messages, token limits, context size, and Shortcut text length | Does not authenticate the caller |
-| Rate limiting | Express rate limiter on API routes | Availability control, not identity |
-| Memory integrity | HMAC-SHA256 over memory content | Not asymmetric signature or encryption |
-| Inference evidence | SHA3-512 input/output digests appended to local JSONL evidence | No chain verifier, signature, or remote anchor |
-| Shortcut authorization | Reads `req.sovereigntyIdentity`; unknown/missing actor is denied | No identity middleware found in the inspected Node entry point |
-| Shortcut verdict | Explicitly reports `unattested`, algorithm `none`, signature status `not_implemented` | No ML-DSA or owner signature |
+| GateOne authorization | Chat, Shortcut, memory mutation/query, model selection, and runtime configuration routes require a GateOne v2 receipt | Fails closed if verifier or trust configuration is unavailable |
+| Receipt verification | Node adapter invokes the existing GateOne `scripts/verify_authorization_receipt.py` using `spawn`, no shell, bounded input/output, timeout, pinned repo path | Requires trusted ML-DSA-87 public key, GateOne trust DB, liboqs, and configured local GateOne checkout |
+| Task binding | Genesis v3 envelope, raw 128-hex BLAKE3-512 digest, target, intent, capability, scope, audience, and full request input are checked against the signed task payload | GateOne CLI verifies receipt and payload digest; Node middleware checks request/payload equality |
+| Local policy | Shortcut route uses GateOne-verified claims and a separate SafetyGovernor risk check; caller actor labels and override flags do not authorize | Safety decision can deny; it cannot grant authority |
+| SCAR turn/authorization/invocation records | Local append-only SCAR chain writes BLAKE3-512 for new events | Hash-chain integrity only; local DevAssist records are not signed |
+| ULPA invocation accounting | Separate SHA-256 accounting chain; provider invocation is preflighted, started, and recorded; failed evidence append blocks further work | Not a SCAR hash chain and not a replacement for GateOne SCAR |
+| Evidence failure behavior | SCAR start, GateOne authorization evidence, and invocation-start append failures block execution; post-invocation evidence failure is surfaced with execution status | A provider call already made cannot be undone |
+| Memory integrity | HMAC-SHA256 tags over memory content | Not asymmetric signature or encryption |
 
-## Not implemented in the inspected Node runtime
+## Required local verifier configuration
 
-- JWT validation and trusted owner identity establishment.
-- Owner/machine two-key authorization and device attestation.
-- ML-DSA, SLH-DSA, Ed25519, ML-KEM, or other PQC signing/key exchange.
-- BLAKE3 and Argon2id.
-- Encryption-at-rest for the persisted Node state JSON.
-- Signed, independently verifiable, durable SCAR chain or remote anchor.
-- Remote inference provider transport.
+The Node adapter reuses the GateOne verifier CLI; it does not implement a second ML-DSA verifier. Configure these process environment values from trusted local provisioning:
 
-These are real implementation gaps. They must not be replaced with green status labels or described as implemented because a different subsystem contains a hash or HMAC.
+- `GATEONE_REPO_ROOT` — absolute path to the existing GateOne checkout.
+- `GATEONE_RECEIPT_VERIFIER_PATH` — optional absolute path to `scripts/verify_authorization_receipt.py`; if omitted, that path under the repo root is used.
+- `GATEONE_PYTHON` — optional Python executable; defaults to `python3`.
+- `GATEONE_MLDSA87_PUBLIC_KEY_B64` — owner-authorized receipt verification key.
+- `GATEONE_TRUST_DB_PATH` — GateOne replay/trust database path.
+- `OQS_INSTALL_PATH` — liboqs installation path required by the current GateOne verifier.
 
-## Evidence reviewed
+These values are not accepted from HTTP request bodies. Missing or invalid configuration denies protected operations.
 
-- `backend/node/server.js`: loopback bind policy and port validation.
-- `backend/node/index.js`: API routes, rate limit, validation, local inference wiring, Shortcut route registration.
-- `backend/node/inference-provider.js`: loopback-only URL enforcement, timeout, redirect rejection, response-size bound.
-- `backend/node/local-control-plane.js`: Shortcut authorization and explicit unattested verdict.
-- `backend/node/state-store.js`: HMAC-SHA256 memory tags and plaintext JSON persistence.
-- `backend/node/inference-provider.node-test.js`: deterministic transport-boundary tests.
-- `.github/workflows/node.js.yml`: locked install and backend test command.
-- `.github/workflows/devassist420-runtime.yml`: container health and Node/Python runtime tests.
+## Cryptographic separation
+
+- Genesis v3 task digest: BLAKE3-512, raw 128 lowercase hexadecimal characters.
+- GateOne authorization receipt: BLAKE3-512 task binding and ML-DSA-87 signature.
+- GateOne SCAR event chain: BLAKE3-512 for new events; historical SHA3-512 records remain read/verify-only. The inspected GateOne SCAR event signer is Ed25519.
+- DevAssist local SCAR chain: BLAKE3-512 integrity chain, unsigned.
+- ULPA accounting chain: SHA-256, separate accounting ledger.
+- Local inference input/output fingerprints: SHA3-512 content fingerprints; they are not the SCAR chain hash.
+
+No algorithm substitution or cross-ledger migration is implied.
+
+## Remaining implementation and verification gaps
+
+- Provisioning and live invocation of the GateOne verifier on each supported device/OS.
+- Independent verification of DevAssist local SCAR chain signatures; local DevAssist events are currently unsigned.
+- Durable restart-time verification and external anchoring of the DevAssist local SCAR chain.
+- Encryption-at-rest for persisted Node state JSON.
+- Remote API authentication; the API remains loopback-first and does not claim a JWT-authenticated remote session.
+- End-to-end provider usage/billing evidence reconciliation beyond the ULPA metadata ledger.
+- Cross-platform native execution adapters and assistive-technology validation.
+- Full end-to-end CI across Genesis, GateOne, Sovereignty-AI-Gate, Risk Engine, DevAssist420, GitSovereign, and ULPA.
 
 ## Verification status
 
-The default-branch workflow runs observed during this review:
-- Node.js CI run #54: completed successfully.
-- DevAssist420 Runtime Verification run #56: completed successfully.
-- Python package run #54: completed successfully.
-- CodeQL Advanced run #54: completed successfully.
+**NOT YET VERIFIED ON THIS BRANCH.** Source changes are present, but CI must pass on the current PR head, and the real GateOne verifier must be exercised with owner-provisioned keys and the persistent trust database. A test verifier fixture is not production cryptographic evidence.
 
-These are workflow outcomes, not proof of App Store approval, remote authentication, PQC signatures, or a production deployment.

@@ -1,7 +1,14 @@
-const fs = require("fs")
-const http = require("http")
-const os = require("os")
-const path = require("path")
+const fs = require("node:fs")
+const http = require("node:http")
+const os = require("node:os")
+const path = require("node:path")
+
+const { after, describe, test } = require("node:test")
+const assert = require("node:assert/strict")
+
+function assertMatch(actual, expected) {
+  for (const [key, value] of Object.entries(expected)) assert.deepEqual(actual[key], value)
+}
 
 const statePath = path.join(os.tmpdir(), `devassist-state-${process.pid}.json`)
 process.env.DEVASSIST_STATE_PATH = statePath
@@ -9,8 +16,59 @@ process.env.DEVASSIST_STATE_SECRET = "devassist-test-secret"
 delete process.env.DEVASSIST_INFERENCE_URL
 
 const app = require("../index")
+let taskCounter = 0
 
-function request(method, pathname, payload) {
+function gateOnePayload(base = {}, options = {}) {
+  taskCounter += 1
+  const taskId = `test-task-${taskCounter}`
+  const taskDigest = taskCounter.toString(16).padStart(128, "0")
+  const capability = options.capability || "provider.inference"
+  const capabilityId = options.capabilityId || `cap-${capability}`
+  const target = options.target || "devassist420://chat"
+  const intent = options.intent || "provider.inference"
+  const scope = options.scope || "provider:inference"
+  const taskEnvelope = {
+    schema_version: "sovereignty.genesis.task-envelope.v3",
+    hash_algorithm: "BLAKE3-512",
+    signature_algorithm: "ML-DSA-87",
+    envelope_id: taskId,
+    digest: taskDigest,
+    actor: "owner-test",
+    intent,
+    target,
+    constraints: { scope: [scope] },
+  }
+  return {
+    ...base,
+    task_id: taskId,
+    task_digest: taskDigest,
+    capability_id: capabilityId,
+    capability,
+    target,
+    intent,
+    scope,
+    task_envelope: taskEnvelope,
+    task_payload: { operation: intent, target, capability_id: capabilityId, capability, scope, input: base },
+    gateone_receipt: { receipt_id: `test-receipt-${taskCounter}` },
+  }
+}
+
+app.locals.verifyGateOneReceipt = async (_receipt, binding) => ({
+  signature_verified: true,
+  hash_algorithm: "BLAKE3-512",
+  signature_algorithm: "ML-DSA-87",
+  issuer: "gateone",
+  decision: "ALLOW",
+  task_id: binding.expected_task_id,
+  task_digest: binding.expected_task_digest,
+  capability: binding.expected_capability_id,
+  authorization_id: `test-auth-${binding.expected_task_id}`,
+  identity_id: binding.task_envelope.actor,
+  scopes: binding.task_envelope.constraints.scope,
+  expires_at_utc: "2099-01-01T00:00:00Z",
+})
+
+function request(method, pathname, payload, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const server = app.listen(0, () => {
       const { port } = server.address()
@@ -22,12 +80,10 @@ function request(method, pathname, payload) {
           port,
           path: pathname,
           method,
-          headers: body
-            ? {
-                "Content-Type": "application/json",
-                "Content-Length": Buffer.byteLength(body),
-              }
-            : {},
+          headers: {
+            ...(body ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) } : {}),
+            ...extraHeaders,
+          },
         },
         (res) => {
           let data = ""
@@ -60,7 +116,7 @@ function request(method, pathname, payload) {
 }
 
 describe("backend API", () => {
-  afterAll(() => {
+  after(() => {
     if (fs.existsSync(statePath)) {
       fs.unlinkSync(statePath)
     }
@@ -69,22 +125,22 @@ describe("backend API", () => {
   test("serves health checks on versioned and legacy routes", async () => {
     const response = await request("GET", "/api/v1/health")
 
-    expect(response.statusCode).toBe(200)
-    expect(response.body).toMatchObject({
+    assert.equal(response.statusCode, 200)
+    assertMatch(response.body, {
       status: "healthy",
       version: "4.2.0",
     })
   })
 
   test("fails closed when no local inference provider is configured", async () => {
-    const response = await request("POST", "/api/v1/chat", {
+    const response = await request("POST", "/api/v1/chat", gateOnePayload({
       message: "hello",
       deviceId: "550e8400-e29b-41d4-a716-446655440000",
       timestamp: Date.now(),
-    })
+    }))
 
-    expect(response.statusCode).toBe(503)
-    expect(response.body).toMatchObject({
+    assert.equal(response.statusCode, 503)
+    assertMatch(response.body, {
       error: "Inference unavailable",
       code: "INFERENCE_PROVIDER_NOT_CONFIGURED",
       network_accessed: false,
@@ -92,99 +148,68 @@ describe("backend API", () => {
   })
 
   test("keeps chat overrides request-scoped when provider dispatch fails", async () => {
-    const response = await request("POST", "/api/v1/chat", {
+    const response = await request("POST", "/api/v1/chat", gateOnePayload({
       messages: [{ role: "user", content: "hello" }],
       max_tokens: 256,
       runtimeMode: "hybrid",
       stream: false,
       context: {},
-    })
+    }))
 
-    expect(response.statusCode).toBe(503)
-    expect(response.body.code).toBe("INFERENCE_PROVIDER_NOT_CONFIGURED")
+    assert.equal(response.statusCode, 503)
+    assert.equal(response.body.code, "INFERENCE_PROVIDER_NOT_CONFIGURED")
 
     const report = await request("GET", "/api/v1/security/report")
-    expect(report.statusCode).toBe(200)
-    expect(report.body).toMatchObject({
+    assert.equal(report.statusCode, 200)
+    assertMatch(report.body, {
       runtimeMode: "offline",
       maxTokens: 2048,
     })
   })
 
   test("rejects invalid chat payloads", async () => {
-    const response = await request("POST", "/api/v1/chat", {
-      message: "",
-    })
+    const response = await request("POST", "/api/v1/chat", gateOnePayload({ message: "" }))
 
-    expect(response.statusCode).toBe(400)
-    expect(response.body.error).toBe("Validation failed")
+    assert.equal(response.statusCode, 400)
+    assert.equal(response.body.error, "Validation failed")
   })
 
   test("returns the live security report", async () => {
     const response = await request("GET", "/api/v1/security/report")
 
-    expect(response.statusCode).toBe(200)
-    expect(response.body).toMatchObject({
+    assert.equal(response.statusCode, 200)
+    assertMatch(response.body, {
       localOnly: true,
       runtimeMode: "offline",
       maxTokens: 2048,
     })
-    expect(response.body.signature.algorithm).toBe("HMAC-SHA256")
+    assert.equal(response.body.signature.algorithm, "HMAC-SHA256")
   })
 
   test("protects memory deletion with a signature gate", async () => {
-    const createResponse = await request("POST", "/api/v1/memory", {
+    const createResponse = await request("POST", "/api/v1/memory", gateOnePayload({
       content: "owner note",
       kind: "text",
       author: "owner",
-    })
+    }, { capability: "memory.write", capabilityId: "cap-memory-write", target: "devassist420://memory", intent: "memory.create", scope: "memory:write" }))
 
-    expect(createResponse.statusCode).toBe(201)
+    assert.equal(createResponse.statusCode, 201)
     const { id, signature } = createResponse.body.memory
 
-    const denied = await request("DELETE", `/api/v1/memory/${id}`)
-    expect(denied.statusCode).toBe(403)
-    expect(denied.body.error).toMatch(/confirmation/i)
+    const denied = await request("DELETE", `/api/v1/memory/${id}`, gateOnePayload({}, { capability: "memory.delete", capabilityId: "cap-memory-delete", target: `devassist420://memory/${id}`, intent: "memory.delete", scope: "memory:delete" }))
+    assert.equal(denied.statusCode, 403)
+    assert.match(denied.body.error, /confirmation/i)
 
-    const signed = await new Promise((resolve, reject) => {
-      const server = app.listen(0, () => {
-        const { port } = server.address()
-        const body = null
-        const req = http.request(
-          {
-            host: "127.0.0.1",
-            port,
-            path: `/api/v1/memory/${id}`,
-            method: "DELETE",
-            headers: {
-              "X-DevAssist-Confirm-Delete": "true",
-              "X-DevAssist-Delete-Signature": signature,
-            },
-          },
-          (res) => {
-            res.resume()
-            res.on("end", () => {
-              server.close(() =>
-                resolve({
-                  statusCode: res.statusCode,
-                }),
-              )
-            })
-          },
-        )
+    const signed = await request(
+      "DELETE",
+      `/api/v1/memory/${id}`,
+      gateOnePayload({}, { capability: "memory.delete", capabilityId: "cap-memory-delete", target: `devassist420://memory/${id}`, intent: "memory.delete", scope: "memory:delete" }),
+      {
+        "X-DevAssist-Confirm-Delete": "true",
+        "X-DevAssist-Delete-Signature": signature,
+      },
+    )
 
-        req.on("error", (error) => {
-          server.close(() => reject(error))
-        })
-
-        if (body) {
-          req.write(body)
-        }
-
-        req.end()
-      })
-    })
-
-    expect(signed.statusCode).toBe(204)
+    assert.equal(signed.statusCode, 204)
   })
 })

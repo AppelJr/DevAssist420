@@ -17,8 +17,32 @@ function response() {
 
 const task = {
   task_id: "task-1",
-  task_digest: "a".repeat(64),
+  task_digest: "a".repeat(128),
+  capability_id: "cap-inference",
   capability: "ai.inference",
+  target: "repo://Sovereignty-0ne/GitSovereign",
+  intent: "ai.inference",
+  scope: "repository/read",
+  task_envelope: {
+    schema_version: "sovereignty.genesis.task-envelope.v3",
+    hash_algorithm: "BLAKE3-512",
+    signature_algorithm: "ML-DSA-87",
+    envelope_id: "task-1",
+    digest: "a".repeat(128),
+    actor: "owner-1",
+    intent: "ai.inference",
+    target: "repo://Sovereignty-0ne/GitSovereign",
+    constraints: { scope: ["repository/read"] },
+  },
+  task_payload: {
+    operation: "ai.inference",
+    target: "repo://Sovereignty-0ne/GitSovereign",
+    capability_id: "cap-inference",
+    capability: "ai.inference",
+    scope: "repository/read",
+    input: {},
+  },
+  gateone_receipt: { signed: "opaque" },
 };
 
 function claims(overrides = {}) {
@@ -26,26 +50,31 @@ function claims(overrides = {}) {
     signature_verified: true,
     issuer: "gateone",
     decision: "ALLOW",
+    hash_algorithm: "BLAKE3-512",
+    signature_algorithm: "ML-DSA-87",
     task_id: task.task_id,
     task_digest: task.task_digest,
-    capability: task.capability,
+    capability: task.capability_id,
     authorization_id: "gate-auth-1",
+    identity_id: task.task_envelope.actor,
+    scopes: ["repository/read"],
     expires_at_utc: "2099-01-01T00:00:00Z",
     ...overrides,
   };
 }
 
-test("accepts Genesis SHA-256 and DevAssist BLAKE3-512 task digests", () => {
-  expect(validTaskDigest("a".repeat(64))).toBe(true);
-  expect(validTaskDigest("blake3-512:" + "b".repeat(128))).toBe(true);
-  expect(validTaskDigest("c".repeat(128))).toBe(true);
+test("accepts only raw 128-hex Genesis BLAKE3-512 task digests", () => {
+  expect(validTaskDigest("a".repeat(128))).toBe(true);
+  expect(validTaskDigest("a".repeat(64))).toBe(false);
+  expect(validTaskDigest("blake3-512:" + "b".repeat(128))).toBe(false);
   expect(validTaskDigest("sha256:" + "a".repeat(64))).toBe(false);
-  expect(validTaskDigest("a".repeat(63))).toBe(false);
+  expect(validTaskDigest("a".repeat(127))).toBe(false);
 });
 
-test("missing authorization is denied before execution", async () => {
-  const middleware = createParallelGateMiddleware({ verifyReceipt: jest.fn() });
-  const req = { body: task };
+test("missing GateOne receipt is denied before verification or execution", async () => {
+  const verifyReceipt = jest.fn();
+  const middleware = createParallelGateMiddleware({ verifyReceipt });
+  const req = { body: { ...task, gateone_receipt: undefined } };
   const res = response();
   const next = jest.fn();
 
@@ -54,35 +83,42 @@ test("missing authorization is denied before execution", async () => {
   expect(res.statusCode).toBe(403);
   expect(res.body.code).toBe("GATE_AUTHORIZATION_REQUIRED");
   expect(res.body.execution_performed).toBe(false);
+  expect(verifyReceipt).not.toHaveBeenCalled();
   expect(next).not.toHaveBeenCalled();
 });
 
-test("verifies exact task, digest, capability, issuer, and signature status", async () => {
-  const verifyReceipt = jest.fn(async (_receipt, expected) => claims(expected));
+test("verifies receipt against the exact Genesis envelope, payload, target, and capability", async () => {
+  const verifyReceipt = jest.fn(async () => claims());
   const middleware = createParallelGateMiddleware({ verifyReceipt });
-  const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
+  const req = { body: task };
   const res = response();
   const next = jest.fn();
 
   await middleware(req, res, next);
 
-  expect(verifyReceipt).toHaveBeenCalledWith(req.sovereigntyAuthorization, {
-    task_id: task.task_id,
-    task_digest: task.task_digest,
-    capability: task.capability,
+  expect(verifyReceipt).toHaveBeenCalledWith(task.gateone_receipt, {
+    task_envelope: task.task_envelope,
+    task_payload: task.task_payload,
+    expected_task_id: task.task_id,
+    expected_task_digest: task.task_digest,
+    expected_capability_id: task.capability_id,
+    expected_audience: "devassist420",
   });
   expect(next).toHaveBeenCalledTimes(1);
   expect(req.parallelTaskId).toBe(task.task_id);
   expect(req.parallelTaskDigest).toBe(task.task_digest);
+  expect(req.parallelCapabilityId).toBe(task.capability_id);
   expect(req.parallelCapability).toBe(task.capability);
+  expect(req.parallelTarget).toBe(task.target);
+  expect(req.parallelScope).toBe(task.scope);
   expect(req.parallelAuthorizationId).toBe("gate-auth-1");
 });
 
 test("task-mismatched authorization is denied", async () => {
   const middleware = createParallelGateMiddleware({
-    verifyReceipt: async () => claims({ task_digest: "c".repeat(64) }),
+    verifyReceipt: async () => claims({ task_digest: "c".repeat(128) }),
   });
-  const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
+  const req = { body: task };
   const res = response();
   const next = jest.fn();
 
@@ -93,27 +129,39 @@ test("task-mismatched authorization is denied", async () => {
   expect(next).not.toHaveBeenCalled();
 });
 
+test("target substitution is denied before verifier invocation", async () => {
+  const verifyReceipt = jest.fn();
+  const middleware = createParallelGateMiddleware({ verifyReceipt });
+  const req = { body: { ...task, target: "repo://different-target" } };
+  const res = response();
+  const next = jest.fn();
+
+  await middleware(req, res, next);
+
+  expect(res.statusCode).toBe(400);
+  expect(res.body.code).toBe("TASK_ENVELOPE_BINDING_REQUIRED");
+  expect(verifyReceipt).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+});
+
 test("expired authorization is denied", async () => {
   const middleware = createParallelGateMiddleware({
-    verifyReceipt: async (_receipt, expected) => claims({
-      ...expected,
-      expires_at_utc: "2000-01-01T00:00:00Z",
-    }),
+    verifyReceipt: async () => claims({ expires_at_utc: "2000-01-01T00:00:00Z" }),
     clock: () => Date.parse("2026-12-13T00:00:00Z"),
   });
-  const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
+  const req = { body: task };
   const res = response();
   const next = jest.fn();
 
   await middleware(req, res, next);
 
   expect(res.statusCode).toBe(403);
-  expect(res.body.code).toBe("GATEONE_RECEIPT_EXPIRED");
+  expect(res.body.code).toBe("GATEONE_RECEIPT_BINDING_INVALID");
   expect(next).not.toHaveBeenCalled();
 });
 
 test("missing host verifier is a visible configuration error", () => {
-  const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
+  const req = { body: task, app: { locals: {} } };
   const res = response();
   const next = jest.fn();
 
@@ -128,7 +176,7 @@ test("verifier transport failure is reported as unavailable, not allow", async (
   const middleware = createParallelGateMiddleware({
     verifyReceipt: async () => { throw new Error("GateOne unavailable"); },
   });
-  const req = { body: task, sovereigntyAuthorization: { signed: "opaque" } };
+  const req = { body: task };
   const res = response();
   const next = jest.fn();
 
@@ -139,13 +187,10 @@ test("verifier transport failure is reported as unavailable, not allow", async (
   expect(next).not.toHaveBeenCalled();
 });
 
-test("malformed task envelope is rejected before calling verifier", async () => {
+test("malformed Genesis task digest is rejected before verifier invocation", async () => {
   const verifyReceipt = jest.fn();
   const middleware = createParallelGateMiddleware({ verifyReceipt });
-  const req = {
-    body: { ...task, task_digest: "bad" },
-    sovereigntyAuthorization: { signed: "opaque" },
-  };
+  const req = { body: { ...task, task_digest: "bad" } };
   const res = response();
   const next = jest.fn();
 

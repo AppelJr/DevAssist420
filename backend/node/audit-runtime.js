@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
+const { blake3 } = require("@noble/hashes/blake3.js");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -25,12 +26,30 @@ function stableJson(value) {
   return JSON.stringify(canonical(value));
 }
 
-function digest(value, algorithm = "sha3-512") {
-  return crypto.createHash(algorithm).update(stableJson(value), "utf8").digest("hex");
+function normalizeHashAlgorithm(algorithm) {
+  const value = String(algorithm || "").toUpperCase().replaceAll("_", "-");
+  if (value === "BLAKE3" || value === "BLAKE3-512") return "blake3-512";
+  if (value === "SHA3-512") return "sha3-512";
+  if (value === "SHA256" || value === "SHA-256") return "sha256";
+  throw new Error("Unsupported audit hash profile: " + String(algorithm));
 }
 
-function genesisFor(algorithm = "sha3-512") {
-  return "0".repeat(algorithm === "sha256" ? 64 : 128);
+function digest(value, algorithm = "blake3-512") {
+  const selected = normalizeHashAlgorithm(algorithm);
+  const input = Buffer.from(stableJson(value), "utf8");
+  if (selected === "blake3-512") {
+    return Buffer.from(blake3(input, { dkLen: 64 })).toString("hex");
+  }
+  return crypto.createHash(selected).update(input).digest("hex");
+}
+
+function genesisFor(algorithm = "blake3-512") {
+  return "0".repeat(normalizeHashAlgorithm(algorithm) === "sha256" ? 64 : 128);
+}
+
+function entryHashAlgorithm(body, fallbackAlgorithm) {
+  const declared = body && body.integrity && body.integrity.algorithm;
+  return normalizeHashAlgorithm(declared || fallbackAlgorithm);
 }
 
 function assertNoContent(value, pathName = "event") {
@@ -55,8 +74,9 @@ function safeFile(filePath) {
   return resolved;
 }
 
-function verifyChain(filePath, algorithm = "sha3-512") {
-  const genesis = genesisFor(algorithm);
+function verifyChain(filePath, algorithm = "blake3-512") {
+  const fallbackAlgorithm = normalizeHashAlgorithm(algorithm);
+  const genesis = genesisFor(fallbackAlgorithm);
   if (!fs.existsSync(filePath)) return { valid: true, entries: 0, head_hash: genesis, errors: [] };
   let previous = genesis;
   let entries = 0;
@@ -71,7 +91,10 @@ function verifyChain(filePath, algorithm = "sha3-512") {
     let entry;
     try { entry = JSON.parse(lines[index]); } catch { errors.push(`line ${index + 1}: invalid JSON`); break; }
     const { entry_hash: actual, ...body } = entry;
-    if (body.prev_hash !== previous || actual !== digest(body, algorithm)) {
+    let entryAlgorithm;
+    try { entryAlgorithm = entryHashAlgorithm(body, fallbackAlgorithm); }
+    catch (error) { errors.push("line " + (index + 1) + ": " + error.message); break; }
+    if (body.prev_hash !== previous || actual !== digest(body, entryAlgorithm)) {
       errors.push(`line ${index + 1}: hash-chain mismatch`);
       break;
     }
@@ -137,17 +160,22 @@ function releaseLock(lockPath, token) {
   }
 }
 
-function appendChain(filePath, payload, algorithm = "sha3-512", prepare = null) {
+function appendChain(filePath, payload, algorithm = "blake3-512", prepare = null) {
   const target = safeFile(filePath)
+  const selectedAlgorithm = normalizeHashAlgorithm(algorithm)
   const lockPath = `${target}.lock`
   const lockToken = acquireLock(lockPath)
   try {
-    const state = verifyChain(target, algorithm)
+    const state = verifyChain(target, selectedAlgorithm)
     if (!state.valid) throw new Error(`Existing audit chain is invalid: ${state.errors.join("; ")}`)
-    const prepared = prepare ? prepare(payload, readEntries(target, algorithm)) : payload
+    const prepared = prepare ? prepare(payload, readEntries(target, selectedAlgorithm)) : payload
+    const eventAlgorithm = entryHashAlgorithm(prepared, selectedAlgorithm)
+    if (eventAlgorithm !== selectedAlgorithm) {
+      throw new Error("New audit record hash profile does not match the selected ledger profile")
+    }
     const body = { sequence: state.entries + 1, ...prepared, prev_hash: state.head_hash }
     assertNoContent(body)
-    const entry = { ...body, entry_hash: digest(body, algorithm) }
+    const entry = { ...body, entry_hash: digest(body, eventAlgorithm) }
     const line = Buffer.from(stableJson(entry) + "\n", "utf8")
     const noFollow = fs.constants.O_NOFOLLOW || 0
     const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600)
@@ -159,7 +187,7 @@ function appendChain(filePath, payload, algorithm = "sha3-512", prepare = null) 
     return entry
   } finally { releaseLock(lockPath, lockToken) }
 }
-function readEntries(filePath, algorithm = "sha3-512") {
+function readEntries(filePath, algorithm = "blake3-512") {
   if (!fs.existsSync(filePath)) return [];
   const state = verifyChain(filePath, algorithm);
   if (!state.valid) throw new Error(`Audit chain verification failed: ${state.errors.join("; ")}`);
@@ -236,8 +264,8 @@ class AuditRuntime {
         result: "STARTED",
         identity: { creator_id: "UNVERIFIED" },
         provenance: { source: "DevAssist420 HTTP middleware", process: `pid:${process.pid}` },
-        integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
-      }, "sha3-512", (payload, entries) => {
+        integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      }, "blake3-512", (payload, entries) => {
         const previous = entries
           .filter((entry) => entry.session_ref === sessionRef && Number.isSafeInteger(entry.turn_sequence))
           .reduce((max, entry) => Math.max(max, entry.turn_sequence), 0);
@@ -271,7 +299,7 @@ class AuditRuntime {
         result: { http_status: res.statusCode, scar_start_recorded: Boolean(context.scar_start) },
         identity: { creator_id: "UNVERIFIED" },
         provenance: { source: "DevAssist420 HTTP middleware", process: `pid:${process.pid}` },
-        integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+        integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
       });
     } catch (error) {
       return { recorded: false, error: error.message };
@@ -280,24 +308,33 @@ class AuditRuntime {
 
   recordAuthorization(context, authorization, safety) {
     return appendChain(this.scarPath, {
-      event_type: "AUTHORIZATION_DECISION",
+      event_type: "GATEONE_RECEIPT_VERIFIED",
       observed_at: new Date().toISOString(),
       session_ref: context?.session_ref || "UNRESOLVED",
       turn_ref: context?.turn_ref || "UNRESOLVED",
       turn_sequence: Number.isSafeInteger(context?.turn_sequence) ? context.turn_sequence : null,
-      identity: { creator_id: authorization?.actor_type === "owner" ? "OWNER_CLAIM_UNVERIFIED" : "UNVERIFIED" },
+      identity: { principal_id: authorization?.identity_id || "UNVERIFIED" },
       authorization: {
-        decision: authorization?.decision || "UNRESOLVED",
-        reason: authorization?.reason || "UNRESOLVED",
-        evidence_status: authorization?.evidence_status || "UNSIGNED_LOCAL_JSONL",
-        owner_cryptographic_verification: "NOT_IMPLEMENTED_IN_THIS_ROUTE",
+        authority: "GateOne",
+        decision: "RECEIPT_VERIFIED",
+        authorization_id: authorization?.authorization_id || null,
+        task_id: authorization?.task_id || null,
+        task_digest: authorization?.task_digest || null,
+        capability_id: authorization?.capability_id || authorization?.capability || null,
+        scopes: Array.isArray(authorization?.scopes) ? authorization.scopes : [],
+        hash_algorithm: authorization?.hash_algorithm || "BLAKE3-512",
+        signature_algorithm: authorization?.signature_algorithm || "ML-DSA-87",
+        signature_verified: authorization?.signature_verified === true,
+        evidence_status: authorization?.signature_verified === true ? "VERIFIED_BY_GATEONE" : "UNVERIFIED",
       },
-      provenance: { source: "DevAssist420 local-control-plane", process: `pid:${process.pid}` },
-      result: { safety_decision: safety?.decision || "UNRESOLVED", capability: authorization?.requested_action || "UNRESOLVED" },
-      integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      provenance: { source: "DevAssist420 GateOne receipt middleware", process: `pid:${process.pid}` },
+      result: {
+        safety_decision: safety?.decision || "NOT_EVALUATED",
+        capability: authorization?.requested_action || authorization?.capability || "UNRESOLVED",
+      },
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
     });
   }
-
   beginInvocation(context, { invocationRef = crypto.randomUUID(), provider, model } = {}) {
     return appendChain(this.scarPath, {
       event_type: "PROVIDER_INVOCATION_STARTED",
@@ -312,7 +349,7 @@ class AuditRuntime {
       authorization: { status: "NOT_ASSERTED_BY_AUDIT_LAYER" },
       provenance: { source: "DevAssist420 provider adapter boundary", process: `pid:${process.pid}` },
       result: { invocation_status: "STARTED" },
-      integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
     });
   }
 
@@ -354,7 +391,7 @@ class AuditRuntime {
       authorization: { status: "NOT_ASSERTED_BY_AUDIT_LAYER" },
       provenance: { source: "DevAssist420 provider adapter boundary", process: `pid:${process.pid}` },
       result: { invocation_status: event.invocation_status, evidence_status: event.evidence_status, billing_status: event.billing_status },
-      integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
     });
     return { ulpa, scar };
   }
