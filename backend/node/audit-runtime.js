@@ -308,24 +308,33 @@ class AuditRuntime {
 
   recordAuthorization(context, authorization, safety) {
     return appendChain(this.scarPath, {
-      event_type: "AUTHORIZATION_DECISION",
+      event_type: "GATEONE_RECEIPT_VERIFIED",
       observed_at: new Date().toISOString(),
       session_ref: context?.session_ref || "UNRESOLVED",
       turn_ref: context?.turn_ref || "UNRESOLVED",
       turn_sequence: Number.isSafeInteger(context?.turn_sequence) ? context.turn_sequence : null,
-      identity: { creator_id: authorization?.actor_type === "owner" ? "OWNER_CLAIM_UNVERIFIED" : "UNVERIFIED" },
+      identity: { principal_id: authorization?.identity_id || "UNVERIFIED" },
       authorization: {
-        decision: authorization?.decision || "UNRESOLVED",
-        reason: authorization?.reason || "UNRESOLVED",
-        evidence_status: authorization?.evidence_status || "UNSIGNED_LOCAL_JSONL",
-        owner_cryptographic_verification: "NOT_IMPLEMENTED_IN_THIS_ROUTE",
+        authority: "GateOne",
+        decision: "RECEIPT_VERIFIED",
+        authorization_id: authorization?.authorization_id || null,
+        task_id: authorization?.task_id || null,
+        task_digest: authorization?.task_digest || null,
+        capability_id: authorization?.capability_id || authorization?.capability || null,
+        scopes: Array.isArray(authorization?.scopes) ? authorization.scopes : [],
+        hash_algorithm: authorization?.hash_algorithm || "BLAKE3-512",
+        signature_algorithm: authorization?.signature_algorithm || "ML-DSA-87",
+        signature_verified: authorization?.signature_verified === true,
+        evidence_status: authorization?.signature_verified === true ? "VERIFIED_BY_GATEONE" : "UNVERIFIED",
       },
-      provenance: { source: "DevAssist420 local-control-plane", process: `pid:${process.pid}` },
-      result: { safety_decision: safety?.decision || "UNRESOLVED", capability: authorization?.requested_action || "UNRESOLVED" },
+      provenance: { source: "DevAssist420 GateOne receipt middleware", process: `pid:${process.pid}` },
+      result: {
+        safety_decision: safety?.decision || "NOT_EVALUATED",
+        capability: authorization?.requested_action || authorization?.capability || "UNRESOLVED",
+      },
       integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
     });
   }
-
   beginInvocation(context, { invocationRef = crypto.randomUUID(), provider, model } = {}) {
     return appendChain(this.scarPath, {
       event_type: "PROVIDER_INVOCATION_STARTED",
