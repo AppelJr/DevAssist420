@@ -98,7 +98,14 @@ class LocalStateStore {
     if (directoryInfo.isSymbolicLink() || !directoryInfo.isDirectory()) {
       throw stateError("State directory must be a real directory", "STATE_DIRECTORY_INVALID");
     }
-    fs.chmodSync(directory, 0o700);
+    // Do not chmod a caller-supplied shared sticky directory such as /tmp.
+    // Private application directories are tightened; sticky shared parents
+    // rely on mode-0600 files and no-follow opens instead.
+    const directoryMode = directoryInfo.mode & 0o7777;
+    const stickySharedDirectory = (directoryMode & 0o1000) !== 0;
+    if (!stickySharedDirectory && (directoryMode & 0o077) !== 0) {
+      fs.chmodSync(directory, 0o700);
+    }
     const temporary = `${this.filePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
     const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL |
       (fs.constants.O_NOFOLLOW || 0);
@@ -178,6 +185,7 @@ class LocalStateStore {
     return {
       task_id: `memory-delete:${entry.id}`,
       task_digest: this.pqcProvider.hash(Buffer.from(canonicalJson(task), "utf8")),
+      capability_id: "memory.delete",
       capability: "memory.delete",
       scope: "memory.delete",
     };
@@ -231,7 +239,7 @@ class LocalStateStore {
       authorization.signature_verified === true &&
       authorization.issuer === "gateone" &&
       authorization.decision === "ALLOW" &&
-      authorization.capability === task.capability &&
+      authorization.capability === task.capability_id &&
       authorization.task_id === task.task_id &&
       authorization.task_digest === task.task_digest &&
       typeof authorization.authorization_id === "string" &&
