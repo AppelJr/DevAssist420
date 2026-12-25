@@ -75,7 +75,6 @@ function createGateOneReceiptVerifier(options = {}) {
     const pythonPath = [
       path.join(repoRoot, "src"),
       repoRoot,
-      process.env.PYTHONPATH,
     ].filter(Boolean).join(path.delimiter);
     const env = { ...process.env, PYTHONPATH: pythonPath };
 
