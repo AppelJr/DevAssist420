@@ -201,6 +201,7 @@ async function handleChat(req, res) {
       "NON_LOCAL_PROVIDER_BLOCKED",
       "INVALID_PROVIDER_TIMEOUT",
       "FETCH_UNAVAILABLE",
+      "SCAR_WRITE_FAILED",
     ].includes(error.code)
     res.status(unavailable ? 503 : 502).json({
       error: "Inference unavailable",
@@ -209,7 +210,9 @@ async function handleChat(req, res) {
       network_accessed: networkAccessed,
       external_network_accessed: false,
       network_scope: networkAccessed ? "loopback" : "none",
-      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
+      execution_performed: error.executionPerformed === true,
+      evidence_recorded: req.auditContext.ulpa_status === "RECORDED_UNVERIFIABLE",
+      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, authorization_event_hash: req.auditContext.authorization_event_hash || null, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
     })
   }
 }
