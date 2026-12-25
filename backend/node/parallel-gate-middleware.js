@@ -1,24 +1,13 @@
 "use strict";
 
 function validTaskDigest(value) {
-  if (typeof value !== "string") return false;
-  if (value.length === 64) {
-    for (let index = 0; index < value.length; index += 1) {
-      const code = value.charCodeAt(index);
-      if (!((code >= 48 && code <= 57) || (code >= 97 && code <= 102))) return false;
-    }
-    return true;
-  }
-  const prefix = "blake3-512:";
-  const start = value.startsWith(prefix) ? prefix.length : 0;
-  if (value.length !== start + 128) return false;
-  for (let index = start; index < value.length; index += 1) {
+  if (typeof value !== "string" || value.length !== 128) return false;
+  for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
     if (!((code >= 48 && code <= 57) || (code >= 97 && code <= 102))) return false;
   }
   return true;
 }
-
 function deny(res, status, code) {
   return res.status(status).json({
     error: "Parallel execution denied",
