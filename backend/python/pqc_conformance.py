@@ -14,7 +14,12 @@ message = b"DevAssist420 liboqs provider conformance v1"
 
 signatures = tuple(oqs.get_enabled_sig_mechanisms())
 kems = tuple(oqs.get_enabled_kem_mechanisms())
-slh_algorithms = tuple(sorted(name for name in signatures if name.startswith("SLH-DSA-")))
+# liboqs provider identifiers use SLH_DSA_PURE_* names; tolerate the
+# standardized display spelling too, but pass the provider's exact name to oqs.
+slh_algorithms = tuple(sorted(
+    name for name in signatures
+    if name.startswith(("SLH_DSA_", "SLH-DSA-"))
+))
 missing = []
 if ML_DSA not in signatures:
     missing.append(ML_DSA)
