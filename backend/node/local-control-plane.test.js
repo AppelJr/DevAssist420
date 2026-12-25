@@ -116,6 +116,7 @@ describe("GateOne-protected Shortcut route", () => {
       task_digest: binding.expected_task_digest,
       capability: binding.expected_capability_id,
       authorization_id: "gate-auth-shortcut-1",
+  provenance_sequence: 1,
       identity_id: binding.task_envelope.actor,
       scopes: binding.task_envelope.constraints.scope,
       expires_at_utc: "2099-01-01T00:00:00Z",
