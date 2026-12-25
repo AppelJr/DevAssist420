@@ -274,7 +274,8 @@
     "gateone_authorization_receipt": "ML-DSA-87",
     "gateone_scar_event": "Ed25519_CURRENT_IMPLEMENTATION",
     "gateone_scar_recovery_receipt": "Ed25519",
-    "scar_mldsa_dual_signature": "NOT_IMPLEMENTED_DO_NOT_CLAIM"
+    "scar_mldsa_dual_signature": "NOT_IMPLEMENTED_DO_NOT_CLAIM",
+    "risk_engine_owner_approval": "SOVEREIGNTY-OWNER-APPROVAL-V2 (ML-DSA-87 primary + Ed25519 companion; evidence only, GateOne independently validates)"
   },
   "gateone_authorization_receipt_required_fields": [
     "schema_version",
