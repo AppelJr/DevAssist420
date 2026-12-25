@@ -130,6 +130,11 @@ function createShortcutRoute({ executeInference, stateStore, logger, circuit = n
         return {
           request_id: requestId,
           status: "completed",
+          execution_performed: true,
+          evidence_recorded: true,
+          network_accessed: true,
+          external_network_accessed: false,
+          network_scope: "loopback",
           final_output: output,
           routing: {
             mode: "offline",
