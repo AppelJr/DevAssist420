@@ -56,12 +56,10 @@ function claims(overrides = {}) {
     task_digest: task.task_digest,
     capability: task.capability_id,
     authorization_id: "gate-auth-1",
-    identity_id: task.task_envelope.actor,
-    scopes: ["repository/read"],
-    expires_at_utc: "2099-01-01T00:00:00Z",
     identity_id: "owner:device",
     provenance_sequence: 4,
     scopes: [task.scope],
+    expires_at_utc: "2099-01-01T00:00:00Z",
     ...overrides,
   };
 }
