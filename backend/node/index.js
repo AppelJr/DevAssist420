@@ -45,19 +45,28 @@ async function auditedInfer(auditContext, options) {
     if (auditContext) auditContext.invocation_start_status = "RECORDED"
   } catch (auditError) {
     if (auditContext) auditContext.invocation_start_status = "WRITE_FAILED"
-    logger.error("SCAR invocation-start append failed", { code: auditError.code || "SCAR_WRITE_FAILED" })
+    const error = new Error("SCAR invocation-start append failed")
+    error.code = "SCAR_WRITE_FAILED"
+    error.statusCode = 503
+    error.executionPerformed = false
+    throw error
   }
 
   let output
-  let failure = null
-  try { output = await infer(options) } catch (error) { failure = error }
+  let providerFailure = null
+  try {
+    output = await infer(options)
+  } catch (error) {
+    providerFailure = error
+  }
+
   try {
     const recorded = auditRuntime.recordInvocation({
       context: auditContext,
       invocationRef,
       provider,
       model,
-      status: failure ? "FAIL" : "PASS",
+      status: providerFailure ? "FAIL" : "PASS",
     })
     if (auditContext) {
       auditContext.ulpa_status = "RECORDED_UNVERIFIABLE"
@@ -65,11 +74,20 @@ async function auditedInfer(auditContext, options) {
     }
   } catch (auditError) {
     if (auditContext) auditContext.ulpa_status = "WRITE_FAILED"
-    logger.error("ULPA invocation append failed", { code: auditError.code || "ULPA_WRITE_FAILED" })
+    const error = new Error("ULPA/SCAR invocation evidence append failed")
+    error.code = "ULPA_WRITE_FAILED"
+    error.statusCode = 503
+    error.executionPerformed = true
+    throw error
   }
-  if (failure) throw failure
+
+  if (providerFailure) {
+    providerFailure.executionPerformed = true
+    throw providerFailure
+  }
   return output
-}const rateLimitWindowMs = 15 * 60 * 1000
+}
+const rateLimitWindowMs = 15 * 60 * 1000
 const rateLimitMax = Number(process.env.DEVASSIST_RATE_LIMIT_MAX || 100)
 
 app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], scriptSrc: ["'self'"], imgSrc: ["'self'", "data:", "https:"] } } }))
