@@ -1,7 +1,14 @@
-const fs = require("fs")
-const http = require("http")
-const os = require("os")
-const path = require("path")
+const fs = require("node:fs")
+const http = require("node:http")
+const os = require("node:os")
+const path = require("node:path")
+
+const { after, describe, test } = require("node:test")
+const assert = require("node:assert/strict")
+
+function assertMatch(actual, expected) {
+  for (const [key, value] of Object.entries(expected)) assert.deepEqual(actual[key], value)
+}
 
 const statePath = path.join(os.tmpdir(), `devassist-state-${process.pid}.json`)
 process.env.DEVASSIST_STATE_PATH = statePath
@@ -60,7 +67,7 @@ function request(method, pathname, payload) {
 }
 
 describe("backend API", () => {
-  afterAll(() => {
+  after(() => {
     if (fs.existsSync(statePath)) {
       fs.unlinkSync(statePath)
     }
@@ -69,8 +76,8 @@ describe("backend API", () => {
   test("serves health checks on versioned and legacy routes", async () => {
     const response = await request("GET", "/api/v1/health")
 
-    expect(response.statusCode).toBe(200)
-    expect(response.body).toMatchObject({
+    assert.equal(response.statusCode, 200)
+    assertMatch(response.body, {
       status: "healthy",
       version: "4.2.0",
     })
@@ -83,8 +90,8 @@ describe("backend API", () => {
       timestamp: Date.now(),
     })
 
-    expect(response.statusCode).toBe(503)
-    expect(response.body).toMatchObject({
+    assert.equal(response.statusCode, 503)
+    assertMatch(response.body, {
       error: "Inference unavailable",
       code: "INFERENCE_PROVIDER_NOT_CONFIGURED",
       network_accessed: false,
@@ -100,12 +107,12 @@ describe("backend API", () => {
       context: {},
     })
 
-    expect(response.statusCode).toBe(503)
-    expect(response.body.code).toBe("INFERENCE_PROVIDER_NOT_CONFIGURED")
+    assert.equal(response.statusCode, 503)
+    assert.equal(response.body.code, "INFERENCE_PROVIDER_NOT_CONFIGURED")
 
     const report = await request("GET", "/api/v1/security/report")
-    expect(report.statusCode).toBe(200)
-    expect(report.body).toMatchObject({
+    assert.equal(report.statusCode, 200)
+    assertMatch(report.body, {
       runtimeMode: "offline",
       maxTokens: 2048,
     })
@@ -116,20 +123,20 @@ describe("backend API", () => {
       message: "",
     })
 
-    expect(response.statusCode).toBe(400)
-    expect(response.body.error).toBe("Validation failed")
+    assert.equal(response.statusCode, 400)
+    assert.equal(response.body.error, "Validation failed")
   })
 
   test("returns the live security report", async () => {
     const response = await request("GET", "/api/v1/security/report")
 
-    expect(response.statusCode).toBe(200)
-    expect(response.body).toMatchObject({
+    assert.equal(response.statusCode, 200)
+    assertMatch(response.body, {
       localOnly: true,
       runtimeMode: "offline",
       maxTokens: 2048,
     })
-    expect(response.body.signature.algorithm).toBe("HMAC-SHA256")
+    assert.equal(response.body.signature.algorithm, "HMAC-SHA256")
   })
 
   test("protects memory deletion with a signature gate", async () => {
@@ -139,12 +146,12 @@ describe("backend API", () => {
       author: "owner",
     })
 
-    expect(createResponse.statusCode).toBe(201)
+    assert.equal(createResponse.statusCode, 201)
     const { id, signature } = createResponse.body.memory
 
     const denied = await request("DELETE", `/api/v1/memory/${id}`)
-    expect(denied.statusCode).toBe(403)
-    expect(denied.body.error).toMatch(/confirmation/i)
+    assert.equal(denied.statusCode, 403)
+    assert.match(denied.body.error, /confirmation/i)
 
     const signed = await new Promise((resolve, reject) => {
       const server = app.listen(0, () => {
@@ -185,6 +192,6 @@ describe("backend API", () => {
       })
     })
 
-    expect(signed.statusCode).toBe(204)
+    assert.equal(signed.statusCode, 204)
   })
 })
