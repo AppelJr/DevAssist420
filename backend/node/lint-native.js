@@ -25,7 +25,7 @@ function walk(directory) {
 }
 
 const allFiles = walk(repositoryRoot);
-const sourceFiles = allFiles.filter((file) => /\.(?:js|cjs|mjs|ts|py)$/i.test(file));
+const sourceFiles = allFiles.filter((file) => /\.(?:js|cjs|mjs|ts|tsx|jsx|py)$/i.test(file));
 for (const file of sourceFiles) {
   if (file === __filename) continue;
   const content = fs.readFileSync(file, "utf8");
