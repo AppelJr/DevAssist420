@@ -6,11 +6,10 @@
   "scripts": {
     "start": "node node/server.js",
     "dev": "nodemon node/server.js",
-    "test": "jest",
+    "test": "jest --config jest.config.cjs && npm run test:runtime",
     "lint": "eslint node",
     "security-audit": "npm audit",
-    "test:runtime": "node --test node/*.node-test.js",
-    "build": "node --check node/index.js && node --check node/state-store.js && node --check node/pqc-provider.js && node --check node/local-control-plane.js && node --check node/council-verifier.js && node --check node/parallel-gate-middleware.js"
+    "test:runtime": "node --test node/*.node-test.js node/__tests__/app.test.js node/local-control-plane.test.js"
   },
   "dependencies": {
     "express": "^4.22.3",
@@ -18,7 +17,8 @@
     "helmet": "^7.0.0",
     "express-rate-limit": "^6.8.1",
     "express-validator": "^7.0.1",
-    "winston": "^3.10.0"
+    "winston": "^3.10.0",
+    "@noble/hashes": "2.5.0"
   },
   "devDependencies": {
     "nodemon": "^3.0.1",
@@ -26,7 +26,7 @@
     "eslint": "^8.45.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=24.0.0"
   },
   "keywords": [
     "api",
