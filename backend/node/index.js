@@ -171,93 +171,6 @@ function handleRuntimeMode(req, res) { try { res.json({ runtimeMode: stateStore.
 function handleMaxTokens(req, res) { try { res.json({ maxTokens: stateStore.setMaxTokens(req.body.maxTokens) }) } catch (error) { res.status(400).json({ error: error.message }) } }
 function handleMemoryList(req, res) { res.json({ memory: stateStore.listMemory() }) }
 function handleMemoryCreate(req, res) { try { res.status(201).json({ memory: stateStore.addMemory(req.body) }) } catch (error) { res.status(400).json({ error: error.message }) } }
-function handleMemoryDelete(req, res) { try { stateStore.deleteMemory(req.params.id, { confirmDelete: req.header("X-DevAssist-Confirm-Delete") === "true", signature: req.header("X-DevAssist-Delete-Signature") }); res.status(204).end() } catch (error) { res.status(error.statusCode || 400).json({ error: error.message }) } }
-async function handleChat(req, res) {
-  const errors = validationResult(req)
-  if (!errors.isEmpty()) {
-    return res.status(400).json({ error: "Validation failed", details: errors.array() })
-  }
-  return true;
-}
-
-function handleHealthCheck(req, res) {
-  res.json({
-    status: "healthy",
-    timestamp: new Date().toISOString(),
-    version: "4.2.0",
-    localFirst: true,
-    network_scope: "loopback",
-    pqc_provider: pqcHealth,
-    gateone_verifier_configured: Boolean(gateOnePublicKeyB64),
-  });
-}
-function handleSecurityReport(req, res) { res.json(stateStore.getSecurityReport()); }
-function handleModels(req, res) { res.json({ active: stateStore.selectedModel, models: stateStore.supportedModels }); }
-
-function handleModelSelection(req, res) {
-  try { res.json({ active: stateStore.selectModel(req.body.modelId), authorization: req.parallelAuthorization }); }
-  catch (error) { res.status(400).json({ error: error.message }); }
-}
-function handleRuntimeMode(req, res) {
-  try { res.json({ runtimeMode: stateStore.setRuntimeMode(req.body.runtimeMode), authorization: req.parallelAuthorization }); }
-  catch (error) { res.status(400).json({ error: error.message }); }
-}
-function handleMaxTokens(req, res) {
-  try { res.json({ maxTokens: stateStore.setMaxTokens(req.body.maxTokens), authorization: req.parallelAuthorization }); }
-  catch (error) { res.status(400).json({ error: error.message }); }
-}
-
-function handleMemoryReadTask(req, res) { res.json(memoryReadBinding()); }
-function handleMemoryCreateTask(req, res) {
-  if (typeof req.body?.content !== "string" || !req.body.content.trim()) {
-    return res.status(400).json({ error: "content is required", code: "MEMORY_CONTENT_REQUIRED" });
-  }
-  return res.json(memoryCreateBinding(req.body.content, req.body.kind || "text"));
-}
-function handleMemoryDeleteTask(req, res) {
-  try {
-    const entry = stateStore.getMemory(req.params.id);
-    if (!entry) return res.status(404).json({ error: "Memory entry not found" });
-    return res.json(entry.delete_task);
-  } catch (error) {
-    return res.status(error.statusCode || 409).json({ error: error.message, code: error.code });
-  }
-}
-function prepareMemoryReadTask(req, res, next) {
-  req.body = memoryReadBinding();
-  return next();
-}
-function prepareMemoryCreateTask(req, res, next) {
-  if (typeof req.body?.content !== "string" || !req.body.content.trim()) {
-    return res.status(400).json({ error: "content is required", code: "MEMORY_CONTENT_REQUIRED" });
-  }
-  const expected = memoryCreateBinding(req.body.content, req.body.kind || "text");
-  if (!validateBinding(req, res, expected)) return;
-  return next();
-}
-function prepareMemoryDeleteTask(req, res, next) {
-  try {
-    const entry = stateStore.getMemory(req.params.id);
-    if (!entry) return res.status(404).json({ error: "Memory entry not found" });
-    req.body = entry.delete_task;
-    return next();
-  } catch (error) {
-    return res.status(error.statusCode || 409).json({ error: error.message, code: error.code });
-  }
-}
-function handleMemoryList(req, res) { res.json({ memory: stateStore.listMemory() }); }
-function handleMemoryCreate(req, res) {
-  try {
-    const memory = stateStore.addMemory({
-      content: req.body.content,
-      kind: req.body.kind || "text",
-      author: req.parallelAuthorization.identity_id,
-    });
-    return res.status(201).json({ memory, authorization: req.parallelAuthorization });
-  } catch (error) {
-    return res.status(error.statusCode || 400).json({ error: error.message, code: error.code });
-  }
-}
 function handleMemoryDelete(req, res) {
   try {
     stateStore.deleteMemory(req.params.id, {
@@ -269,117 +182,38 @@ function handleMemoryDelete(req, res) {
     return res.status(error.statusCode || 400).json({ error: error.message, code: error.code });
   }
 }
-
-function handleShortcutTask(req, res) {
-  if (typeof req.body?.text !== "string" || !req.body.text.trim()) {
-    return res.status(400).json({ error: "text is required", code: "SHORTCUT_TEXT_REQUIRED" });
-  }
-  return res.json(shortcutTaskBinding({
-    text: req.body.text,
-    modelId: stateStore.selectedModel.id,
-    maxTokens: stateStore.state.maxTokens,
-    pqcProvider,
-  }));
-}
-function prepareShortcutTask(req, res, next) {
-  if (typeof req.body?.text !== "string" || !req.body.text.trim()) {
-    return res.status(400).json({ error: "text is required", code: "SHORTCUT_TEXT_REQUIRED" });
-  }
-  const expected = shortcutTaskBinding({
-    text: req.body.text,
-    modelId: stateStore.selectedModel.id,
-    maxTokens: stateStore.state.maxTokens,
-    pqcProvider,
-  });
-  if (!validateBinding(req, res, expected)) return;
-  return next();
-}
-
-function handleChatTask(req, res) {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) return res.status(400).json({ error: "Validation failed", details: errors.array() });
-  return res.json(chatBinding(req.body));
-}
-function prepareChatTask(req, res, next) {
-  const expected = chatBinding(req.body);
-  if (!validateBinding(req, res, expected)) return;
-  req.chatTask = expected;
-  return next();
-}
 async function handleChat(req, res) {
-  const task = req.chatTask;
-  const requestId = crypto.randomUUID();
-  const authorization = authorizationDecision({
-    requestId,
-    capability: task.capability,
-    scope: task.scope,
-    gateAuthorization: req.parallelAuthorization,
-    evidenceEmitter,
-  });
-  if (authorization.decision !== "GATEONE_AUTHORIZED") {
-    return res.status(403).json({
-      error: "GateOne authorization required",
-      code: "GATEONE_AUTHORIZATION_REQUIRED",
-      authorization,
-      execution_performed: false,
-      network_accessed: false,
-    });
+  const errors = validationResult(req)
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ error: "Validation failed", details: errors.array() })
   }
-  const safety = governor.evaluate({
-    capability: "ai.inference",
-    consent: true,
-    scopeMatch: true,
-    circuitState: "closed",
-    text: task.messages.map((entry) => entry.content).join("\n"),
-  });
-  if (safety.decision !== "allow") {
-    return res.status(403).json({ error: "Safety policy denied inference", authorization, safety, execution_performed: false });
-  }
-  let executionPerformed = false;
-  let evidenceRecorded = false;
+
+  const { message, messages, modelId, runtimeMode } = req.body
+  const requestedMaxTokens = req.body.maxTokens ?? req.body.max_tokens
+  const normalizedMessages = Array.isArray(messages)
+    ? messages
+    : [{ role: "user", content: message.trim() }]
+
+  // Request overrides must never mutate persistent runtime configuration.
+  const effectiveRuntimeMode = runtimeMode || stateStore.state.runtimeMode
+  const boundedMaxTokens = Number(requestedMaxTokens ?? stateStore.state.maxTokens)
+
   try {
     const responseText = await auditedInfer(req.auditContext, {
       messages: normalizedMessages,
       maxTokens: boundedMaxTokens,
       modelId,
       context: req.body.context && typeof req.body.context === "object" && !Array.isArray(req.body.context)
-        ? req.body.context : {},
-    });
-    if (typeof responseText !== "string" || !responseText.trim()) {
-      const error = new Error("Inference provider returned no usable text");
-      error.code = "INVALID_INFERENCE_RESULT";
-      error.statusCode = 502;
-      throw error;
-    }
-    executionPerformed = true;
-    stateStore.recordUsage();
-    const outputHash = pqcProvider.hash(Buffer.from(responseText, "utf8"));
-    const evidence = evidenceEmitter({
-      event_id: `evidence-${crypto.randomUUID()}`,
-      type: "local_inference_completed",
-      request_id: requestId,
-      task_id: task.task_id,
-      task_digest: task.task_digest,
-      capability: task.capability,
-      identity_id: authorization.identity_id,
-      authorization_id: authorization.authorization_id,
-      provenance_sequence: authorization.provenance_sequence,
-      input_hash: pqcProvider.hash(Buffer.from(canonicalJson(task.messages), "utf8")),
-      output_hash: outputHash,
-      timestamp: new Date().toISOString(),
-      execution_performed: true,
-      network_accessed: true,
-      external_network_accessed: false,
-      network_scope: "loopback",
-    });
-    evidenceRecorded = evidence.recorded === true && evidence.signature_status === "VERIFIED";
-    if (!evidenceRecorded) throw new Error("Inference SCAR receipt was not sealed");
-    return res.json({
+        ? req.body.context
+        : {},
+    })
+    stateStore.recordUsage()
+    res.json({
       message: responseText,
       response: responseText,
-      model: task.modelId,
-      runtimeMode: task.runtimeMode,
-      maxTokens: task.maxTokens,
+      model: modelId || stateStore.selectedModel.id,
+      runtimeMode: effectiveRuntimeMode,
+      maxTokens: boundedMaxTokens,
       timestamp: Date.now(),
       network_accessed: true,
       external_network_accessed: false,
@@ -387,8 +221,8 @@ async function handleChat(req, res) {
       audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
     })
   } catch (error) {
-    const unavailable = error.statusCode === 503;
-    logger.warn("Chat inference unavailable", { code: error.code || "INFERENCE_ERROR" });
+    const unavailable = error.statusCode === 503
+    logger.warn("Chat inference unavailable", { code: error.code || "INFERENCE_ERROR" })
     const networkAccessed = ![
       "INFERENCE_PROVIDER_NOT_CONFIGURED",
       "INVALID_PROVIDER_URL",
@@ -401,8 +235,6 @@ async function handleChat(req, res) {
       error: "Inference unavailable",
       code: error.code || "INFERENCE_ERROR",
       retryable: true,
-      execution_performed: executionPerformed,
-      evidence_recorded: evidenceRecorded,
       network_accessed: networkAccessed,
       external_network_accessed: false,
       network_scope: networkAccessed ? "loopback" : "none",
