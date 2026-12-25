@@ -45,7 +45,40 @@ function post(body) {
   })
 }
 
-describe("authorization-aware Shortcut route", () => {
+function gateOneBody(overrides = {}) {
+  const taskId = "task-shortcut-1"
+  const taskDigest = "a".repeat(128)
+  const target = "devassist420://shortcut"
+  const intent = "speak_response"
+  const scope = "shortcut:speak_response"
+  const envelope = {
+    schema_version: "sovereignty.genesis.task-envelope.v3",
+    hash_algorithm: "BLAKE3-512",
+    signature_algorithm: "ML-DSA-87",
+    envelope_id: taskId,
+    digest: taskDigest,
+    actor: "owner-1",
+    intent,
+    target,
+    constraints: { scope: [scope] },
+  }
+  return {
+    text: "speak this",
+    task_id: taskId,
+    task_digest: taskDigest,
+    capability_id: "cap-speak-response",
+    capability: "speak_response",
+    target,
+    intent,
+    scope,
+    task_envelope: envelope,
+    task_payload: { operation: intent, target },
+    gateone_receipt: { receipt_id: "opaque-test-receipt" },
+    ...overrides,
+  }
+}
+
+describe("GateOne-protected Shortcut route", () => {
   const statePath = path.join(os.tmpdir(), `devassist-shortcut-test-${process.pid}.json`)
 
   before(async () => {
@@ -60,6 +93,20 @@ describe("authorization-aware Shortcut route", () => {
     process.env.DEVASSIST_STATE_PATH = statePath
     process.env.DEVASSIST_STATE_SECRET = "shortcut-integration-test-secret"
     app = require("./index")
+    app.locals.verifyGateOneReceipt = async (_receipt, binding) => ({
+      signature_verified: true,
+      hash_algorithm: "BLAKE3-512",
+      signature_algorithm: "ML-DSA-87",
+      issuer: "gateone",
+      decision: "ALLOW",
+      task_id: binding.expected_task_id,
+      task_digest: binding.expected_task_digest,
+      capability: binding.expected_capability_id,
+      authorization_id: "gate-auth-shortcut-1",
+      identity_id: binding.task_envelope.actor,
+      scopes: binding.task_envelope.constraints.scope,
+      expires_at_utc: "2099-01-01T00:00:00Z",
+    })
   })
 
   afterEach(async () => {
@@ -75,44 +122,57 @@ describe("authorization-aware Shortcut route", () => {
     delete process.env.DEVASSIST_STATE_SECRET
   })
 
-  test("caller-supplied owner label cannot authenticate the Shortcut route", async () => {
+  test("caller-supplied owner label cannot replace a GateOne receipt", async () => {
     const before = inferenceCalls
-    const result = await post({ text: "speak this", actor_type: "owner", capability: "speak_response" })
+    const result = await post(gateOneBody({ actor_type: "owner", gateone_receipt: undefined }))
     assert.equal(result.statusCode, 403)
-    assert.equal(result.body.code, "OWNER_IDENTITY_UNVERIFIED")
-    assert.equal(result.body.authorization.decision, "ACCESS_DENIED")
-    assert.equal(result.body.authorization.reason, "unknown_actor")
+    assert.equal(result.body.code, "GATE_AUTHORIZATION_REQUIRED")
     assert.equal(result.body.execution_performed, false)
     assert.equal(inferenceCalls, before)
   })
 
-  test("caller-supplied confirmation cannot replace trusted owner identity", async () => {
+  test("caller-supplied confirmation cannot replace GateOne authorization", async () => {
     const before = inferenceCalls
-    const result = await post({ text: "run this", actor_type: "owner", capability: "execute_local_command", risk_level: "high", confirmation: true, override: true })
+    const result = await post(gateOneBody({ confirmation: true, gateone_receipt: undefined }))
     assert.equal(result.statusCode, 403)
-    assert.equal(result.body.code, "OWNER_IDENTITY_UNVERIFIED")
-    assert.equal(result.body.authorization.decision, "ACCESS_DENIED")
+    assert.equal(result.body.code, "GATE_AUTHORIZATION_REQUIRED")
     assert.equal(result.body.execution_performed, false)
     assert.equal(inferenceCalls, before)
   })
 
   test("body-supplied owner override cannot authorize an unimplemented command executor", async () => {
     const before = inferenceCalls
-    const result = await post({ text: "run this", actor_type: "owner", capability: "execute_local_command", risk_level: "high", confirmation: true, override: true })
+    const result = await post(gateOneBody({
+      capability: "execute_local_command",
+      capability_id: "cap-execute",
+      confirmation: true,
+      override: true,
+      gateone_receipt: undefined,
+    }))
     assert.equal(result.statusCode, 403)
-    assert.equal(result.body.authorization.decision, "ACCESS_DENIED")
-    assert.equal(result.body.authorization.reason, "unknown_actor")
-    assert.equal(result.body.code, "OWNER_IDENTITY_UNVERIFIED")
+    assert.equal(result.body.code, "GATE_AUTHORIZATION_REQUIRED")
     assert.equal(result.body.execution_performed, false)
     assert.equal(inferenceCalls, before)
   })
 
-  test("model actor cannot authorize or trigger inference", async () => {
+  test("model actor label cannot replace the owner-bound GateOne receipt", async () => {
     const before = inferenceCalls
-    const result = await post({ text: "speak", actor_type: "model", capability: "speak_response", override: true, confirmation: true })
+    const result = await post(gateOneBody({ actor_type: "model", gateone_receipt: undefined }))
     assert.equal(result.statusCode, 403)
-    assert.equal(result.body.authorization.decision, "ACCESS_DENIED")
+    assert.equal(result.body.code, "GATE_AUTHORIZATION_REQUIRED")
     assert.equal(result.body.execution_performed, false)
     assert.equal(inferenceCalls, before)
+  })
+
+  test("verified GateOne receipt is recorded before the configured local capability executes", async () => {
+    const before = inferenceCalls
+    const result = await post(gateOneBody({ confirmation: true }))
+    assert.equal(result.statusCode, 200)
+    assert.equal(result.body.status, "completed")
+    assert.equal(result.body.authorization.decision, "GATEONE_RECEIPT_VERIFIED")
+    assert.equal(result.body.authorization.authorization_id, "gate-auth-shortcut-1")
+    assert.equal(result.body.audit.authorization_event_hash.length > 0, true)
+    assert.equal(result.body.network_accessed, true)
+    assert.equal(inferenceCalls, before + 1)
   })
 })
