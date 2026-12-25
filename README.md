@@ -1,13 +1,13 @@
 [![Python package](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml)
 ## DevAssist420 - Professional iOS Development Assistant
 
-Local-first iOS application with a Node.js API and loopback inference adapter. This repository is not production-authenticated; see the runtime integration document for verified boundaries and remaining blockers.
+Local-first iOS application with a Node.js API and loopback inference adapter. The Node API does not currently verify JWTs or establish trusted owner identity, so it is not a production-authenticated remote service. See [Runtime Security Status](docs/RUNTIME_SECURITY_STATUS.md) for source-backed boundaries.
 
 ## 🔒 Security Features
 
 - **Keychain Integration**: Secure storage of API keys and OAuth tokens
 - **Request Validation**: Chat and Shortcut routes apply bounded input validation
-- **Local Transport Boundary**: The current API and inference adapter use loopback HTTP; remote exposure is not supported by this runtime configuration
+- **Local Transport Boundary**: the API binds to loopback by default; an explicit container bind is not a remote authentication boundary
 - **Rate Limiting**: Backend API includes rate limiting protection
 - **Memory Integrity Tags**: Memory entries use HMAC-SHA256 tags; the Node state store does not encrypt persisted JSON
 
@@ -22,14 +22,14 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 
 ### Backend API (Node.js/Express)
 - **Security Middleware**: Helmet, CORS, rate limiting
-- **Input Validation**: Express-validator for request sanitization
-- **Structured Logging**: Winston for comprehensive logging
+- **Input Validation**: Express Validator and bounded request validation
+- **Evidence Logging**: local JSONL events; these are unsigned and are not an independently verified SCAR ledger
 - **Error Handling**: Proper error responses and logging
 
 ## 📱 Features
 
 - **Video Streaming**: AVKit integration with proper audio session management
-- **Local Chat Interface**: Secure chat with local backend API
+- **Local Chat Interface**: loopback chat with the local backend API
 - **Real-time Status**: Network and API health monitoring
 - **Settings Management**: Secure configuration and privacy controls
 - **Privacy Scope**: Local-first runtime defaults; formal privacy/compliance audit is not complete
@@ -45,7 +45,7 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 1. Open `DevAssist420-iOS.xcodeproj` in Xcode
 2. Configure your development team in project settings
 3. Update API endpoints in `Configuration.swift`
-4. Build and run on simulator or device
+4. Build and run on device
 
 ### Run Steps
 1. Install backend dependencies:
@@ -62,7 +62,7 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
    \`\`\`bash
    node backend/node/csm-monitor.js
    \`\`\`
-4. Set `DEVASSIST_API_BASE_URL` to the helper-discovered local URL, then open the iOS app in Xcode.
+4. Set `DEVASSIST420_API_BASE_URL` to the helper-discovered local URL, then open the iOS app in Xcode.
 
 ### Deployment
 1. **iOS**: Use Xcode's archive and upload to App Store Connect
@@ -71,7 +71,16 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 
 ## 🔐 Cryptographic Integration Status
 
-The repository contains cryptographic design references, but this README does not assert that post-quantum signatures, KEM, AEAD, Merkle logging, or Shamir sharing are integrated into the runtime. The current Node memory integrity tag is HMAC-SHA256. The Shortcut route currently emits no cryptographic signature or ML-DSA attestation. Treat PQC signing, key exchange, encryption-at-rest, and immutable audit anchoring as NOT IMPLEMENTED / NOT VERIFIED until real implementations and tests are present.
+The current Node Shortcut route does **not** produce a cryptographic signature or ML-DSA attestation. It emits `algorithm: "none"` and `signature_status: "not_implemented"`.
+
+Observed Node runtime controls:
+- HMAC-SHA256 tags protect memory-integrity checks. HMAC is not an asymmetric signature or owner identity proof.
+- SHA3-512 digests are recorded for local inference input/output evidence. A digest is not a signature or a verified hash chain.
+- Authorization evidence is appended as local JSONL and explicitly labeled `UNSIGNED_LOCAL_JSONL`; the identifier is an evidence-event ID, not a signed SCAR receipt.
+- Persisted Node state JSON is not encrypted at rest.
+- JWT signature/issuer/audience/expiry verification and trusted owner identity middleware are not mounted in the Node API.
+
+The inspected Node route does not establish ML-DSA, SLH-DSA, Ed25519, ML-KEM, BLAKE3, Argon2id, AEAD encryption-at-rest, or Shamir sharing. Design references and algorithm names are not implementation evidence. Do not treat a passing test workflow as proof of these capabilities.
 
 ## 🔐 Security Configuration
 
@@ -87,13 +96,13 @@ The repository contains cryptographic design references, but this README does no
 
 ### Network Security
 - The current Node API and local inference adapter use loopback HTTP
-- TLS and certificate pinning are not configured for this local-only API
+- The inspected Node route uses loopback HTTP; TLS and certificate pinning are not established for this API path
 - Do not expose the API on a non-loopback interface
 
 ## 📊 Monitoring & Analytics
 
 ### Logging
-- Structured logging with Winston (backend)
+- Local JSONL evidence logging (unsigned; not a verified SCAR chain)
 - os_log for iOS (Apple compliant)
 - No sensitive data in logs
 
@@ -109,7 +118,7 @@ The repository contains cryptographic design references, but this README does no
 xcodebuild build \
   -project DevAssist420-iOS.xcodeproj \
   -scheme DevAssist420-iOS \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro max'
+  -destination 'platform=iOS ,name=iPhone 17 Pro max'
 \`\`\`
 
 ### Backend Testing
@@ -123,11 +132,11 @@ npm run security-audit
 
 ### Apple App Store Guidelines
 
-Not audited. No App Store compliance checklist items are marked PASS by this repository documentation.
+No App Store approval or formal App Store compliance audit is established by this repository. A passing CI workflow is not an App Store approval.
 
-### Local-only Runtime
+### Loopback Runtime Boundary
 
-Source-level controls include loopback binding, rate limiting, structured logging, and Helmet security headers. These are not a production security certification. JWT verification, trusted owner identity middleware, cryptographic SCAR signing, and immutable audit anchoring remain BLOCKED / NOT IMPLEMENTED.
+The Node API binds to loopback by default. Container binding is explicit and is not a remote authentication mechanism. Rate limiting, Helmet headers, and input validation are present, but they do not establish trusted identity. JWT verification, owner identity middleware, signed SCAR, immutable audit anchoring, and encryption-at-rest are not implemented in the inspected Node path.
 
 ### Voice and Visual Input
 - Voice prompts are accepted through the existing microphone flow.
@@ -161,4 +170,4 @@ For support and questions:
 
 ---
 
-**Note**: This application keeps runtime behavior local and avoids external AI vendors.
+**Runtime note**: the inspected Node inference path is loopback-only. External AI vendor integration is not established by this runtime.
