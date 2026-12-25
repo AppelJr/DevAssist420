@@ -1,14 +1,14 @@
 {
-  "contract": "SOVEREIGNTY_COMPANY_PIPES/1.0",
+  "contract": "SOVEREIGNTY_COMPANY_PIPES/1.1",
   "status": "INTEGRATION_CONTRACT_ONLY_UNTIL_RUNTIME_BINDING_AND_TEST_RECEIPTS",
   "invariants": {
     "provider_isolation": "one adapter, credential scope, memory namespace, and evidence stream per company lane",
-    "devassist420": "separate coordinator/translator; never authority",
-    "authority": "GateOne + Sovereignty-AI-Gate policy boundary",
+    "devassist420": "DevAssist420 is the coordinator and execution broker only; it cannot authorize. Every side-effecting adapter rechecks the task-bound GateOne receipt immediately before execution.",
+    "authority": "Human Owner is the root decision authority. GateOne alone issues the final task-bound authorization decision and signed authorization receipt. Sovereignty-AI-Gate consumes and enforces that receipt but cannot mint or widen it. Risk Engine returns risk assessment evidence and cannot grant execution.",
     "council": "evaluation only; never authorization",
     "honeypot": "isolated deception sensor; no production credentials or trusted data",
     "watchdog": "independent read-only health/integrity monitor",
-    "scar": "append-only evidence sink",
+    "scar": "New GateOne and DevAssist SCAR events use BLAKE3-512. Existing SHA3-512 records are read/verified as legacy and never rewritten. GitSovereign repository-operation evidence uses its BLAKE3-512 integrity chain. ULPA SHA-256 accounting remains a separate ledger and is not a SCAR replacement.",
     "network": "LOCAL/HYBRID/ONLINE only through explicit policy and per-lane egress allowlist",
     "promotion": "agent branch -> review -> Collaboration -> validation -> owner-approved main/release"
   },
@@ -101,17 +101,12 @@
       "authority": false
     },
     "authorization": {
-      "components": [
-        "GateOne",
-        "Sovereignty-AI-Gate"
-      ],
-      "role": "task_bound_policy_decision"
+      "component": "GateOne",
+      "role": "sole_final_task_bound_authorization_decision_and_signed_receipt_issuer"
     },
     "execution": {
-      "components": [
-        "registered_company_adapters"
-      ],
-      "role": "provider_specific_execution"
+      "component": "DevAssist420_and_registered_platform_adapters",
+      "role": "coordinate_and_execute_only_after_GateOne_receipt_verification_and_immediate_pre_side_effect_recheck"
     },
     "watchdog": {
       "component": "independent_watchdog",
@@ -122,58 +117,100 @@
       "role": "deception_events_only"
     },
     "evidence": {
-      "component": "SCAR",
-      "role": "append_only_attributed_evidence"
+      "components": [
+        "GateOne.PersistentSCARLedger",
+        "GitSovereign.EvidenceLedger",
+        "ULPA.HashChainLedger"
+      ],
+      "role": "GateOne owns device-signed SCAR with BLAKE3-512 event hashes and current Ed25519 signatures; GitSovereign records repository-operation integrity with BLAKE3-512; ULPA retains its separate SHA-256 accounting chain."
+    },
+    "policy_enforcement": {
+      "component": "Sovereignty-AI-Gate",
+      "role": "verify_and_consume_GateOne_receipts_enforce_local_policy_and_capability_scope_never_mint_or_widen_authority"
+    },
+    "risk_assessment": {
+      "component": "Sovereignty-Risk-Engine-Runtime-Assurance",
+      "role": "typed_runtime_risk_assessment_evidence_only_no_final_grant_or_dispatch"
     }
   },
   "repositories": [
     {
-      "repo": "Sovereignty-AI-Studio_v1.0.1",
-      "role": "integration_host_dashboard_runtime_registry"
+      "repo": "AppelJr/Sovereignty-AI-Studio_v1.0.1",
+      "baseline_branch": "Collaboration",
+      "baseline_commit": "01511708a47a3d1c4098df444fff05ec76eac876",
+      "role": "read_only_integration_host_dashboard_and_registry_projection"
     },
     {
-      "repo": "gateone",
-      "role": "task_authorization_and_identity"
+      "repo": "AppelJr/gateone",
+      "baseline_branch": "main",
+      "baseline_commit": "3b78838a758a26048ddc9dc90b49b320d5e9244c",
+      "working_branch": "integration/genesis-gateone-runtime",
+      "role": "sole_task_bound_authorization_and_owner_identity_receipt_issuer"
     },
     {
-      "repo": "ISO-UNC-AI",
+      "repo": "AppelJr/ISO-UNC-AI",
+      "baseline_branch": "main",
+      "baseline_commit": "8558db3f56fadde8b1beebd7186afa320c9ee840",
       "role": "independent_validation_and_compliance"
     },
     {
-      "repo": "Grok-4.7-ChatGPT-6.1-Claude-5.5-Skeleton",
-      "role": "provider_model_router_and_runtime"
+      "repo": "AppelJr/Grok-4.8-ChatGPT-6.3-Claude-5.6-Skeleton",
+      "baseline_branch": "main",
+      "baseline_commit": "d9b506d360c73e74841ba2c9a1a2cc3627fa0273",
+      "role": "provider_model_router_and_runtime_adapters_only_no_authority"
     },
     {
-      "repo": "mldsa-native",
-      "role": "native_post_quantum_signature_primitive"
+      "repo": "AppelJr/mldsa-native",
+      "baseline_branch": "main",
+      "baseline_commit": "1f658652789129ab4faec1bc2f348bfe55b9ae2d",
+      "role": "native_ml_dsa_signature_primitive"
     },
     {
-      "repo": "Sovereignty-AI-Gate",
-      "role": "policy_capability_enforcement"
+      "repo": "AppelJr/Sovereignty-AI-Gate",
+      "baseline_branch": "main",
+      "baseline_commit": "c48f323b853e4e33ae98f59567f3e66c1713882f",
+      "working_branch": "integration/parallel-12",
+      "role": "policy_capability_enforcement_and_gateone_receipt_consumer_no_authority_minting"
     },
     {
-      "repo": "NeuralScene-iOS",
-      "role": "ios_metal_client_visual_runtime"
+      "repo": "AppelJr/NeuralScene-iOS",
+      "baseline_branch": "main",
+      "baseline_commit": "592c38e973d5801843216a7bfa77df8d85808169",
+      "role": "ios_metal_client_visual_and_interaction_runtime"
     },
     {
-      "repo": "every-cloud-for-everyone",
+      "repo": "AppelJr/every-cloud-for-everyone",
+      "baseline_branch": "main",
+      "baseline_commit": "c706e03bb8b656a8b5fda34b52ffead3e6f9eed7",
       "role": "client_side_encryption_and_cloud_sealing"
     },
     {
-      "repo": "Genesis",
-      "role": "event_origin_and_route_envelope"
+      "repo": "AppelJr/Genesis",
+      "baseline_branch": "main",
+      "baseline_commit": "a9e1d4ec144f13424cee3d6be0a11fc80a245312",
+      "working_branch": "integration/genesis-gateone-runtime",
+      "role": "immutable_task_envelope_and_route_proposal_not_authority"
     },
     {
-      "repo": "Git-Sovereign",
-      "role": "governed_git_operations"
+      "repo": "AppelJr/GitSovereign",
+      "baseline_branch": "main",
+      "baseline_commit": "a24cda4beeab979e8bfdf1aef375e7fe214ec993",
+      "working_branch": "integration/lifecycle-contract-v1-20261222",
+      "role": "governed_git_operations_and_blake3_512_repository_integrity_evidence"
     },
     {
-      "repo": "Sovereignty-AI-Gate_DevAssist420",
-      "role": "separate_local_execution_coordinator"
+      "repo": "AppelJr/DevAssist420",
+      "baseline_branch": "main",
+      "baseline_commit": "8c14e83473213626e4bbbf6f6b7c4fee295bf35f",
+      "working_branch": "integration/lifecycle-contract-v1-20261222",
+      "role": "coordination_and_device_execution_broker_no_authority"
     },
     {
-      "repo": "Sovereignty-Risk-Engine-Runtime-Assurance",
-      "role": "risk_decision_and_runtime_assurance"
+      "repo": "AppelJr/Sovereignty-Risk-Engine-Runtime-Assurance",
+      "baseline_branch": "main",
+      "baseline_commit": "300748b7a09c973be48421e0b00f7a3d5f5142b3",
+      "working_branch": "integration/lifecycle-contract-v1-20261222",
+      "role": "runtime_risk_assessment_only_not_final_authorization"
     }
   ],
   "required_receipt_fields": [
@@ -200,6 +237,62 @@
     "syntax_checks_pass",
     "unit_and_integration_tests_pass",
     "SCAR_receipt_verified",
-    "watchdog_observes_runtime"
+    "watchdog_observes_runtime",
+    "gateone_final_authority_boundary_verified",
+    "risk_engine_assessment_not_authority_verified",
+    "blake3_512_scar_profile_verified",
+    "legacy_sha3_records_preserved_and_verified",
+    "ulpa_separate_sha256_accounting_chain_verified"
+  ],
+  "manifest_authority": "AppelJr/Genesis:integration/sovereignty-pipes/company-pipes.json",
+  "manifest_revision": "2026-12-25",
+  "federation": {
+    "id": "Parallel-12",
+    "repository_count": 12,
+    "pin_semantics": "Repository commit pins identify the inspected baseline. Integration branches are separate working lanes; no pin implies merge or deployment approval."
+  },
+  "supporting_repositories": [
+    {
+      "repo": "AppelJr/AI-SI-Universal-Loss-Prevention-Audit",
+      "baseline_branch": "main",
+      "baseline_commit": "8d97075ac0a665987828eb23c9b522ca4fb08230f2598a2dea4ae75fd8837ae9",
+      "working_branch": "owner/authority-scar-ulpa-20261222",
+      "role": "per_invocation_provider_usage_and_cost_accounting_sha256_chain_separate_from_scar"
+    }
+  ],
+  "hash_profiles": {
+    "genesis_task_envelope": "BLAKE3-512",
+    "gateone_scar_new_events": "BLAKE3-512",
+    "gateone_scar_legacy_records": "SHA3-512_READ_AND_VERIFY_ONLY",
+    "devassist_scar_new_events": "BLAKE3-512",
+    "devassist_scar_legacy_records": "SHA3-512_READ_AND_VERIFY_ONLY",
+    "gitsov_repository_evidence": "BLAKE3-512",
+    "ulpa_accounting": "SHA-256_SEPARATE_LEDGER_NOT_SCAR"
+  },
+  "signature_profiles": {
+    "gateone_authorization_receipt": "ML-DSA-87",
+    "gateone_scar_event": "Ed25519_CURRENT_IMPLEMENTATION",
+    "gateone_scar_recovery_receipt": "Ed25519",
+    "scar_mldsa_dual_signature": "NOT_IMPLEMENTED_DO_NOT_CLAIM"
+  },
+  "gateone_authorization_receipt_required_fields": [
+    "schema_version",
+    "hash_algorithm",
+    "signature_algorithm",
+    "issuer",
+    "audiences",
+    "task_id",
+    "task_digest",
+    "authorization_id",
+    "allowed",
+    "identity_id",
+    "capability_id",
+    "scopes",
+    "policy_hash",
+    "provenance_sequence",
+    "issued_at",
+    "expires_at",
+    "digest",
+    "signature_b64"
   ]
 }
