@@ -94,6 +94,8 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
 
     const expiry = Date.parse(claims?.expires_at_utc);
     if (!claims || claims.signature_verified !== true ||
+        claims.hash_algorithm !== "BLAKE3-512" ||
+        claims.signature_algorithm !== "ML-DSA-87" ||
         claims.issuer !== "gateone" ||
         claims.decision !== "ALLOW" ||
         claims.task_id !== taskId ||
