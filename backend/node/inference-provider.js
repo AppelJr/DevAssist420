@@ -26,14 +26,13 @@ function createInferenceProvider({
   timeoutMs = DEFAULT_TIMEOUT_MS,
   fetchImpl = globalThis.fetch,
 } = {}) {
-  return async function infer({ messages, maxTokens, modelId, context = {} }) {
+  function preflight() {
     if (!endpoint) {
       throw providerError("INFERENCE_PROVIDER_NOT_CONFIGURED", "Local inference provider is not configured")
     }
     if (typeof fetchImpl !== "function") {
       throw providerError("FETCH_UNAVAILABLE", "HTTP transport is unavailable")
     }
-
     let url
     try {
       url = new URL(endpoint)
@@ -46,7 +45,13 @@ function createInferenceProvider({
     if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > DEFAULT_TIMEOUT_MS) {
       throw providerError("INVALID_PROVIDER_TIMEOUT", "Inference timeout must be between 1 and 60000 ms")
     }
+    return true
+  }
 
+  const infer = async function infer({ messages, maxTokens, modelId, context = {} }) {
+    const ready = preflight()
+    void ready
+    let url = new URL(endpoint)
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), timeoutMs)
     try {
@@ -92,6 +97,8 @@ function createInferenceProvider({
       clearTimeout(timeout)
     }
   }
+  infer.preflight = preflight
+  return infer
 }
 
 module.exports = { DEFAULT_TIMEOUT_MS, createInferenceProvider, extractText }
