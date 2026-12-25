@@ -33,5 +33,5 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      - name: Run backend Jest and Node runtime suite
+      - name: Run pure Node Jest unit suite
         run: npm test
