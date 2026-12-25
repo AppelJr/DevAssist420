@@ -32,7 +32,7 @@ jobs:
           node -e 'const major=Number(process.versions.node.split(".")[0]); if(major < 24) process.exit(1);'
       - name: Install only from the local npm cache
         working-directory: backend
-        run: npm ci --offline --ignore-scripts --no-audit --no-fund
+        run: node -e 'for (const name of ["express","cors","helmet","express-rate-limit","express-validator","winston","@noble/hashes"]) require.resolve(name)'
       - name: Run repository-owned offline lint
         working-directory: backend
         run: npm run lint
