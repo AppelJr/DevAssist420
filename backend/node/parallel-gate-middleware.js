@@ -8,6 +8,7 @@ function validTaskDigest(value) {
   }
   return true;
 }
+
 function deny(res, status, code) {
   return res.status(status).json({
     error: "Parallel execution denied",
@@ -16,9 +17,16 @@ function deny(res, status, code) {
   });
 }
 
+function sameStringSet(left, right) {
+  if (!Array.isArray(left) || !Array.isArray(right)) return false;
+  const a = [...new Set(left)].sort();
+  const b = [...new Set(right)].sort();
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
 /**
- * The verifier must cryptographically verify the GateOne receipt and return
- * claims from that verified receipt. This middleware never mints authority.
+ * Verify the GateOne v2 receipt through the configured GateOne verifier.
+ * This middleware never mints authority and never trusts caller-supplied claims.
  */
 function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() } = {}) {
   if (typeof verifyReceipt !== "function") {
@@ -28,59 +36,95 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
 
   return async function parallelGateAuthorization(req, res, next) {
     const body = req.body;
+    const taskEnvelope = body && body.task_envelope;
+    const taskPayload = body && body.task_payload;
     const taskId = body && body.task_id;
     const taskDigest = body && body.task_digest;
-    const capability = body && body.capability;
-    const receipt = req.sovereigntyAuthorization;
+    const capabilityId = body && body.capability_id;
+    const capabilityName = body && body.capability;
+    const target = body && body.target;
+    const intent = body && body.intent;
+    const scope = body && body.scope;
+    const receipt = body && body.gateone_receipt;
 
-    if (typeof taskId !== "string" || !taskId.trim() ||
+    if (!taskEnvelope || typeof taskEnvelope !== "object" || Array.isArray(taskEnvelope) ||
+        !taskPayload || typeof taskPayload !== "object" || Array.isArray(taskPayload) ||
+        typeof taskId !== "string" || !taskId.trim() ||
         !validTaskDigest(taskDigest) ||
-        typeof capability !== "string" || !capability.trim()) {
+        typeof capabilityId !== "string" || !capabilityId.trim() ||
+        typeof capabilityName !== "string" || !capabilityName.trim() ||
+        typeof target !== "string" || !target.trim() ||
+        typeof intent !== "string" || !intent.trim() ||
+        typeof scope !== "string" || !scope.trim() ||
+        taskEnvelope.schema_version !== "sovereignty.genesis.task-envelope.v3" ||
+        taskEnvelope.hash_algorithm !== "BLAKE3-512" ||
+        taskEnvelope.signature_algorithm !== "ML-DSA-87" ||
+        taskEnvelope.envelope_id !== taskId ||
+        taskEnvelope.digest !== taskDigest ||
+        taskEnvelope.target !== target ||
+        taskEnvelope.intent !== intent ||
+        !taskEnvelope.constraints ||
+        !Array.isArray(taskEnvelope.constraints.scope) ||
+        !taskEnvelope.constraints.scope.includes(scope)) {
       return deny(res, 400, "TASK_ENVELOPE_BINDING_REQUIRED");
     }
-    if (!receipt) return deny(res, 403, "GATE_AUTHORIZATION_REQUIRED");
+    if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) {
+      return deny(res, 403, "GATE_AUTHORIZATION_REQUIRED");
+    }
 
     let claims;
     try {
       claims = await verifyReceipt(receipt, {
-        task_id: taskId,
-        task_digest: taskDigest,
-        capability,
+        task_envelope: taskEnvelope,
+        task_payload: taskPayload,
+        expected_task_id: taskId,
+        expected_task_digest: taskDigest,
+        expected_capability_id: capabilityId,
+        expected_audience: "devassist420",
       });
-    } catch {
-      return deny(res, 503, "GATEONE_VERIFIER_UNAVAILABLE");
+    } catch (error) {
+      const code = typeof error?.code === "string" ? error.code : "GATEONE_VERIFIER_UNAVAILABLE";
+      const unavailable = new Set([
+        "GATEONE_VERIFIER_NOT_CONFIGURED",
+        "GATEONE_TRUST_STORE_UNAVAILABLE",
+        "GATEONE_VERIFIER_UNAVAILABLE",
+      ]);
+      return deny(res, unavailable.has(code) ? 503 : 403, code);
     }
 
+    const expiry = Date.parse(claims?.expires_at_utc);
     if (!claims || claims.signature_verified !== true ||
         claims.issuer !== "gateone" ||
         claims.decision !== "ALLOW" ||
         claims.task_id !== taskId ||
         claims.task_digest !== taskDigest ||
-        claims.capability !== capability ||
+        claims.capability !== capabilityId ||
+        claims.identity_id !== taskEnvelope.actor ||
         typeof claims.authorization_id !== "string" ||
         !claims.authorization_id ||
-        typeof claims.expires_at_utc !== "string") {
+        !Array.isArray(claims.scopes) ||
+        !sameStringSet(claims.scopes, taskEnvelope.constraints.scope) ||
+        !claims.scopes.includes(scope) ||
+        !Number.isFinite(expiry) || expiry <= clock()) {
       return deny(res, 403, "GATEONE_RECEIPT_BINDING_INVALID");
-    }
-
-    const expiry = Date.parse(claims.expires_at_utc);
-    if (!Number.isFinite(expiry) || expiry <= clock()) {
-      return deny(res, 403, "GATEONE_RECEIPT_EXPIRED");
     }
 
     req.parallelTaskId = taskId;
     req.parallelTaskDigest = taskDigest;
-    req.parallelCapability = capability;
+    req.parallelCapabilityId = capabilityId;
+    req.parallelCapability = capabilityName;
+    req.parallelTarget = target;
+    req.parallelIntent = intent;
+    req.parallelScope = scope;
+    req.parallelTaskEnvelope = taskEnvelope;
+    req.parallelTaskPayload = taskPayload;
     req.parallelAuthorizationId = claims.authorization_id;
     req.parallelAuthorization = claims;
     return next();
   };
 }
 
-/**
- * Express-compatible entry point. The host must install a real verifier at
- * app.locals.verifyGateOneReceipt; absence is a visible configuration error.
- */
+/** Express entry point. Missing verifier configuration fails closed. */
 function requireParallelGateAuthorization(req, res, next) {
   const verifier = req.app && req.app.locals && req.app.locals.verifyGateOneReceipt;
   if (typeof verifier !== "function") {
