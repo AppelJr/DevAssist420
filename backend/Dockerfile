@@ -5,10 +5,14 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 ENV OQS_INSTALL_PATH=/opt/oqs
+ENV LD_LIBRARY_PATH=/opt/oqs/lib
 COPY python/requirements.txt /tmp/pqc-requirements.txt
-RUN python -m venv /opt/devassist-venv \
+COPY python/build_liboqs.sh /tmp/build_liboqs.sh
+COPY python/pqc_conformance.py /tmp/pqc_conformance.py
+RUN OQS_INSTALL_PATH=/opt/oqs bash /tmp/build_liboqs.sh \
+    && python -m venv /opt/devassist-venv \
     && /opt/devassist-venv/bin/pip install --no-cache-dir -r /tmp/pqc-requirements.txt \
-    && /opt/devassist-venv/bin/python -c "import oqs, blake3; assert 'ML-DSA-87' in oqs.get_enabled_sig_mechanisms(); assert 'ML-KEM-768' in oqs.get_enabled_kem_mechanisms(); assert any(x.startswith('SLH-DSA-') for x in oqs.get_enabled_sig_mechanisms())"
+    && OQS_INSTALL_PATH=/opt/oqs LD_LIBRARY_PATH=/opt/oqs/lib /opt/devassist-venv/bin/python /tmp/pqc_conformance.py
 
 FROM node:24-bookworm-slim
 
