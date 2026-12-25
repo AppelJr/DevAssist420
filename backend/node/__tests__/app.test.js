@@ -73,11 +73,6 @@ function request(method, pathname, payload, extraHeaders = {}) {
     const server = app.listen(0, () => {
       const { port } = server.address();
       const body = payload === undefined || payload === null ? null : JSON.stringify(payload);
-      const requestHeaders = { ...headers };
-      if (body !== null) {
-        requestHeaders["Content-Type"] = "application/json";
-        requestHeaders["Content-Length"] = Buffer.byteLength(body);
-      }
       const req = http.request(
         {
           host: "127.0.0.1",
