@@ -101,6 +101,8 @@ describe("GateOne-protected Shortcut route", () => {
     const address = await listen(inferenceServer)
     process.env.DEVASSIST_INFERENCE_URL = `http://127.0.0.1:${address.port}/v1/chat`
     process.env.DEVASSIST_STATE_PATH = statePath
+    process.env.DEVASSIST_SCAR_PATH = path.join(os.tmpdir(), `devassist-shortcut-scar-${process.pid}.jsonl`)
+    process.env.DEVASSIST_ULPA_PATH = path.join(os.tmpdir(), `devassist-shortcut-ulpa-${process.pid}.jsonl`)
     process.env.DEVASSIST_PQC_KEY_DIR = path.join(os.tmpdir(), `devassist-shortcut-keys-${process.pid}`)
     process.env.DEVASSIST_EVIDENCE_PATH = path.join(os.tmpdir(), `devassist-shortcut-evidence-${process.pid}.jsonl`)
     app = require("./index")
@@ -130,6 +132,11 @@ describe("GateOne-protected Shortcut route", () => {
     if (fs.existsSync(statePath)) fs.unlinkSync(statePath)
     fs.rmSync(process.env.DEVASSIST_PQC_KEY_DIR, { recursive: true, force: true })
     if (fs.existsSync(process.env.DEVASSIST_EVIDENCE_PATH)) fs.unlinkSync(process.env.DEVASSIST_EVIDENCE_PATH)
+    for (const file of [process.env.DEVASSIST_SCAR_PATH, process.env.DEVASSIST_ULPA_PATH]) {
+      if (file && fs.existsSync(file)) fs.unlinkSync(file)
+    }
+    delete process.env.DEVASSIST_SCAR_PATH
+    delete process.env.DEVASSIST_ULPA_PATH
     delete process.env.DEVASSIST_INFERENCE_URL
     delete process.env.DEVASSIST_STATE_PATH
     delete process.env.DEVASSIST_PQC_KEY_DIR
