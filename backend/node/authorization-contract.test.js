@@ -1,5 +1,9 @@
-const controlPlane = require("./local-control-plane")
-const { authorizationEvidence } = controlPlane
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const controlPlane = require("./local-control-plane");
+const { authorizationEvidence } = controlPlane;
 
 test("DevAssist records GateOne verification instead of minting local authority", () => {
   const claims = {
@@ -10,17 +14,17 @@ test("DevAssist records GateOne verification instead of minting local authority"
     capability: "cap-speak",
     scopes: ["shortcut:speak_response"],
     signature_verified: true,
-  }
-  const evidence = authorizationEvidence(claims, "req-test", "speak_response")
+  };
+  const evidence = authorizationEvidence(claims, "req-test", "speak_response");
 
-  expect(evidence.decision).toBe("GATEONE_RECEIPT_VERIFIED")
-  expect(evidence.authorization_id).toBe("gate-auth-test")
-  expect(evidence.task_id).toBe("task-test")
-  expect(evidence.identity_id).toBe("owner-test")
-  expect(evidence.signature_verified).toBe(true)
-  expect(evidence.evidence_status).toBe("VERIFIED_BY_GATEONE")
-})
+  assert.equal(evidence.decision, "GATEONE_RECEIPT_VERIFIED");
+  assert.equal(evidence.authorization_id, "gate-auth-test");
+  assert.equal(evidence.task_id, "task-test");
+  assert.equal(evidence.identity_id, "owner-test");
+  assert.equal(evidence.signature_verified, true);
+  assert.equal(evidence.evidence_status, "VERIFIED_BY_GATEONE");
+});
 
 test("the former actor-label authorization function is no longer exported", () => {
-  expect(controlPlane.authorizationDecision).toBeUndefined()
-})
+  assert.equal(controlPlane.authorizationDecision, undefined);
+});
