@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
+const { blake3 } = require("@noble/hashes/blake3.js");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -25,12 +26,30 @@ function stableJson(value) {
   return JSON.stringify(canonical(value));
 }
 
-function digest(value, algorithm = "sha3-512") {
-  return crypto.createHash(algorithm).update(stableJson(value), "utf8").digest("hex");
+function normalizeHashAlgorithm(algorithm) {
+  const value = String(algorithm || "").toUpperCase().replaceAll("_", "-");
+  if (value === "BLAKE3" || value === "BLAKE3-512") return "blake3-512";
+  if (value === "SHA3-512") return "sha3-512";
+  if (value === "SHA256" || value === "SHA-256") return "sha256";
+  throw new Error("Unsupported audit hash profile: " + String(algorithm));
 }
 
-function genesisFor(algorithm = "sha3-512") {
-  return "0".repeat(algorithm === "sha256" ? 64 : 128);
+function digest(value, algorithm = "blake3-512") {
+  const selected = normalizeHashAlgorithm(algorithm);
+  const input = Buffer.from(stableJson(value), "utf8");
+  if (selected === "blake3-512") {
+    return Buffer.from(blake3(input, { dkLen: 64 })).toString("hex");
+  }
+  return crypto.createHash(selected).update(input).digest("hex");
+}
+
+function genesisFor(algorithm = "blake3-512") {
+  return "0".repeat(normalizeHashAlgorithm(algorithm) === "sha256" ? 64 : 128);
+}
+
+function entryHashAlgorithm(body, fallbackAlgorithm) {
+  const declared = body && body.integrity && body.integrity.algorithm;
+  return normalizeHashAlgorithm(declared || fallbackAlgorithm);
 }
 
 function assertNoContent(value, pathName = "event") {
@@ -55,8 +74,9 @@ function safeFile(filePath) {
   return resolved;
 }
 
-function verifyChain(filePath, algorithm = "sha3-512") {
-  const genesis = genesisFor(algorithm);
+function verifyChain(filePath, algorithm = "blake3-512") {
+  const fallbackAlgorithm = normalizeHashAlgorithm(algorithm);
+  const genesis = genesisFor(fallbackAlgorithm);
   if (!fs.existsSync(filePath)) return { valid: true, entries: 0, head_hash: genesis, errors: [] };
   let previous = genesis;
   let entries = 0;
@@ -71,7 +91,10 @@ function verifyChain(filePath, algorithm = "sha3-512") {
     let entry;
     try { entry = JSON.parse(lines[index]); } catch { errors.push(`line ${index + 1}: invalid JSON`); break; }
     const { entry_hash: actual, ...body } = entry;
-    if (body.prev_hash !== previous || actual !== digest(body, algorithm)) {
+    let entryAlgorithm;
+    try { entryAlgorithm = entryHashAlgorithm(body, fallbackAlgorithm); }
+    catch (error) { errors.push("line " + (index + 1) + ": " + error.message); break; }
+    if (body.prev_hash !== previous || actual !== digest(body, entryAlgorithm)) {
       errors.push(`line ${index + 1}: hash-chain mismatch`);
       break;
     }
@@ -137,17 +160,22 @@ function releaseLock(lockPath, token) {
   }
 }
 
-function appendChain(filePath, payload, algorithm = "sha3-512", prepare = null) {
+function appendChain(filePath, payload, algorithm = "blake3-512", prepare = null) {
   const target = safeFile(filePath)
+  const selectedAlgorithm = normalizeHashAlgorithm(algorithm)
   const lockPath = `${target}.lock`
   const lockToken = acquireLock(lockPath)
   try {
-    const state = verifyChain(target, algorithm)
+    const state = verifyChain(target, selectedAlgorithm)
     if (!state.valid) throw new Error(`Existing audit chain is invalid: ${state.errors.join("; ")}`)
-    const prepared = prepare ? prepare(payload, readEntries(target, algorithm)) : payload
+    const prepared = prepare ? prepare(payload, readEntries(target, selectedAlgorithm)) : payload
+    const eventAlgorithm = entryHashAlgorithm(prepared, selectedAlgorithm)
+    if (eventAlgorithm !== selectedAlgorithm) {
+      throw new Error("New audit record hash profile does not match the selected ledger profile")
+    }
     const body = { sequence: state.entries + 1, ...prepared, prev_hash: state.head_hash }
     assertNoContent(body)
-    const entry = { ...body, entry_hash: digest(body, algorithm) }
+    const entry = { ...body, entry_hash: digest(body, eventAlgorithm) }
     const line = Buffer.from(stableJson(entry) + "\n", "utf8")
     const noFollow = fs.constants.O_NOFOLLOW || 0
     const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600)
@@ -159,7 +187,7 @@ function appendChain(filePath, payload, algorithm = "sha3-512", prepare = null) 
     return entry
   } finally { releaseLock(lockPath, lockToken) }
 }
-function readEntries(filePath, algorithm = "sha3-512") {
+function readEntries(filePath, algorithm = "blake3-512") {
   if (!fs.existsSync(filePath)) return [];
   const state = verifyChain(filePath, algorithm);
   if (!state.valid) throw new Error(`Audit chain verification failed: ${state.errors.join("; ")}`);
@@ -236,8 +264,8 @@ class AuditRuntime {
         result: "STARTED",
         identity: { creator_id: "UNVERIFIED" },
         provenance: { source: "DevAssist420 HTTP middleware", process: `pid:${process.pid}` },
-        integrity: { algorithm: "SHA3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
-      }, "sha3-512", (payload, entries) => {
+        integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      }, "blake3-512", (payload, entries) => {
         const previous = entries
           .filter((entry) => entry.session_ref === sessionRef && Number.isSafeInteger(entry.turn_sequence))
           .reduce((max, entry) => Math.max(max, entry.turn_sequence), 0);
