@@ -9,6 +9,8 @@ const { LocalStateStore } = require("./state-store")
 const { createShortcutRoute } = require("./local-control-plane")
 const { createInferenceProvider } = require("./inference-provider")
 const { AuditRuntime } = require("./audit-runtime")
+const { createGateOneReceiptVerifier } = require("./gateone-receipt-verifier")
+const { requireParallelGateAuthorization } = require("./parallel-gate-middleware")
 
 const app = express()
 const HOST = process.env.HOST || "127.0.0.1"
@@ -76,6 +78,50 @@ app.use(cors({ origin: (origin, callback) => callback(null, !origin || allowedOr
 app.use("/api/", rateLimit({ windowMs: rateLimitWindowMs, max: rateLimitMax, standardHeaders: true, legacyHeaders: false, handler: (req, res) => { stateStore.recordUsage({ rateLimited: true }); res.status(429).json({ error: "Rate limit exceeded", retryAfterSeconds: Math.ceil(rateLimitWindowMs / 1000) }) } }))
 app.use(express.json({ limit: "10mb" }))
 app.use(express.urlencoded({ extended: true, limit: "10mb" }))
+
+// GateOne remains the sole authorization issuer. DevAssist consumes its
+// short-lived ML-DSA-87 receipt through GateOne's existing local verifier CLI.
+app.locals.verifyGateOneReceipt = createGateOneReceiptVerifier()
+const protectedExecutionPaths = ["/api/v1/chat", "/api/chat", "/api/v1/shortcut/route"]
+
+app.use(protectedExecutionPaths, (req, res, next) => {
+  if (!req.auditContext?.scar_start || typeof req.auditContext.scar_start.entry_hash !== "string") {
+    return res.status(503).json({
+      error: "SCAR turn evidence unavailable",
+      code: "SCAR_START_FAILED",
+      execution_performed: false,
+      network_accessed: false,
+    })
+  }
+  return next()
+})
+app.use(protectedExecutionPaths, requireParallelGateAuthorization)
+app.use(protectedExecutionPaths, (req, res, next) => {
+  try {
+    const claims = req.parallelAuthorization
+    const entry = auditRuntime.recordAuthorization(req.auditContext, {
+      ...claims,
+      capability_id: req.parallelCapabilityId,
+      capability: req.parallelCapability,
+      requested_action: req.parallelCapability,
+    }, { decision: "NOT_EVALUATED" })
+    if (!entry || typeof entry.entry_hash !== "string") {
+      throw new Error("GateOne receipt evidence append returned no chain hash")
+    }
+    req.auditContext.authorization_event_hash = entry.entry_hash
+    return next()
+  } catch (error) {
+    console.error("SCAR GateOne receipt evidence append failed", {
+      code: error.code || "SCAR_AUTHORIZATION_EVIDENCE_FAILED",
+    })
+    return res.status(503).json({
+      error: "Authorization evidence could not be recorded",
+      code: "SCAR_AUTHORIZATION_EVIDENCE_FAILED",
+      execution_performed: false,
+      network_accessed: false,
+    })
+  }
+})
 
 const logger = winston.createLogger({ level: "info", format: winston.format.combine(winston.format.timestamp(), winston.format.errors({ stack: true }), winston.format.json()), defaultMeta: { service: "devassist-api" }, transports: [new winston.transports.File({ filename: "error.log", level: "error" }), new winston.transports.File({ filename: "combined.log" })] })
 if (process.env.NODE_ENV !== "production") logger.add(new winston.transports.Console({ format: winston.format.simple() }))
