@@ -102,7 +102,7 @@ def dispatch(request: dict) -> dict:
         signatures, kems = oqs.get_enabled_sig_mechanisms(), oqs.get_enabled_kem_mechanisms()
         return {"provider": "liboqs-python", "mldsa87_enabled": ML_DSA in signatures,
                 "mlkem768_enabled": "ML-KEM-768" in kems,
-                "slh_dsa_enabled": any(name.startswith("SLH-DSA-") for name in signatures),
+                "slh_dsa_enabled": any(name.startswith(("SLH_DSA_", "SLH-DSA-")) for name in signatures),
                 "hash_algorithm": "BLAKE3-512"}
     if operation == "keygen_mldsa87":
         with oqs.Signature(ML_DSA) as signer:
