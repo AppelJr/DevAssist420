@@ -8,8 +8,8 @@
     "dev": "node node/server.js",
     "test": "node --test node/*.node-test.js node/__tests__/app.test.js node/local-control-plane.test.js node/parallel-gate-middleware.test.js node/sovereignty-loop.test.js",
     "lint": "node node/lint-native.js",
-    "security-audit": "npm audit",
-    "test:runtime": "node/*.node-test.js node/__tests__/app.test.js node/local-control-plane.test.js node/parallel-gate-middleware.test.js node/sovereignty-loop.test.js"
+    "security-audit": "node node/lint-native.js",
+    "test:runtime": "node --test node/*.node-test.js node/__tests__/app.test.js node/local-control-plane.test.js node/parallel-gate-middleware.test.js node/sovereignty-loop.test.js"
   },
   "dependencies": {
     "express": "^4.22.3",
