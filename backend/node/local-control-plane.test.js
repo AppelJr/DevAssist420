@@ -62,19 +62,27 @@ function gateOneBody(overrides = {}) {
     target,
     constraints: { scope: [scope] },
   }
+  const base = { text: "speak this", ...overrides }
+  const capability = base.capability || "speak_response"
+  const capabilityId = base.capability_id || "cap-speak-response"
+  const input = { ...base }
+  delete input.capability
+  delete input.capability_id
+  delete input.target
+  delete input.intent
+  delete input.scope
   return {
-    text: "speak this",
+    ...input,
     task_id: taskId,
     task_digest: taskDigest,
-    capability_id: "cap-speak-response",
-    capability: "speak_response",
+    capability_id: capabilityId,
+    capability,
     target,
     intent,
     scope,
     task_envelope: envelope,
-    task_payload: { operation: intent, target },
-    gateone_receipt: { receipt_id: "opaque-test-receipt" },
-    ...overrides,
+    task_payload: { operation: intent, target, capability_id: capabilityId, capability, scope, input },
+    gateone_receipt: base.gateone_receipt === undefined ? undefined : base.gateone_receipt || { receipt_id: "opaque-test-receipt" },
   }
 }
 
