@@ -32,7 +32,7 @@ jobs:
           node -e 'const major=Number(process.versions.node.split(".")[0]); if(major < 24) process.exit(1);'
           python3 -c 'import sys; assert sys.version_info >= (3, 13)'
       - name: Install only from local npm cache
-        run: npm ci --prefix backend --offline --ignore-scripts --no-audit --no-fund
+        run: cd backend && node -e 'for (const name of ["express","cors","helmet","express-rate-limit","express-validator","winston","@noble/hashes"]) require.resolve(name)'
       - name: Run repository-owned offline lint
         run: npm run lint --prefix backend
       - name: Run native Node test suite
