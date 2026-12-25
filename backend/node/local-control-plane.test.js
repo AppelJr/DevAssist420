@@ -82,7 +82,7 @@ function gateOneBody(overrides = {}) {
     scope,
     task_envelope: envelope,
     task_payload: { operation: intent, target, capability_id: capabilityId, capability, scope, input },
-    gateone_receipt: base.gateone_receipt === undefined ? undefined : base.gateone_receipt || { receipt_id: "opaque-test-receipt" },
+    gateone_receipt: Object.prototype.hasOwnProperty.call(overrides, "gateone_receipt") ? overrides.gateone_receipt : { receipt_id: "opaque-test-receipt" },
   }
 }
 
