@@ -109,7 +109,7 @@ jobs:
         run: npm run lint --prefix backend
 
       - name: Node unit tests
-        run: npm test --prefix backend -- --runInBand
+        run: npm test --prefix backend
 
       - name: Node dependency audit
         run: npm audit --prefix backend --audit-level=high
