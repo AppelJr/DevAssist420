@@ -1,7 +1,7 @@
 [![Python package](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml)
 ## DevAssist420 - Professional iOS Development Assistant
 
-Local-first iOS application with a Node.js API and loopback inference adapter. The Node API does not currently verify JWTs or establish trusted owner identity, so it is not a production-authenticated remote service. See [Runtime Security Status](docs/RUNTIME_SECURITY_STATUS.md) for source-backed boundaries.
+Local-first iOS application with a Node.js API and loopback first inference adapter. The Node API currently may verify JWTs or establish trusted owner identity, but it is not a production-authenticated remote service until authorized buy the individual users. See [Runtime Security Status](docs/RUNTIME_SECURITY_STATUS.md) for source-backed boundaries.
 
 ## 🔒 Security Features
 
