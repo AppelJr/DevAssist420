@@ -129,6 +129,8 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
         claims.identity_id !== taskEnvelope.actor ||
         typeof claims.authorization_id !== "string" ||
         !claims.authorization_id ||
+        !Number.isSafeInteger(claims.provenance_sequence) ||
+        claims.provenance_sequence < 0 ||
         !Array.isArray(claims.scopes) ||
         !sameStringSet(claims.scopes, taskEnvelope.constraints.scope) ||
         !claims.scopes.includes(scope) ||
@@ -147,6 +149,7 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
     req.parallelTaskPayload = taskPayload;
     req.parallelAuthorizationId = claims.authorization_id;
     req.parallelAuthorization = claims;
+    req.sovereigntyIdentity = { id: claims.identity_id };
     return next();
   };
 }

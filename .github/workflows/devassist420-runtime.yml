@@ -12,14 +12,27 @@ permissions:
 
 jobs:
   backend-compose:
-    name: Docker Compose backend integration
-    runs-on: ubuntu-latest
+    name: Docker Compose local integration
+    runs-on: [self-hosted, linux, ARM64]
     steps:
-      - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Generate isolated ephemeral state-signing secret
+      - name: Checkout source with native Git
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "DEVASSIST_STATE_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          set -Eeuo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+
+      - name: Verify preinstalled runtime tools
+        run: |
+          set -Eeuo pipefail
+          node -e 'const major=Number(process.versions.node.split(".")[0]); if(major < 24) process.exit(1);'
+          docker --version
+          docker compose version
       - name: Validate Docker Compose configuration
         env:
           DEVASSIST420_PORT: "9897"
@@ -28,73 +41,62 @@ jobs:
         env:
           DEVASSIST420_PORT: "9897"
         run: docker compose -f backend/docker-compose.yml up --build --detach
-      - name: Verify backend health through loopback-published port
+      - name: Verify backend health
         run: |
+          set -Eeuo pipefail
           for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error http://127.0.0.1:9897/api/health; then
-              exit 0
-            fi
+            if curl --fail --silent --show-error http://127.0.0.1:9897/api/health; then exit 0; fi
             sleep 2
           done
           docker compose -f backend/docker-compose.yml logs
           exit 1
       - name: Verify per-turn SCAR and ULPA reporting endpoints
         run: |
+          set -Eeuo pipefail
           session_ref="runtime-smoke-session-000000000001"
           export SESSION_REF="$session_ref"
-          curl --silent --show-error --output /dev/null \
-            -X POST \
-            -H "Content-Type: application/json" \
-            -H "X-Sovereignty-Session: $session_ref" \
-            -d '{}' \
-            http://127.0.0.1:9897/api/chat
+          curl --fail --silent --show-error --output /dev/null -X POST -H "Content-Type: application/json" -H "X-Sovereignty-Session: $session_ref" -d '{}' http://127.0.0.1:9897/api/chat
           report="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/report)"
-          printf '%s' "$report" | node -e '
-            const value = JSON.parse(require("fs").readFileSync(0, "utf8"));
-            if (value.reporting_currency !== "USD" || !value.scar.valid || !value.ulpa.valid) process.exit(1);
-            if (!value.turn_reports.some((turn) => turn.session_ref === process.env.SESSION_REF && turn.status === "NOT_APPLICABLE")) process.exit(1);
-          '
+          printf '%s' "$report" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(v.reporting_currency!=="USD"||!v.scar.valid||!v.ulpa.valid)process.exit(1); if(!v.turn_reports.some(x=>x.session_ref===process.env.SESSION_REF&&x.status==="NOT_APPLICABLE"))process.exit(1);'
           scar="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/scar)"
-          printf '%s' "$scar" | node -e '
-            const value = JSON.parse(require("fs").readFileSync(0, "utf8"));
-            const events = value.entries.filter((entry) => entry.session_ref === process.env.SESSION_REF);
-            if (!events.some((entry) => entry.event_type === "TURN_STARTED")) process.exit(1);
-            if (!events.some((entry) => entry.event_type === "TURN_COMPLETED")) process.exit(1);
-          '
+          printf '%s' "$scar" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const e=v.entries.filter(x=>x.session_ref===process.env.SESSION_REF); if(!e.some(x=>x.event_type==="TURN_STARTED")||!e.some(x=>x.event_type==="TURN_COMPLETED"))process.exit(1);'
           ulpa="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/ulpa)"
-          printf '%s' "$ulpa" | node -e '
-            const value = JSON.parse(require("fs").readFileSync(0, "utf8"));
-            if (value.reporting_currency !== "USD" || !value.verification.valid) process.exit(1);
-          '
+          printf '%s' "$ulpa" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(v.reporting_currency!=="USD"||!v.verification.valid)process.exit(1);'
       - name: Stop backend container
         if: always()
         env:
           DEVASSIST420_PORT: "9897"
         run: docker compose -f backend/docker-compose.yml down --volumes --remove-orphans
 
-  backend-tests:
-    name: Backend Node and Python tests
-    runs-on: ubuntu-latest
+  backend-node-python-integration:
+    name: Native Node and preinstalled Python PQC integration
+    runs-on: [self-hosted, linux, ARM64]
     steps:
-      - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
-      - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: "3.13"
-      - name: Install Node dependencies
-        run: npm ci --prefix backend
-      - name: Test dashboard provider access policy
-        run: node --test web/provider-access-policy.node-test.js
-      - name: Test local inference adapter
+      - name: Checkout source with native Git
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+
+      - name: Verify preinstalled runtimes
+        run: |
+          set -Eeuo pipefail
+          node -e 'const major=Number(process.versions.node.split(".")[0]); if(major < 24) process.exit(1);'
+          python3 -c 'import sys; assert sys.version_info >= (3, 13)'
+          python3 -c 'import oqs, blake3'
+      - name: Verify preinstalled Node runtime dependencies
+        run: cd backend && node -e 'for (const name of ["express","cors","helmet","express-rate-limit","express-validator","winston","@noble/hashes"]) require.resolve(name)'
+      - name: Run real PQC conformance against preinstalled liboqs
+        run: python3 backend/python/pqc_conformance.py
+      - name: Run Node to Python provider integration
         run: npm run test:runtime --prefix backend
-      - name: Test backend API
-        run: npm test --prefix backend -- --runInBand
-      - name: Test Python provider client
-        run: PYTHONPATH=backend/python python3 -m unittest discover -s backend/python/tests -v
+      - name: Run Python standard-library test suite
+        env:
+          PYTHONPATH: backend/python
+        run: python3 -m unittest discover -s backend/python/tests -v

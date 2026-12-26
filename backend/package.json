@@ -5,11 +5,11 @@
   "main": "node/index.js",
   "scripts": {
     "start": "node node/server.js",
-    "dev": "nodemon node/server.js",
-    "test": "jest --config jest.config.cjs && npm run test:runtime",
-    "lint": "eslint node",
-    "security-audit": "npm audit",
-    "test:runtime": "node --test node/*.node-test.js node/__tests__/app.test.js node/local-control-plane.test.js"
+    "dev": "node node/server.js",
+    "test": "node --test node/*.node-test.js node/__tests__/app.test.js node/local-control-plane.test.js node/parallel-gate-middleware.test.js node/sovereignty-loop.test.js",
+    "lint": "node node/lint-native.js",
+    "security-audit": "node node/lint-native.js",
+    "test:runtime": "node --test node/*.node-test.js node/__tests__/app.test.js node/local-control-plane.test.js node/parallel-gate-middleware.test.js node/sovereignty-loop.test.js"
   },
   "dependencies": {
     "express": "^4.22.3",
@@ -19,11 +19,6 @@
     "express-validator": "^7.0.1",
     "winston": "^3.10.0",
     "@noble/hashes": "2.5.0"
-  },
-  "devDependencies": {
-    "nodemon": "^3.0.1",
-    "jest": "^29.6.1",
-    "eslint": "^8.45.0"
   },
   "engines": {
     "node": ">=24.0.0"

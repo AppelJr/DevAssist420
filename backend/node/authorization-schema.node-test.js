@@ -1,13 +1,16 @@
-const test = require("node:test")
-const assert = require("node:assert/strict")
-const schema = require("./authorization-ui-schema.json")
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const schema = require("./authorization-ui-schema.json");
 
-test("authorization schema describes the current unsigned evidence contract", () => {
-  assert.ok(schema.required.includes("evidence_event_id"))
-  assert.ok(schema.required.includes("evidence_status"))
-  assert.equal(schema.properties.evidence_status.const, "UNSIGNED_LOCAL_JSONL")
-  assert.equal(schema.properties.verdict.properties.algorithm.const, "none")
-  assert.equal(schema.properties.verdict.properties.signature_status.const, "not_implemented")
-  assert.equal(schema.properties.verdict.properties.action.const, "unattested")
-  assert.equal(schema.properties.network_accessed.const, false)
-})
+test("authorization schema requires signed GateOne-backed BLAKE3/ML-DSA evidence", () => {
+  assert.ok(schema.required.includes("identity_id"));
+  assert.ok(schema.required.includes("requested_scope"));
+  assert.ok(schema.required.includes("authorization_id"));
+  assert.ok(schema.required.includes("provenance_sequence"));
+  assert.equal(schema.properties.evidence_status.const, "SIGNED_SCAR_JSONL");
+  assert.equal(schema.properties.hash_algorithm.const, "BLAKE3-512");
+  assert.equal(schema.properties.signature_algorithm.const, "ML-DSA-87");
+  assert.equal(schema.properties.verdict.properties.algorithm.const, "ML-DSA-87");
+  assert.equal(schema.properties.verdict.properties.signature_status.const, "VERIFIED");
+  assert.equal(schema.properties.network_accessed.const, false);
+});

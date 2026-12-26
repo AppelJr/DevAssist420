@@ -1,4 +1,4 @@
-name: Node backend tests
+name: Native Node backend verification
 
 on:
   push:
@@ -10,28 +10,32 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: ["24.x"]
-
+  node-backend:
+    name: Node 24 native lint and tests
+    runs-on: [self-hosted, linux, ARM64]
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Checkout source with native Git
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
 
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
-
-      - name: Install locked dependencies
-        run: npm ci
-
-      - name: Run backend test suite
+      - name: Verify preinstalled Node 24 runtime
+        run: |
+          set -Eeuo pipefail
+          node -e 'const major=Number(process.versions.node.split(".")[0]); if(major < 24) process.exit(1);'
+      - name: Install only from the local npm cache
+        working-directory: backend
+        run: node -e 'for (const name of ["express","cors","helmet","express-rate-limit","express-validator","winston","@noble/hashes"]) require.resolve(name)'
+      - name: Run repository-owned offline lint
+        working-directory: backend
+        run: npm run lint
+      - name: Run native Node test suite
+        working-directory: backend
         run: npm test

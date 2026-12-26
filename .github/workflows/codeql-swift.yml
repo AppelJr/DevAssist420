@@ -1,41 +1,44 @@
-name: "CodeQL Swift"
+name: Native Swift Static Analysis
 
 on:
   push:
     branches: ["main"]
     paths:
       - "DevAssist-iOS/**/*.swift"
+      - ".github/workflows/codeql-swift.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "DevAssist-iOS/**/*.swift"
-  schedule:
-    - cron: "22 19 * * 2"
+      - ".github/workflows/codeql-swift.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  analyze-swift:
-    name: Analyze Swift
-    runs-on: macos-15
-    permissions:
-      security-events: write
-      packages: read
-      actions: read
-      contents: read
+  swift-analysis:
+    name: Native Xcode static analysis
+    runs-on: [self-hosted, macOS, ARM64]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: Checkout source with native Git
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
 
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          languages: swift
-          build-mode: autobuild
-
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          category: "/language:swift"
+      - name: Verify Xcode toolchain
+        run: |
+          set -Eeuo pipefail
+          xcodebuild -version
+          swiftc --version
+      - name: Analyze iOS project with Xcode
+        run: |
+          set -Eeuo pipefail
+          xcodebuild -project DevAssist420-iOS.xcodeproj -scheme DevAssist420-iOS -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO analyze

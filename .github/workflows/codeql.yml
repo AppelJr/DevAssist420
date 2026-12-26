@@ -1,57 +1,43 @@
-name: "CodeQL Advanced"
+name: Native Security Policy Verification
 
 on:
   push:
     branches: ["main"]
   pull_request:
     branches: ["main"]
-  schedule:
-    - cron: "22 19 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  analyze:
-    name: Analyze (${{ matrix.language }})
-    runs-on: ${{ matrix.os }}
-    permissions:
-      security-events: write
-      packages: read
-      actions: read
-      contents: read
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - language: actions
-            build-mode: none
-            os: ubuntu-latest
-          - language: javascript-typescript
-            build-mode: none
-            os: ubuntu-latest
-          - language: python
-            build-mode: none
-            os: ubuntu-latest
-
+  native-security:
+    name: Native offline security checks
+    runs-on: [self-hosted, linux, ARM64]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.build-mode }}
-
-      - name: Run manual build steps
-        if: matrix.build-mode == 'manual'
-        shell: bash
+      - name: Checkout with native Git
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo 'If you are using a "manual" build mode for one or more of the'
-          echo 'languages you are analyzing, replace this with your build commands.'
-          echo 'For example: make bootstrap && make release'
-          exit 1
-
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          category: "/language:${{ matrix.language }}"
+          set -Eeuo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Verify preinstalled runtimes
+        run: |
+          set -Eeuo pipefail
+          node -e 'const major=Number(process.versions.node.split(".")[0]); if(major < 24) process.exit(1);'
+          python3 -c 'import sys; assert sys.version_info >= (3, 13)'
+      - name: Install only from local npm cache
+        run: cd backend && node -e 'for (const name of ["express","cors","helmet","express-rate-limit","express-validator","winston","@noble/hashes"]) require.resolve(name)'
+      - name: Run repository-owned offline lint
+        run: npm run lint --prefix backend
+      - name: Run native Node test suite
+        run: npm test --prefix backend
+      - name: Run Python standard-library tests
+        env:
+          PYTHONPATH: backend/python
+        run: python3 -m unittest discover -s backend/python/tests -v

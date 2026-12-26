@@ -101,7 +101,10 @@ describe("GateOne-protected Shortcut route", () => {
     const address = await listen(inferenceServer)
     process.env.DEVASSIST_INFERENCE_URL = `http://127.0.0.1:${address.port}/v1/chat`
     process.env.DEVASSIST_STATE_PATH = statePath
-    process.env.DEVASSIST_STATE_SECRET = "shortcut-integration-test-secret"
+    process.env.DEVASSIST_SCAR_PATH = path.join(os.tmpdir(), `devassist-shortcut-scar-${process.pid}.jsonl`)
+    process.env.DEVASSIST_ULPA_PATH = path.join(os.tmpdir(), `devassist-shortcut-ulpa-${process.pid}.jsonl`)
+    process.env.DEVASSIST_PQC_KEY_DIR = path.join(os.tmpdir(), `devassist-shortcut-keys-${process.pid}`)
+    process.env.DEVASSIST_EVIDENCE_PATH = path.join(os.tmpdir(), `devassist-shortcut-evidence-${process.pid}.jsonl`)
     app = require("./index")
     app.locals.verifyGateOneReceipt = async (_receipt, binding) => ({
       signature_verified: true,
@@ -113,6 +116,7 @@ describe("GateOne-protected Shortcut route", () => {
       task_digest: binding.expected_task_digest,
       capability: binding.expected_capability_id,
       authorization_id: "gate-auth-shortcut-1",
+  provenance_sequence: 1,
       identity_id: binding.task_envelope.actor,
       scopes: binding.task_envelope.constraints.scope,
       expires_at_utc: "2099-01-01T00:00:00Z",
@@ -127,9 +131,17 @@ describe("GateOne-protected Shortcut route", () => {
   after(async () => {
     if (inferenceServer) await new Promise((resolve) => inferenceServer.close(resolve))
     if (fs.existsSync(statePath)) fs.unlinkSync(statePath)
+    fs.rmSync(process.env.DEVASSIST_PQC_KEY_DIR, { recursive: true, force: true })
+    if (fs.existsSync(process.env.DEVASSIST_EVIDENCE_PATH)) fs.unlinkSync(process.env.DEVASSIST_EVIDENCE_PATH)
+    for (const file of [process.env.DEVASSIST_SCAR_PATH, process.env.DEVASSIST_ULPA_PATH]) {
+      if (file && fs.existsSync(file)) fs.unlinkSync(file)
+    }
+    delete process.env.DEVASSIST_SCAR_PATH
+    delete process.env.DEVASSIST_ULPA_PATH
     delete process.env.DEVASSIST_INFERENCE_URL
     delete process.env.DEVASSIST_STATE_PATH
-    delete process.env.DEVASSIST_STATE_SECRET
+    delete process.env.DEVASSIST_PQC_KEY_DIR
+    delete process.env.DEVASSIST_EVIDENCE_PATH
   })
 
   test("caller-supplied owner label cannot replace a GateOne receipt", async () => {
@@ -150,7 +162,7 @@ describe("GateOne-protected Shortcut route", () => {
     assert.equal(inferenceCalls, before)
   })
 
-  test("body-supplied owner override cannot authorize an unimplemented command executor", async () => {
+  test("body-supplied owner override cannot bypass GateOne authorization", async () => {
     const before = inferenceCalls
     const result = await post(gateOneBody({
       capability: "execute_local_command",

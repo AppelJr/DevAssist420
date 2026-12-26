@@ -5,10 +5,15 @@ services:
       dockerfile: Dockerfile
     init: true
     environment:
-      NODE_ENV: production
+      NODE_ENV: ${NODE_ENV:-test}
       HOST: 0.0.0.0
       ALLOW_CONTAINER_BIND: "true"
-      DEVASSIST_STATE_SECRET: ${DEVASSIST_STATE_SECRET:?DEVASSIST_STATE_SECRET is required}
+      DEVASSIST_PYTHON: /opt/devassist-venv/bin/python
+      OQS_INSTALL_PATH: /opt/oqs
+      LD_LIBRARY_PATH: /opt/oqs/lib
+      DEVASSIST_PQC_KEY_DIR: /var/lib/devassist420/keys
+      DEVASSIST_STATE_PATH: /var/lib/devassist420/state.json
+      DEVASSIST_EVIDENCE_PATH: /var/lib/devassist420/evidence.jsonl
       PORT: ${DEVASSIST420_PORT:-9897}
     ports:
       - "127.0.0.1:${DEVASSIST420_PORT:-9897}:${DEVASSIST420_PORT:-9897}"
@@ -21,5 +26,5 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
-      start_period: 10s
+      start_period: 20s
     restart: "no"

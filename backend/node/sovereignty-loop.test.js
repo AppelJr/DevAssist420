@@ -1,3 +1,4 @@
+const test = require("node:test");
 const assert = require("assert")
 const { PolicyEngine, SCAREmitter, MCPPolicyAdapter } = require("./mcp-policy-adapter")
 const { CouncilVerifier } = require("./council-verifier")
@@ -29,7 +30,7 @@ test("policy engine escalates approval-required tools and emits SCAR", () => {
 })
 
 test("council verifier flags disagreement", () => {
-  const result = new CouncilVerifier().verify({ responses: [{ text: "A" }, { text: "B" }], candidate: "A" })
+  const result = new CouncilVerifier({ pqcProvider: { hash: () => "unit-test-evidence-digest" } }).verify({ responses: [{ text: "A" }, { text: "B" }], candidate: "A" })
   assert.equal(result.status, "UNCERTAIN")
 })
 

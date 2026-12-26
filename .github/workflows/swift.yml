@@ -1,4 +1,4 @@
-name: DevAssist420 Swift iOS Build
+name: Native Swift iOS Build
 
 on:
   workflow_dispatch:
@@ -8,15 +8,22 @@ permissions:
 
 jobs:
   ios-build:
-    name: Build DevAssist420 iOS app
-    runs-on: macos-15
+    name: Owner-runner Xcode build
+    runs-on: [self-hosted, macOS, ARM64]
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Build iOS application
+      - name: Checkout source with native Git
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          xcodebuild \
-            -project DevAssist420-iOS.xcodeproj \
-            -scheme DevAssist420-iOS \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+          set -Eeuo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+
+      - name: Build and analyze DevAssist420 iOS app
+        run: |
+          set -Eeuo pipefail
+          xcodebuild -project DevAssist420-iOS.xcodeproj -scheme DevAssist420-iOS -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO clean build analyze
