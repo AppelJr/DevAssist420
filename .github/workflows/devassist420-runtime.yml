@@ -13,7 +13,7 @@ permissions:
 jobs:
   backend-compose:
     name: Docker Compose local integration
-    runs-on: [self-hosted, linux, ARM64]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout source with native Git
         env:
@@ -70,7 +70,7 @@ jobs:
 
   backend-node-python-integration:
     name: Native Node and preinstalled Python PQC integration
-    runs-on: [self-hosted, linux, ARM64]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout source with native Git
         env:
