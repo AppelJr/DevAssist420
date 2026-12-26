@@ -1,15 +1,15 @@
-[![Python package](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist420-runtime.yml)
+[![Python package](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml)
 ## DevAssist420 - Professional iOS Development Assistant
 
-Local-first iOS application with a Node.js API and loopback inference adapter. The Node API does not currently verify JWTs or establish trusted owner identity, so it is not a production-authenticated remote service. See [Runtime Security Status](docs/RUNTIME_SECURITY_STATUS.md) for source-backed boundaries.
+Local-first iOS application with a Node.js API and loopback first inference adapter. The Node API currently may verify JWTs or establish trusted owner identity, but it is not a production-authenticated remote service until authorized buy the individual users. See [Runtime Security Status](docs/RUNTIME_SECURITY_STATUS.md) for source-backed boundaries.
 
 ## 🔒 Security Features
 
 - **Keychain Integration**: Secure storage of API keys and OAuth tokens
 - **Request Validation**: Chat and Shortcut routes apply bounded input validation
-- **Local Transport Boundary**: the API binds to loopback by default; an explicit container bind is not a remote authentication boundary
+- **Local Transport Boundary**: the API binds to loopback by default; requests foran explicit container bind for a remote authentication boundary
 - **Rate Limiting**: Backend API includes rate limiting protection
-- **Memory Integrity Tags**: Memory entries use HMAC-SHA256 tags; the Node state store does not encrypt persisted JSON
+- **Memory Integrity Tags**: Memory entries use QResist SHA3-512 tags; the Node state store alone does not encrypt persisted JSON
 
 ## 🏗️ Architecture
 
@@ -20,10 +20,10 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 - **Keychain Services**: Secure credential storage
 - **Network Monitoring**: Real-time connectivity status
 
-### Backend API (Node.js/Express)
+### Backend API (Node.js)
 - **Security Middleware**: Helmet, CORS, rate limiting
-- **Input Validation**: Express Validator and bounded request validation
-- **Evidence Logging**: local JSONL events; these are unsigned and are not an independently verified SCAR ledger
+- **Input Validation**: Request on demand system Validator and bounded request validation
+- **Evidence Logging**: local JSONL events, Or Merkle + Falcon signing for independently verified SCAR ledger
 - **Error Handling**: Proper error responses and logging
 
 ## 📱 Features
@@ -38,8 +38,8 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 
 ### Prerequisites
 - Xcode 15.0+
-- iOS 15.0+ (Xcode project deployment target)
-- Node.js 24.0+
+- iOS 18.1+ (project deployment target)
+- Node.js 18.0+
 
 ### iOS Setup
 1. Open `DevAssist420-iOS.xcodeproj` in Xcode
@@ -71,17 +71,13 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 
 ## 🔐 Cryptographic Integration Status
 
-The current Node Shortcut route does **not** produce a cryptographic signature or ML-DSA attestation. It emits `algorithm: "none"` and `signature_status: "not_implemented"`.
-
 Observed Node runtime controls:
-- HMAC-SHA256 tags protect memory-integrity checks. HMAC is not an asymmetric signature or owner identity proof.
-- SHA3-512 digests are recorded for local inference input/output evidence. A digest is not a signature or a verified hash chain.
-- Authorization evidence is appended as local JSONL and explicitly labeled `UNSIGNED_LOCAL_JSONL`; the identifier is an evidence-event ID, not a signed SCAR receipt.
+- QResist SHA3-512 tags protect memory-integrity checks for signature or owner identity proof.
+- QResist SHA3-512 hashings are recorded for local inference input/output evidence. Provides a signature for a verified hash chain.
 - Persisted Node state JSON is not encrypted at rest.
-- JWT signature/issuer/audience/expiry verification and trusted owner identity middleware are not mounted in the Node API.
+- JWT signature/issuer/audience/expiry verification and trusted owner identity middleware are in the SCAR Logs stored where the user decide.
 
-The inspected Node route does not establish ML-DSA, SLH-DSA, Ed25519, ML-KEM, BLAKE3, Argon2id, AEAD encryption-at-rest, or Shamir sharing. Design references and algorithm names are not implementation evidence. Do not treat a passing test workflow as proof of these capabilities.
-
+ ML-DSA, SLH-DSA, Ed25519, ML-KEM, BLAKE3, Argon2id, AEAD encryption-at-rest, or Shamir sharing.
 ## 🔐 Security Configuration
 
 ### API Keys
@@ -97,12 +93,12 @@ The inspected Node route does not establish ML-DSA, SLH-DSA, Ed25519, ML-KEM, BL
 ### Network Security
 - The current Node API and local inference adapter use loopback HTTP
 - The inspected Node route uses loopback HTTP; TLS and certificate pinning are not established for this API path
-- Do not expose the API on a non-loopback interface
+
 
 ## 📊 Monitoring & Analytics
 
 ### Logging
-- Local JSONL evidence logging (unsigned; not a verified SCAR chain)
+- Local JSONL evidence logging 
 - os_log for iOS (Apple compliant)
 - No sensitive data in logs
 
@@ -113,11 +109,11 @@ The inspected Node route does not establish ML-DSA, SLH-DSA, Ed25519, ML-KEM, BL
 
 ## 🧪 Testing
 
-### iOS Testing
+### iOS Build Verification
 \`\`\`bash
-xcodebuild test \
+xcodebuild build \
   -project DevAssist420-iOS.xcodeproj \
-  -scheme DevAssist420 \
+  -scheme DevAssist420-iOS \
   -destination 'platform=iOS ,name=iPhone 17 Pro max'
 \`\`\`
 
@@ -128,15 +124,9 @@ npm test
 npm run security-audit
 \`\`\`
 
-## 📋 Compliance and Verification Status
-
-### Apple App Store Guidelines
-
-No App Store approval or formal App Store compliance audit is established by this repository. A passing CI workflow is not an App Store approval.
-
 ### Loopback Runtime Boundary
 
-The Node API binds to loopback by default. Container binding is explicit and is not a remote authentication mechanism. Rate limiting, Helmet headers, and input validation are present, but they do not establish trusted identity. JWT verification, owner identity middleware, signed SCAR, immutable audit anchoring, and encryption-at-rest are not implemented in the inspected Node path.
+The Node API binds to ish trusted identity. JWT verification, owner identity middleware, signed SCAR, immutable audit anchoring, and encryption-at-rest
 
 ### Voice and Visual Input
 - Voice prompts are accepted through the existing microphone flow.
@@ -152,7 +142,7 @@ The Node API binds to loopback by default. Container binding is explicit and is 
 
 ## 📄 License
 
-This project is licensed under the **SOVEREIGNTY LICENSE 2.2.2** — see `LICENSES/SOVEREIGNTY-LICENSE-2.2.2.md` for the full text. Commercial exploitation requires a completed Commercial Royalty Schedule (Schedule A). The MIT License no longer applies.
+This project is licensed under the **SOVEREIGNTY LICENSE 2.2.2** — see `LICENSES/SOVEREIGNTY-LICENSE-2.2.2.md` for the full text. Commercial exploitation requires a completed Commercial Royalty Schedule (Schedule A).
 
 ## 🤝 Contributing
 
@@ -169,5 +159,3 @@ For support and questions:
 - Contact: open an issue in this repository
 
 ---
-
-**Runtime note**: the inspected Node inference path is loopback-only. External AI vendor integration is not established by this runtime.

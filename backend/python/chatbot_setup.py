@@ -20,7 +20,7 @@ DATA_CANDIDATES = [
     Path("data/training_data.jsonl"),
     Path("data/training_data.json"),
 ]
-OUTPUT_DIR = Path("./devassist_model")
+OUTPUT_DIR = Path("./devassist420_model")
 RULES_FILE = OUTPUT_DIR / "chat_rules.json"
 WORD_RE = re.compile(r"[a-z0-9']+")
 

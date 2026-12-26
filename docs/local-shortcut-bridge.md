@@ -4,7 +4,7 @@ The local route is a governed transition, not a direct model pass-through:
 
 ```text
 voice / Shortcut
-  -> local DevAssist router
+  -> local DevAssist420 router
   -> Behavioral Safety Governor
   -> capability registry
   -> circuit breaker

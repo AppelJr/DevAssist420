@@ -9,7 +9,7 @@ iOS application
     v
 127.0.0.1:9897  Node API
     |
-    | DEVASSIST_INFERENCE_URL (required)
+    | DEVASSIST420_INFERENCE_URL (required)
     v
 Loopback-only inference service
     |
@@ -27,7 +27,7 @@ Set `SOVEREIGN_API_URL` to override the API base URL. The Node API listens on
 
 ## Inference dispatch
 
-Chat requests are dispatched only when `DEVASSIST_INFERENCE_URL` is set to
+Chat requests are dispatched only when `DEVASSIST420_INFERENCE_URL` is set to
 an HTTP loopback endpoint (127.0.0.1, localhost, or ::1). The adapter uses a
 60-second upper-bounded timeout, disables redirects and streaming, sends
 `messages`, `max_tokens`, and `context`, and normalizes OpenAI-compatible
@@ -63,14 +63,14 @@ The current Node.js CI and Python package workflows are configured for push and 
 The Python client can forward `SOVEREIGN_API_JWT`, but the current Node API
 does not verify JWT signatures, issuer, audience, expiry, or claims. A bearer
 header is not proof of authentication. The API is therefore restricted to
-loopback by default. Production startup also requires `DEVASSIST_STATE_SECRET`;
+loopback by default. Production startup also requires `DEVASSIST420_STATE_SECRET`;
 no hardcoded persistent-state HMAC key is used. JWT-backed authorization remains
 BLOCKED pending the
 canonical issuer/verification-key configuration and a verified owner identity
 contract. Do not expose this API on a non-loopback interface.
 
 The inference adapter rejects non-loopback endpoints. Configure
-`DEVASSIST_INFERENCE_URL` with the exact local inference endpoint before chat
+`DEVASSIST420_INFERENCE_URL` with the exact local inference endpoint before chat
 requests can succeed. Without it, chat returns `INFERENCE_PROVIDER_NOT_CONFIGURED`.
 The adapter does not implement
 provider authentication; the local inference service must remain within the
@@ -85,7 +85,7 @@ npm ci --prefix backend
 npm run test:runtime --prefix backend
 npm test --prefix backend -- --runInBand
 PYTHONPATH=backend/python python3 -m unittest discover -s backend/python/tests -v
-xcodebuild -project DevAssist-iOS.xcodeproj -scheme DevAssist-iOS \
+xcodebuild -project DevAssist420-iOS.xcodeproj -scheme DevAssist420-iOS \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
@@ -95,7 +95,7 @@ A successful file write or static inspection is not a build/test result.
 ## Shortcut route execution truth
 
 The Shortcut route dispatches the `speak_response` capability through the configured loopback inference provider. Identity is taken only from the trusted upstream `req.sovereigntyIdentity` context; caller-supplied `actor_type`, `scope_match`, `confirmation`, and `override` fields are ignored. No such verified Gate/Keycloak identity middleware is currently mounted, so the route denies all requests with `OWNER_IDENTITY_UNVERIFIED`. Other capabilities (including command execution, memory mutation, and policy changes) remain unavailable even when an owner authorization override is present; no command or mutation executor is wired. The route does not synthesize a response from runtime metadata. If
-`DEVASSIST_INFERENCE_URL` is absent or the provider fails, the route returns
+`DEVASSIST420_INFERENCE_URL` is absent or the provider fails, the route returns
 an unavailable error and does not report execution as completed. Successful
 provider responses are explicitly marked as loopback network access. No
 ML-DSA signature is produced by this route: its verdict is marked

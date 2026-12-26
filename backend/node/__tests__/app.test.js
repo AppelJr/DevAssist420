@@ -3,10 +3,10 @@ const http = require("http")
 const os = require("os")
 const path = require("path")
 
-const statePath = path.join(os.tmpdir(), `devassist-state-${process.pid}.json`)
-process.env.DEVASSIST_STATE_PATH = statePath
-process.env.DEVASSIST_STATE_SECRET = "devassist-test-secret"
-delete process.env.DEVASSIST_INFERENCE_URL
+const statePath = path.join(os.tmpdir(), `devassist420-state-${process.pid}.json`)
+process.env.DEVASSIST420_STATE_PATH = statePath
+process.env.DEVASSIST420_STATE_SECRET = "devassist420-test-secret"
+delete process.env.DEVASSIST420_INFERENCE_URL
 
 const app = require("../index")
 
@@ -157,8 +157,8 @@ describe("backend API", () => {
             path: `/api/v1/memory/${id}`,
             method: "DELETE",
             headers: {
-              "X-DevAssist-Confirm-Delete": "true",
-              "X-DevAssist-Delete-Signature": signature,
+              "X-DevAssist420-Confirm-Delete": "true",
+              "X-DevAssist420-Delete-Signature": signature,
             },
           },
           (res) => {

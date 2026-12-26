@@ -5,7 +5,7 @@ set -Eeuo pipefail
 ACTION="${1:-verify}"
 PROJECT="${DEVASSIST420_XCODE_PROJECT:-DevAssist420-iOS.xcodeproj}"
 SCHEME="${DEVASSIST420_XCODE_SCHEME:-DevAssist420-iOS}"
-INFO_PLIST="${DEVASSIST420_INFO_PLIST:-DevAssist-iOS/Info.plist}"
+INFO_PLIST="${DEVASSIST420_INFO_PLIST:-DevAssist420-iOS/Info.plist}"
 DESTINATION="${DEVASSIST420_XCODE_DESTINATION:-generic/platform=iOS Simulator}"
 
 case "$ACTION" in
