@@ -5,50 +5,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { PQCProvider } = require("./pqc-provider");
-const { LocalStateStore, canonicalJson } = require("./state-store");
-
-function issueGateOneTestReceipt(pqcProvider, task, identityId) {
-  const pair = pqcProvider.generateKeyPair();
-  const now = new Date();
-  const unsigned = {
-    schema_version: "sovereignty.gate.authorization.v2",
-    hash_algorithm: "BLAKE3-512",
-    signature_algorithm: "ML-DSA-87",
-    issuer: "gateone",
-    audiences: ["devassist420"],
-    task_id: task.task_id,
-    task_digest: task.task_digest,
-    authorization_id: "gate-auth-test-0001",
-    allowed: true,
-    identity_id: identityId,
-    capability_id: task.capability_id,
-    scopes: [task.scope],
-    policy_hash: pqcProvider.hash(Buffer.from("owner-approved-test-policy", "utf8")),
-    provenance_sequence: 12,
-    issued_at: now.toISOString(),
-    expires_at: new Date(now.getTime() + 60_000).toISOString()
-  };
-  const digest = pqcProvider.hash(Buffer.from(canonicalJson(unsigned), "utf8"));
-  const signature = pqcProvider.sign(Buffer.from(digest, "hex"), pair.secretKey);
-  const receipt = {
-    ...unsigned,
-    digest,
-    signature_b64: signature.toString("base64")
-  };
-  const claims = pqcProvider.verifyGateOneReceipt(
-    receipt,
-    {
-      task_id: task.task_id,
-      task_digest: task.task_digest,
-      capability: task.capability_id,
-      scope: task.scope
-    },
-    pair.publicKey.toString("base64")
-  );
-  assert.ok(claims, "GateOne receipt must pass real ML-DSA-87 verification");
-  assert.equal(claims.signature_verified, true);
-  return claims;
-}
+const { LocalStateStore } = require("./state-store");
+const { markVerifiedAuthorization } = require("./parallel-gate-middleware");
+const { RealGateOneTestAuthority } = require("./test-support/real-gateone-authority");
 
 test("LocalStateStore uses BLAKE3-512 and ML-DSA-87; deletion requires a verified GateOne receipt", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-pqc-state-"));
@@ -71,8 +30,33 @@ test("LocalStateStore uses BLAKE3-512 and ML-DSA-87; deletion requires a verifie
       () => store.deleteMemory(entry.id, { confirmDelete: false, authorization: {} }),
       (error) => error.code === "MEMORY_DELETE_CONFIRMATION_REQUIRED"
     );
-    const authorization = issueGateOneTestReceipt(pqcProvider, entry.delete_task, "owner:device");
-    assert.equal(store.deleteMemory(entry.id, { confirmDelete: true, authorization }), true);
+    const authority = new RealGateOneTestAuthority();
+    const task = entry.delete_task;
+    const issued = authority.issueTask({
+      taskId: task.task_id,
+      identityId: "owner:device",
+      capabilityId: task.capability_id,
+      capability: task.capability,
+      target: task.target,
+      intent: task.intent,
+      scope: task.scope,
+      input: task.task_payload.input,
+    });
+    const authorization = authority.verifyReceipt(issued.gateoneReceipt, {
+      task_envelope: issued.taskEnvelope,
+      task_payload: issued.taskPayload,
+      expected_task_id: task.task_id,
+      expected_task_digest: issued.taskDigest,
+      expected_capability_id: task.capability_id,
+    });
+    assert.ok(authorization, "Genesis envelope and GateOne receipt must pass real ML-DSA-87 verification");
+    markVerifiedAuthorization(authorization);
+    assert.equal(store.deleteMemory(entry.id, {
+      confirmDelete: true,
+      authorization,
+      taskEnvelope: issued.taskEnvelope,
+      taskPayload: issued.taskPayload,
+    }), true);
     assert.equal(store.listMemory().length, 0);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
