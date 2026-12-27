@@ -257,12 +257,15 @@ class AuditRuntime {
         where: req.path || req.url || "unknown",
         why: "session evidence capture",
         how: req.method || "unknown",
-        authorization: "NOT_ASSERTED_BY_AUDIT_LAYER",
+        authorization: context.authorization_verified
+          ? context.authorization_decision
+          : "NOT_EVALUATED",
+        authorization_event_hash: context.authorization_event_hash || null,
         memory_loaded: "UNVERIFIED",
         network_accessed: false,
         files_changed: [],
         result: "STARTED",
-        identity: { creator_id: "UNVERIFIED" },
+        identity: { creator_id: context.identity_id || "UNVERIFIED" },
         provenance: { source: "DevAssist420 HTTP middleware", process: `pid:${process.pid}` },
         integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
       }, "blake3-512", (payload, entries) => {
@@ -287,7 +290,7 @@ class AuditRuntime {
         turn_ref: context.turn_ref,
         turn_sequence: context.turn_sequence,
         request_id: context.request_id,
-        who: "UNVERIFIED_REQUEST_PRINCIPAL",
+        who: context.identity_id || "UNVERIFIED_REQUEST_PRINCIPAL",
         what: "HTTP_IO_TURN_COMPLETED",
         where: req.path || req.url || "unknown",
         why: "session evidence capture",
@@ -307,7 +310,9 @@ class AuditRuntime {
   }
 
   recordAuthorization(context, authorization, safety) {
-    return appendChain(this.scarPath, {
+    const signatureVerified = authorization?.signature_verified === true;
+    const decision = authorization?.decision || "UNVERIFIED";
+    const entry = appendChain(this.scarPath, {
       event_type: "GATEONE_RECEIPT_VERIFIED",
       observed_at: new Date().toISOString(),
       session_ref: context?.session_ref || "UNRESOLVED",
@@ -316,7 +321,8 @@ class AuditRuntime {
       identity: { principal_id: authorization?.identity_id || "UNVERIFIED" },
       authorization: {
         authority: "GateOne",
-        decision: "RECEIPT_VERIFIED",
+        decision,
+        verification_status: signatureVerified ? "VERIFIED_BY_GATEONE" : "UNVERIFIED",
         authorization_id: authorization?.authorization_id || null,
         task_id: authorization?.task_id || null,
         task_digest: authorization?.task_digest || null,
@@ -324,16 +330,22 @@ class AuditRuntime {
         scopes: Array.isArray(authorization?.scopes) ? authorization.scopes : [],
         hash_algorithm: authorization?.hash_algorithm || "BLAKE3-512",
         signature_algorithm: authorization?.signature_algorithm || "ML-DSA-87",
-        signature_verified: authorization?.signature_verified === true,
-        evidence_status: authorization?.signature_verified === true ? "VERIFIED_BY_GATEONE" : "UNVERIFIED",
+        signature_verified: signatureVerified
       },
       provenance: { source: "DevAssist420 GateOne receipt middleware", process: `pid:${process.pid}` },
       result: {
         safety_decision: safety?.decision || "NOT_EVALUATED",
-        capability: authorization?.requested_action || authorization?.capability || "UNRESOLVED",
+        capability: authorization?.requested_action || authorization?.capability || "UNRESOLVED"
       },
-      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" }
     });
+    if (context) {
+      context.identity_id = authorization?.identity_id || null;
+      context.authorization_decision = decision;
+      context.authorization_verified = signatureVerified;
+      context.authorization_event_hash = entry.entry_hash;
+    }
+    return entry;
   }
   beginInvocation(context, { invocationRef = crypto.randomUUID(), provider, model } = {}) {
     return appendChain(this.scarPath, {
@@ -345,8 +357,12 @@ class AuditRuntime {
       invocation_ref: invocationRef,
       provider: typeof provider === "string" && provider ? provider : "UNRESOLVED",
       model: typeof model === "string" && model ? model : "UNRESOLVED",
-      identity: { creator_id: "UNVERIFIED" },
-      authorization: { status: "NOT_ASSERTED_BY_AUDIT_LAYER" },
+      identity: { creator_id: context?.identity_id || "UNVERIFIED" },
+      authorization: {
+        decision: context?.authorization_decision || "NOT_EVALUATED",
+        verification_status: context?.authorization_verified ? "VERIFIED_BY_GATEONE" : "UNVERIFIED",
+        event_hash: context?.authorization_event_hash || null
+      },
       provenance: { source: "DevAssist420 provider adapter boundary", process: `pid:${process.pid}` },
       result: { invocation_status: "STARTED" },
       integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
@@ -387,8 +403,12 @@ class AuditRuntime {
       turn_sequence: event.turn_sequence,
       invocation_ref: event.invocation_ref,
       ulpa_entry_hash: ulpa.entry_hash,
-      identity: { creator_id: "UNVERIFIED" },
-      authorization: { status: "NOT_ASSERTED_BY_AUDIT_LAYER" },
+      identity: { creator_id: context?.identity_id || "UNVERIFIED" },
+      authorization: {
+        decision: context?.authorization_decision || "NOT_EVALUATED",
+        verification_status: context?.authorization_verified ? "VERIFIED_BY_GATEONE" : "UNVERIFIED",
+        event_hash: context?.authorization_event_hash || null
+      },
       provenance: { source: "DevAssist420 provider adapter boundary", process: `pid:${process.pid}` },
       result: { invocation_status: event.invocation_status, evidence_status: event.evidence_status, billing_status: event.billing_status },
       integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
