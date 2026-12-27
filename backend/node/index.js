@@ -107,7 +107,6 @@ const protectedPostPaths = [
   "/api/v1/runtime/mode", "/api/runtime/mode",
   "/api/v1/runtime/max-tokens", "/api/runtime/max-tokens",
   "/api/v1/memory", "/api/memory",
-  "/api/v1/memory/query", "/api/memory/query",
 ]
 const protectedDeletePaths = ["/api/v1/memory/:id", "/api/memory/:id"]
 
@@ -210,6 +209,13 @@ async function handleChat(req, res) {
   const boundedMaxTokens = Number(requestedMaxTokens ?? stateStore.state.maxTokens)
 
   try {
+    if (effectiveRuntimeMode !== "offline") {
+      const error = new Error("Requested runtime mode has no registered provider execution path");
+      error.code = "RUNTIME_MODE_NOT_BOUND";
+      error.statusCode = 503;
+      error.executionPerformed = false;
+      throw error;
+    }
     const responseText = await auditedInfer(req.auditContext, {
       messages: normalizedMessages,
       maxTokens: boundedMaxTokens,
@@ -241,6 +247,7 @@ async function handleChat(req, res) {
       "INVALID_PROVIDER_TIMEOUT",
       "FETCH_UNAVAILABLE",
       "SCAR_WRITE_FAILED",
+      "RUNTIME_MODE_NOT_BOUND",
     ].includes(error.code)
     res.status(unavailable ? 503 : 502).json({
       error: "Inference unavailable",
