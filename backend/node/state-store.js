@@ -292,7 +292,7 @@ class LocalStateStore {
       Array.isArray(taskEnvelope.constraints?.scope) &&
       taskEnvelope.constraints.scope.includes(task.scope) &&
       typeof taskEnvelope.signature_b64 === "string" &&
-      sameJson(taskEnvelope.constraints.scope, authorization.scopes) &&
+      sameStringSet(taskEnvelope.constraints.scope, authorization.scopes) &&
       sameJson(taskPayload, task.task_payload);
     if (!validAuthorization) {
       throw stateError("Deletion requires a verified, task-bound GateOne v2 ML-DSA-87 receipt", "GATEONE_AUTHORIZATION_REQUIRED", 403);
@@ -353,6 +353,13 @@ class LocalStateStore {
 
 function sameJson(left, right) {
   return canonicalJson(left) === canonicalJson(right);
+}
+
+function sameStringSet(left, right) {
+  if (!Array.isArray(left) || !Array.isArray(right)) return false;
+  const a = [...new Set(left)].sort();
+  const b = [...new Set(right)].sort();
+  return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
 module.exports = { LocalStateStore, canonicalJson, HASH_ALGORITHM, SIGNATURE_ALGORITHM };
