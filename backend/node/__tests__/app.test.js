@@ -180,10 +180,20 @@ describe("backend API", () => {
     assert.equal(denied.statusCode, 403)
     assert.match(denied.body.error, /confirmation/i)
 
+    const freshDeletePayload = gateOneAuthority.issueTask({
+      taskId: deleteTask.task_id,
+      identityId: createResponse.body.memory.author,
+      capabilityId: deleteTask.capability_id,
+      capability: deleteTask.capability,
+      target: deleteTask.target,
+      intent: deleteTask.intent,
+      scope: deleteTask.scope,
+      input: deleteTask.task_payload.input,
+    }).body
     const signed = await request(
       "DELETE",
       `/api/v1/memory/${id}`,
-      deletePayload,
+      freshDeletePayload,
       {
         "X-DevAssist-Confirm-Delete": "true",
       },
