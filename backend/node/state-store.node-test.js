@@ -112,3 +112,22 @@ test("LocalStateStore does not silently reset corrupt state", () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("runtime mode cannot claim hybrid or online without a bound provider adapter", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-runtime-mode-"));
+  try {
+    const store = new LocalStateStore(path.join(root, "state.json"), {
+      pqcProvider: new PQCProvider(),
+      keyDir: path.join(root, "keys")
+    });
+    assert.equal(store.setRuntimeMode("offline"), "offline");
+    for (const mode of ["hybrid", "online"]) {
+      assert.throws(
+        () => store.setRuntimeMode(mode),
+        (error) => error.code === "RUNTIME_MODE_NOT_BOUND" && error.statusCode === 409
+      );
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
