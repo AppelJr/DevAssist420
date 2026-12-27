@@ -1,5 +1,19 @@
 "use strict";
 
+const verifiedAuthorizationClaims = new WeakSet();
+
+function markVerifiedAuthorization(claims) {
+  if (!claims || typeof claims !== "object" || claims.signature_verified !== true) {
+    throw new TypeError("only cryptographically verified GateOne claims can be marked");
+  }
+  verifiedAuthorizationClaims.add(claims);
+  return claims;
+}
+
+function isVerifiedAuthorization(claims) {
+  return Boolean(claims && typeof claims === "object" && verifiedAuthorizationClaims.has(claims));
+}
+
 const GATEONE_METADATA_KEYS = new Set([
   "task_id", "task_digest", "capability_id", "capability",
   "target", "intent", "scope", "task_envelope", "task_payload", "gateone_receipt",
@@ -147,6 +161,7 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
     req.parallelScope = scope;
     req.parallelTaskEnvelope = taskEnvelope;
     req.parallelTaskPayload = taskPayload;
+    markVerifiedAuthorization(claims);
     req.parallelAuthorizationId = claims.authorization_id;
     req.parallelAuthorization = claims;
     req.sovereigntyIdentity = { id: claims.identity_id };
@@ -166,5 +181,7 @@ function requireParallelGateAuthorization(req, res, next) {
 module.exports = {
   createParallelGateMiddleware,
   requireParallelGateAuthorization,
+  markVerifiedAuthorization,
+  isVerifiedAuthorization,
   validTaskDigest,
 };
