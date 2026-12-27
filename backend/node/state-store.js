@@ -9,7 +9,6 @@ const { PQCProvider } = require("./pqc-provider");
 const DEFAULT_MODELS = [
   { id: "local-text", label: "Local Text Model", type: "llm", supportsVision: false },
   { id: "local-vision", label: "Local Vision Model", type: "vlm", supportsVision: true },
-  { id: "hybrid-local", label: "Hybrid Local Model", type: "llm", supportsVision: true },
 ];
 const HASH_ALGORITHM = "BLAKE3-512";
 const SIGNATURE_ALGORITHM = "ML-DSA-87";
@@ -128,7 +127,13 @@ class LocalStateStore {
   }
 
   setRuntimeMode(runtimeMode) {
-    if (!["offline", "hybrid", "online"].includes(runtimeMode)) throw new Error("Unsupported runtime mode");
+    if (runtimeMode !== "offline") {
+      throw stateError(
+        "Requested runtime mode has no registered provider execution path",
+        "RUNTIME_MODE_NOT_BOUND",
+        409
+      );
+    }
     this.state.runtimeMode = runtimeMode;
     this.persist();
     return this.state.runtimeMode;
