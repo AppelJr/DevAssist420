@@ -6,9 +6,9 @@ RUN apt-get update \
 
 ENV OQS_INSTALL_PATH=/opt/oqs
 ENV LD_LIBRARY_PATH=/opt/oqs/lib
-COPY python/requirements.txt /tmp/pqc-requirements.txt
-COPY python/build_liboqs.sh /tmp/build_liboqs.sh
-COPY python/pqc_conformance.py /tmp/pqc_conformance.py
+COPY backend/python/requirements.txt /tmp/pqc-requirements.txt
+COPY backend/python/build_liboqs.sh /tmp/build_liboqs.sh
+COPY backend/python/pqc_conformance.py /tmp/pqc_conformance.py
 RUN OQS_INSTALL_PATH=/opt/oqs bash /tmp/build_liboqs.sh \
     && python -m venv /opt/devassist-venv \
     && /opt/devassist-venv/bin/pip install --no-cache-dir -r /tmp/pqc-requirements.txt \
@@ -25,10 +25,11 @@ COPY --from=pqc-runtime /opt/devassist-venv /opt/devassist-venv
 COPY --from=pqc-runtime /opt/oqs /opt/oqs
 
 WORKDIR /app
-COPY package*.json ./
+COPY backend/package*.json ./
 RUN npm ci --omit=dev
 
-COPY . .
+COPY backend/ ./
+COPY schemas/lifecycle-event-v1.schema.json ./schemas/lifecycle-event-v1.schema.json
 
 RUN mkdir -p /var/lib/devassist420 \
     && chown -R node:node /var/lib/devassist420
