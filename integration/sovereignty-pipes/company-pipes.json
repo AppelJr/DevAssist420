@@ -2,96 +2,47 @@
   "contract": "SOVEREIGNTY_COMPANY_PIPES/1.1",
   "status": "INTEGRATION_CONTRACT_ONLY_UNTIL_RUNTIME_BINDING_AND_TEST_RECEIPTS",
   "invariants": {
-    "provider_isolation": "one adapter, credential scope, memory namespace, and evidence stream per company lane",
+    "provider_isolation": "Each enabled provider lane has its own adapter, credential scope, memory namespace, and evidence stream. Unconfigured lanes are absent from the enabled registry.",
     "devassist420": "DevAssist420 is the coordinator and execution broker only; it cannot authorize. Every side-effecting adapter rechecks the task-bound GateOne receipt immediately before execution.",
     "authority": "Human Owner is the root decision authority. GateOne alone issues the final task-bound authorization decision and signed authorization receipt. Sovereignty-AI-Gate consumes and enforces that receipt but cannot mint or widen it. Risk Engine returns risk assessment evidence and cannot grant execution.",
     "council": "evaluation only; never authorization",
-    "honeypot": "isolated deception sensor; no production credentials or trusted data",
     "watchdog": "independent read-only health/integrity monitor",
-    "scar": "New GateOne and DevAssist SCAR events use BLAKE3-512. Existing SHA3-512 records are read/verified as legacy and never rewritten. GitSovereign repository-operation evidence uses its BLAKE3-512 integrity chain. ULPA SHA-256 accounting remains a separate ledger and is not a SCAR replacement.",
-    "network": "LOCAL/HYBRID/ONLINE only through explicit policy and per-lane egress allowlist",
+    "scar": "New GateOne and DevAssist420 SCAR events use BLAKE3-512. Existing SHA3-512 records are read/verified as legacy and never rewritten. GitSovereign repository-operation evidence uses its BLAKE3-512 integrity chain. ULPA SHA-256 accounting remains a separate ledger and is not a SCAR replacement.",
+    "network": "Every network path requires explicit policy and a per-lane egress allowlist. DevAssist420's current inference adapter accepts loopback HTTP only.",
     "promotion": "agent branch -> review -> Collaboration -> validation -> owner-approved main/release"
   },
   "provider_lanes": [
     {
       "id": "pipe-01",
       "company": "OpenAI",
-      "provider": "openai",
-      "adapter_id": "openai",
+      "provider": "openai.gpt",
+      "adapter_id": "gateone.sia.providers.openai.OpenAIProvider",
       "isolation_scope": "openai",
-      "state": "ADAPTER_BINDING_REQUIRED"
+      "state": "DRIVER_PRESENT_NOT_BOUND_TO_DEVASSIST420"
     },
     {
       "id": "pipe-02",
       "company": "Anthropic",
-      "provider": "anthropic",
-      "adapter_id": "anthropic",
+      "provider": "anthropic.claude",
+      "adapter_id": "gateone.sia.providers.anthropic.AnthropicProvider",
       "isolation_scope": "anthropic",
-      "state": "ADAPTER_BINDING_REQUIRED"
+      "state": "DRIVER_PRESENT_NOT_BOUND_TO_DEVASSIST420"
     },
     {
       "id": "pipe-03",
       "company": "xAI",
-      "provider": "xai",
-      "adapter_id": "xai",
+      "provider": "xai.grok",
+      "adapter_id": "gateone.sia.providers.xai.GrokProvider",
       "isolation_scope": "xai",
-      "state": "ADAPTER_BINDING_REQUIRED"
+      "state": "DRIVER_PRESENT_NOT_BOUND_TO_DEVASSIST420"
     },
     {
       "id": "pipe-04",
-      "company": "GitHub",
-      "provider": "github",
-      "adapter_id": "github-copilot",
-      "isolation_scope": "github",
-      "state": "ADAPTER_BINDING_REQUIRED"
-    },
-    {
-      "id": "pipe-05",
-      "company": "DuckAI",
-      "provider": "duckai",
-      "adapter_id": "duckai",
-      "isolation_scope": "duckai",
-      "state": "ADAPTER_BINDING_REQUIRED"
-    },
-    {
-      "id": "pipe-06",
-      "company": null,
-      "provider": null,
-      "adapter_id": null,
-      "isolation_scope": "company-06",
-      "state": "UNASSIGNED_FAIL_CLOSED"
-    },
-    {
-      "id": "pipe-07",
-      "company": null,
-      "provider": null,
-      "adapter_id": null,
-      "isolation_scope": "company-07",
-      "state": "UNASSIGNED_FAIL_CLOSED"
-    },
-    {
-      "id": "pipe-08",
-      "company": null,
-      "provider": null,
-      "adapter_id": null,
-      "isolation_scope": "company-08",
-      "state": "UNASSIGNED_FAIL_CLOSED"
-    },
-    {
-      "id": "pipe-09",
-      "company": null,
-      "provider": null,
-      "adapter_id": null,
-      "isolation_scope": "company-09",
-      "state": "UNASSIGNED_FAIL_CLOSED"
-    },
-    {
-      "id": "pipe-10",
-      "company": null,
-      "provider": null,
-      "adapter_id": null,
-      "isolation_scope": "company-10",
-      "state": "UNASSIGNED_FAIL_CLOSED"
+      "company": "Local",
+      "provider": "local",
+      "adapter_id": "devassist420.backend.node.inference-provider.createInferenceProvider",
+      "isolation_scope": "local-loopback",
+      "state": "LOOPBACK_ADAPTER_PRESENT_CONFIGURATION_REQUIRED"
     }
   ],
   "control_planes": {
@@ -105,24 +56,21 @@
       "role": "sole_final_task_bound_authorization_decision_and_signed_receipt_issuer"
     },
     "execution": {
-      "component": "DevAssist420_and_registered_platform_adapters",
-      "role": "coordinate_and_execute_only_after_GateOne_receipt_verification_and_immediate_pre_side_effect_recheck"
+      "component": "DevAssist420",
+      "role": "Current inference execution is the loopback-only local adapter. GateOne's OpenAI, Anthropic, and xAI drivers are present but are not yet connected to DevAssist420's inference path."
     },
     "watchdog": {
-      "component": "independent_watchdog",
-      "role": "read_only_integrity_and_health"
-    },
-    "honeypot": {
-      "component": "isolated_honeypot",
-      "role": "deception_events_only"
+      "component": "GitSovereign.WorkflowContractWatchdog",
+      "role": "Read-only CI workflow contract verification; it is not a live process watchdog."
     },
     "evidence": {
       "components": [
         "GateOne.PersistentSCARLedger",
+        "DevAssist420.AuditRuntime",
         "GitSovereign.EvidenceLedger",
         "ULPA.HashChainLedger"
       ],
-      "role": "GateOne owns device-signed SCAR with BLAKE3-512 event hashes and current Ed25519 signatures; GitSovereign records repository-operation integrity with BLAKE3-512; ULPA retains its separate SHA-256 accounting chain."
+      "role": "GateOne and DevAssist420 record SCAR events with BLAKE3-512 event hashes; GateOne's current SCAR signature is Ed25519. GitSovereign records repository-operation integrity with BLAKE3-512. ULPA remains a separate SHA-256 accounting chain."
     },
     "policy_enforcement": {
       "component": "Sovereignty-AI-Gate",
@@ -137,7 +85,7 @@
     {
       "repo": "AppelJr/Sovereignty-AI-Studio_v1.0.1",
       "baseline_branch": "Collaboration",
-      "baseline_commit": "01511708a47a3d1c4098df444fff05ec76eac876",
+      "baseline_commit": "37e55d657b47234662a5ec658756dea72d433909",
       "role": "read_only_integration_host_dashboard_and_registry_projection"
     },
     {
@@ -150,7 +98,7 @@
     {
       "repo": "AppelJr/ISO-UNC-AI",
       "baseline_branch": "main",
-      "baseline_commit": "8558db3f56fadde8b1beebd7186afa320c9ee840",
+      "baseline_commit": "113bbe870d1dbeea5ef6ada955b723bd2c5e0367",
       "role": "independent_validation_and_compliance"
     },
     {
@@ -168,7 +116,7 @@
     {
       "repo": "AppelJr/Sovereignty-AI-Gate",
       "baseline_branch": "main",
-      "baseline_commit": "c48f323b853e4e33ae98f59567f3e66c1713882f",
+      "baseline_commit": "4070790d79ad5706dea32f356c1adaa6223ceaed",
       "working_branch": "integration/parallel-12",
       "role": "policy_capability_enforcement_and_gateone_receipt_consumer_no_authority_minting"
     },
@@ -187,28 +135,28 @@
     {
       "repo": "AppelJr/Genesis",
       "baseline_branch": "main",
-      "baseline_commit": "a9e1d4ec144f13424cee3d6be0a11fc80a245312",
+      "baseline_commit": "f488e64fea0035d347e5ab6e5278cb86b763b480",
       "working_branch": "integration/genesis-gateone-runtime",
       "role": "immutable_task_envelope_and_route_proposal_not_authority"
     },
     {
       "repo": "AppelJr/GitSovereign",
       "baseline_branch": "main",
-      "baseline_commit": "a24cda4beeab979e8bfdf1aef375e7fe214ec993",
+      "baseline_commit": "2c1a5b440a7c5fc647f15c28a3c23eaa084f21da",
       "working_branch": "integration/lifecycle-contract-v1-20261222",
       "role": "governed_git_operations_and_blake3_512_repository_integrity_evidence"
     },
     {
       "repo": "AppelJr/DevAssist420",
       "baseline_branch": "main",
-      "baseline_commit": "8c14e83473213626e4bbbf6f6b7c4fee295bf35f",
+      "baseline_commit": "3c925aa5d4417e452fe6f29047a8ca05eb5fda90",
       "working_branch": "integration/lifecycle-contract-v1-20261222",
       "role": "coordination_and_device_execution_broker_no_authority"
     },
     {
       "repo": "AppelJr/Sovereignty-Risk-Engine-Runtime-Assurance",
       "baseline_branch": "main",
-      "baseline_commit": "300748b7a09c973be48421e0b00f7a3d5f5142b3",
+      "baseline_commit": "b27ab1cefb3f6e2a0cae3aaebf379fa54b938cb3",
       "working_branch": "integration/lifecycle-contract-v1-20261222",
       "role": "runtime_risk_assessment_only_not_final_authorization"
     }
@@ -245,7 +193,7 @@
     "ulpa_separate_sha256_accounting_chain_verified"
   ],
   "manifest_authority": "AppelJr/Genesis:integration/sovereignty-pipes/company-pipes.json",
-  "manifest_revision": "2026-12-25",
+  "manifest_revision": "2026-12-27",
   "federation": {
     "id": "Parallel-12",
     "repository_count": 12,
@@ -274,8 +222,7 @@
     "gateone_authorization_receipt": "ML-DSA-87",
     "gateone_scar_event": "Ed25519_CURRENT_IMPLEMENTATION",
     "gateone_scar_recovery_receipt": "Ed25519",
-    "scar_mldsa_dual_signature": "NOT_IMPLEMENTED_DO_NOT_CLAIM",
-    "risk_engine_owner_approval": "SOVEREIGNTY-OWNER-APPROVAL-V2 (ML-DSA-87 primary + Ed25519 companion; evidence only, GateOne independently validates)"
+    "risk_engine_owner_approval": "SPECIFICATION_ONLY_NO_RUNTIME_CRYPTOGRAPHIC_SIGNER"
   },
   "gateone_authorization_receipt_required_fields": [
     "schema_version",
