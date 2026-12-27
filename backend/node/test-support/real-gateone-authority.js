@@ -9,6 +9,7 @@ class RealGateOneTestAuthority {
     this.genesisKeyPair = this.pqc.generateKeyPair();
     this.gateOneKeyPair = this.pqc.generateKeyPair();
     this.publicKeyB64 = this.gateOneKeyPair.publicKey.toString("base64");
+    this.provenanceSequence = 0;
   }
 
   issueTask(options = {}) {
@@ -66,13 +67,13 @@ class RealGateOneTestAuthority {
       audiences: ["devassist420"],
       task_id: taskId,
       task_digest: taskDigest,
-      authorization_id: options.authorizationId || `gate-auth-${taskId}`,
+      authorization_id: options.authorizationId || `gate-auth-${cryptoRandomId()}`,
       allowed: true,
       identity_id: identityId,
       capability_id: capabilityId,
       scopes,
       policy_hash: this.pqc.hash(Buffer.from("owner-approved-test-policy", "utf8")),
-      provenance_sequence: options.provenanceSequence ?? 1,
+      provenance_sequence: options.provenanceSequence ?? ++this.provenanceSequence,
       issued_at: issuedAt,
       expires_at: expiresAt,
     };
