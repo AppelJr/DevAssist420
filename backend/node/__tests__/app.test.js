@@ -143,7 +143,7 @@ describe("backend API", () => {
     });
   });
 
-  test("keeps chat overrides request-scoped when provider dispatch fails", async () => {
+  test("keeps chat overrides request-scoped when an unbound runtime mode is rejected", async () => {
     const response = await request("POST", "/api/v1/chat", gateOnePayload({
       messages: [{ role: "user", content: "hello" }],
       max_tokens: 256,
@@ -153,7 +153,7 @@ describe("backend API", () => {
     }))
 
     assert.equal(response.statusCode, 503)
-    assert.equal(response.body.code, "INFERENCE_PROVIDER_NOT_CONFIGURED")
+    assert.equal(response.body.code, "RUNTIME_MODE_NOT_BOUND")
 
     const report = await request("GET", "/api/v1/security/report")
     assert.equal(report.statusCode, 200)
