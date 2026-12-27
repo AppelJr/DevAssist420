@@ -516,4 +516,4 @@ class AuditRuntime {
   ulpaEntries() { return readEntries(this.ulpaPath, "sha256"); }
 }
 
-module.exports = { AuditRuntime, appendChain, verifyChain, readEntries, usdString, genesisFor };
+module.exports = { AuditRuntime, appendChain, verifyChain, readEntries, usdString, genesisFor, digest };
