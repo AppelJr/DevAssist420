@@ -4,9 +4,14 @@ const assert = require("node:assert/strict");
 const { blake3 } = require("@noble/hashes/blake3.js");
 const { digest } = require("./audit-runtime");
 
-const root = require("node:path").resolve(__dirname, "..");
+const path = require("node:path");
 const fs = require("node:fs");
-const schema = JSON.parse(fs.readFileSync(require("node:path").join(root, "schemas/lifecycle-event-v1.schema.json"), "utf8"));
+const root = [
+  path.resolve(__dirname, "../.."),
+  path.resolve(__dirname, "..")
+].find((candidate) => fs.existsSync(path.join(candidate, "schemas/lifecycle-event-v1.schema.json")));
+if (!root) throw new Error("Lifecycle schema is not present in the runtime source tree");
+const schema = JSON.parse(fs.readFileSync(path.join(root, "schemas/lifecycle-event-v1.schema.json"), "utf8"));
 const required = schema.required;
 const states = new Set(schema.properties.lifecycle_state.enum);
 const decisions = new Set(schema.properties.authorization.properties.decision.enum);
