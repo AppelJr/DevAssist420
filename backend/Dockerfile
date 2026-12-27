@@ -1,4 +1,4 @@
-FROM python:3.13-slim-bookworm AS pqc-runtime
+FROM python:3.14-slim-bookworm AS pqc-runtime
 
 RUN apt-get update \
     && apt-get install --no-install-recommends -y git cmake ninja-build build-essential libffi-dev libssl-dev \
@@ -42,7 +42,6 @@ ENV OQS_INSTALL_PATH=/opt/oqs
 ENV LD_LIBRARY_PATH=/opt/oqs/lib
 ENV DEVASSIST_PQC_KEY_DIR=/var/lib/devassist420/keys
 ENV DEVASSIST_STATE_PATH=/var/lib/devassist420/state.json
-ENV DEVASSIST_EVIDENCE_PATH=/var/lib/devassist420/evidence.jsonl
 
 USER node
 EXPOSE 9897
