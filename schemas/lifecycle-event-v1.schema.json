@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://sovereignty.invalid/schemas/lifecycle-event-v1.schema.json",
+  "$id": "urn:sovereignty:schema:lifecycle-event-v1",
   "title": "Sovereignty Lifecycle Event v1",
   "type": "object",
   "additionalProperties": false,
@@ -188,7 +188,7 @@
         },
         "task_digest": {
           "type": "string",
-          "pattern": "^(sha256:[0-9a-f]{64}|blake3-512:[0-9a-f]{128})$"
+          "pattern": "^blake3-512:[0-9a-f]{128}$"
         }
       }
     },
@@ -212,7 +212,7 @@
         },
         "artifact_digest": {
           "type": "string",
-          "pattern": "^(sha256:[0-9a-f]{64}|blake3-512:[0-9a-f]{128})$"
+          "pattern": "^blake3-512:[0-9a-f]{128}$"
         },
         "plane_origin": {
           "type": "string",
@@ -222,14 +222,14 @@
     },
     "payload_digest": {
       "type": "string",
-      "pattern": "^(sha256:[0-9a-f]{64}|blake3-512:[0-9a-f]{128})$"
+      "pattern": "^blake3-512:[0-9a-f]{128}$"
     },
     "previous_hash": {
       "type": [
         "string",
         "null"
       ],
-      "pattern": "^(sha256:[0-9a-f]{64}|blake3-512:[0-9a-f]{128})$"
+      "pattern": "^blake3-512:[0-9a-f]{128}$"
     },
     "hash_profile": {
       "type": "object",
@@ -241,7 +241,6 @@
       "properties": {
         "algorithm": {
           "enum": [
-            "sha256",
             "blake3-512"
           ]
         },
@@ -255,7 +254,7 @@
     },
     "evidence_hash": {
       "type": "string",
-      "pattern": "^(sha256:[0-9a-f]{64}|blake3-512:[0-9a-f]{128})$"
+      "pattern": "^blake3-512:[0-9a-f]{128}$"
     },
     "signature_ref": {
       "type": [
