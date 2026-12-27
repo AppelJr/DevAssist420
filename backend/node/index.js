@@ -235,7 +235,8 @@ async function handleChat(req, res) {
       network_accessed: true,
       external_network_accessed: false,
       network_scope: "loopback",
-      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
+      authorization: authorizationView(req.parallelAuthorization),
+      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, authorization_event_hash: req.auditContext.authorization_event_hash || null, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
     })
   } catch (error) {
     const unavailable = error.statusCode === 503
@@ -257,8 +258,7 @@ async function handleChat(req, res) {
       external_network_accessed: false,
       network_scope: networkAccessed ? "loopback" : "none",
       execution_performed: error.executionPerformed === true,
-      evidence_recorded: req.auditContext.ulpa_status === "RECORDED_UNVERIFIABLE",
-      authorization: req.parallelAuthorization ? { decision: "GATEONE_AUTHORIZED" } : { decision: "NOT_AUTHORIZED" },
+      authorization: req.parallelAuthorization ? authorizationView(req.parallelAuthorization) : null,
       audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, authorization_event_hash: req.auditContext.authorization_event_hash || null, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
     })
   }
