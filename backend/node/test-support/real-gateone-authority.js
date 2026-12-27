@@ -6,8 +6,9 @@ const { canonicalJson } = require("../state-store");
 class RealGateOneTestAuthority {
   constructor() {
     this.pqc = new PQCProvider();
-    this.keyPair = this.pqc.generateKeyPair();
-    this.publicKeyB64 = this.keyPair.publicKey.toString("base64");
+    this.genesisKeyPair = this.pqc.generateKeyPair();
+    this.gateOneKeyPair = this.pqc.generateKeyPair();
+    this.publicKeyB64 = this.gateOneKeyPair.publicKey.toString("base64");
   }
 
   issueTask(options = {}) {
@@ -50,7 +51,7 @@ class RealGateOneTestAuthority {
       approval_id: options.approvalId || "owner-approval-test",
     };
     const taskDigest = this.pqc.hash(Buffer.from(canonicalJson(envelopeUnsigned), "utf8"));
-    const envelopeSignature = this.pqc.sign(Buffer.from(taskDigest, "hex"), this.keyPair.secretKey);
+    const envelopeSignature = this.pqc.sign(Buffer.from(taskDigest, "hex"), this.genesisKeyPair.secretKey);
     const taskEnvelope = {
       ...envelopeUnsigned,
       signature_b64: envelopeSignature.toString("base64"),
@@ -76,7 +77,7 @@ class RealGateOneTestAuthority {
       expires_at: expiresAt,
     };
     const receiptDigest = this.pqc.hash(Buffer.from(canonicalJson(receiptUnsigned), "utf8"));
-    const receiptSignature = this.pqc.sign(Buffer.from(receiptDigest, "hex"), this.keyPair.secretKey);
+    const receiptSignature = this.pqc.sign(Buffer.from(receiptDigest, "hex"), this.gateOneKeyPair.secretKey);
     const gateoneReceipt = {
       ...receiptUnsigned,
       digest: receiptDigest,
@@ -100,14 +101,32 @@ class RealGateOneTestAuthority {
   }
 
   verifyReceipt(receipt, binding) {
-    const scope = binding?.task_envelope?.constraints?.scope?.[0];
+    const envelope = binding?.task_envelope;
+    const payload = binding?.task_payload;
+    if (!envelope || !payload || typeof envelope !== "object" || typeof payload !== "object") return null;
+    const unsignedEnvelope = { ...envelope };
+    delete unsignedEnvelope.signature_b64;
+    delete unsignedEnvelope.digest;
+    const envelopeDigest = this.pqc.hash(Buffer.from(canonicalJson(unsignedEnvelope), "utf8"));
+    const payloadDigest = this.pqc.hash(Buffer.from(canonicalJson(payload), "utf8"));
+    if (envelopeDigest !== envelope.digest ||
+        envelope.digest !== binding.expected_task_digest ||
+        envelope.envelope_id !== binding.expected_task_id ||
+        envelope.constraints?.payload_digest !== payloadDigest ||
+        typeof envelope.signature_b64 !== "string") return null;
+    const envelopeSignature = Buffer.from(envelope.signature_b64, "base64");
+    if (!this.pqc.verify(
+      Buffer.from(envelopeDigest, "hex"),
+      envelopeSignature,
+      this.genesisKeyPair.publicKey
+    )) return null;
     return this.pqc.verifyGateOneReceipt(
       receipt,
       {
         task_id: binding.expected_task_id,
         task_digest: binding.expected_task_digest,
         capability: binding.expected_capability_id,
-        scope,
+        scope: envelope.constraints.scope?.[0],
       },
       this.publicKeyB64
     );
