@@ -39,3 +39,74 @@ jobs:
       - name: Run native Node test suite
         working-directory: backend
         run: npm test
+
+  runtime-compose:
+    name: Hosted container runtime, PQC, SCAR, and ULPA integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact commit with native Git
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          cd "$GITHUB_WORKSPACE"
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
+      - name: Validate and build the pinned local PQC runtime
+        env:
+          DEVASSIST420_PORT: "9897"
+        run: |
+          set -Eeuo pipefail
+          docker compose -f backend/docker-compose.yml config --quiet
+          docker compose -f backend/docker-compose.yml up --build --detach
+
+      - name: Verify backend health
+        run: |
+          set -Eeuo pipefail
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:9897/api/health; then exit 0; fi
+            sleep 2
+          done
+          docker compose -f backend/docker-compose.yml logs
+          exit 1
+
+      - name: Run Node lint and test suite in the built runtime
+        run: |
+          set -Eeuo pipefail
+          docker compose -f backend/docker-compose.yml exec -T devassist420-backend npm run lint
+          docker compose -f backend/docker-compose.yml exec -T devassist420-backend npm test
+
+      - name: Run actual PQC conformance and Python test suite in the built runtime
+        run: |
+          set -Eeuo pipefail
+          docker compose -f backend/docker-compose.yml exec -T devassist420-backend /opt/devassist-venv/bin/python /app/python/pqc_conformance.py
+          docker compose -f backend/docker-compose.yml exec -T devassist420-backend env PYTHONPATH=/app/python /opt/devassist-venv/bin/python -m unittest discover -s /app/python/tests -v
+
+      - name: Verify audited invalid-turn lifecycle and separate ledgers
+        run: |
+          set -Eeuo pipefail
+          session_ref="runtime-smoke-session-000000000001"
+          export SESSION_REF="$session_ref"
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -X POST -H "Content-Type: application/json" -H "X-Sovereignty-Session: $session_ref" -d '{}' http://127.0.0.1:9897/api/chat)"
+          test "$status" = "400"
+          node -e 'const v=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(v.error!=="Validation failed") process.exit(1);' "$response_file"
+          report="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/report)"
+          printf '%s' "$report" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(v.reporting_currency!=="USD"||!v.scar.valid||!v.ulpa.valid)process.exit(1); if(!v.turn_reports.some(x=>x.session_ref===process.env.SESSION_REF&&x.status==="NOT_APPLICABLE"))process.exit(1);'
+          scar="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/scar)"
+          printf '%s' "$scar" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const e=v.entries.filter(x=>x.session_ref===process.env.SESSION_REF); if(!e.some(x=>x.event_type==="TURN_STARTED")||!e.some(x=>x.event_type==="TURN_COMPLETED"))process.exit(1);'
+          ulpa="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/ulpa)"
+          printf '%s' "$ulpa" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(v.reporting_currency!=="USD"||!v.verification.valid)process.exit(1);'
+
+      - name: Stop runtime and remove ephemeral volumes
+        if: always()
+        env:
+          DEVASSIST420_PORT: "9897"
+        run: docker compose -f backend/docker-compose.yml down --volumes --remove-orphans
