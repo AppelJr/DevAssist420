@@ -111,7 +111,7 @@ jobs:
           test "$report_ready" = "true"
           printf 'AUDIT_REPORT=%s\\n' "$report"
           scar="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/scar)"
-          printf '%s' "$scar" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const e=v.entries.filter(x=>x.session_ref===process.env.SESSION_REF); console.log(JSON.stringify({scar_entry_count:v.entries.length,session_event_types:e.map(x=>x.event_type),verification:v.verification})); if(!e.some(x=>x.event_type==="TURN_STARTED")||!e.some(x=>x.event_type==="TURN_COMPLETED"))process.exit(1);'
+          printf '%s' "$scar" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const e=v.entries.filter(x=>x.session_ref===process.env.SESSION_REF); if(!e.some(x=>x.event_type==="TURN_STARTED")||!e.some(x=>x.event_type==="TURN_COMPLETED")){process.stderr.write("SCAR_TURN_EVENTS_MISSING "+JSON.stringify({keys:Object.keys(v),scar_entry_count:Array.isArray(v.entries)?v.entries.length:null,session_event_types:e.map(x=>x.event_type),verification:v.verification})+"\\n"); process.exitCode=1;}'
           ulpa="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/ulpa)"
           printf '%s' "$ulpa" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); console.log(JSON.stringify({ulpa_entry_count:v.entries.length,reporting_currency:v.reporting_currency,verification:v.verification})); if(v.reporting_currency!=="USD"||!v.verification.valid)process.exit(1);'
 
