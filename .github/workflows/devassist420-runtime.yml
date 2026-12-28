@@ -70,7 +70,10 @@ jobs:
             fi
             sleep 0.2
           done
-          test "$report_ready" = "true"
+          if [ "$report_ready" != "true" ]; then
+            printf '%s' "$report" | node -e 'const raw=require("node:fs").readFileSync(0,"utf8"); try { const v=JSON.parse(raw); console.log("AUDIT_REPORT_TIMEOUT="+JSON.stringify({keys:Object.keys(v),reporting_currency:v.reporting_currency,scar:v.scar,ulpa:v.ulpa,turn_reports:v.turn_reports,total_cost_status:v.total_cost_status})); } catch(e) { console.log("AUDIT_REPORT_INVALID="+JSON.stringify({length:raw.length,error:e.message,body_prefix:raw.slice(0,300)})); }'
+            exit 1
+          fi
           scar_file="$(mktemp)"
           ulpa_file="$(mktemp)"
           trap 'rm -f "$response_file" "$scar_file" "$ulpa_file"' EXIT
