@@ -98,9 +98,18 @@ jobs:
           status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -X POST -H "Content-Type: application/json" -H "X-Sovereignty-Session: $session_ref" -d '{}' http://127.0.0.1:9897/api/chat)"
           test "$status" = "400"
           node -e 'const v=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(v.error!=="Validation failed") process.exit(1);' "$response_file"
-          report="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/report)"
+          report=""
+          report_ready=false
+          for attempt in $(seq 1 30); do
+            report="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/report)"
+            if printf '%s' "$report" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(v.reporting_currency==="USD"&&v.scar.valid&&v.ulpa.valid&&v.turn_reports.some(x=>x.session_ref===process.env.SESSION_REF&&x.status==="NOT_APPLICABLE"))process.exit(0); process.exit(1);'; then
+              report_ready=true
+              break
+            fi
+            sleep 0.2
+          done
+          test "$report_ready" = "true"
           printf 'AUDIT_REPORT=%s\\n' "$report"
-          printf '%s' "$report" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(v.reporting_currency!=="USD"||!v.scar.valid||!v.ulpa.valid)process.exit(1); if(!v.turn_reports.some(x=>x.session_ref===process.env.SESSION_REF&&x.status==="NOT_APPLICABLE"))process.exit(1);'
           scar="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/scar)"
           printf '%s' "$scar" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const e=v.entries.filter(x=>x.session_ref===process.env.SESSION_REF); if(!e.some(x=>x.event_type==="TURN_STARTED")||!e.some(x=>x.event_type==="TURN_COMPLETED"))process.exit(1);'
           ulpa="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/ulpa)"
