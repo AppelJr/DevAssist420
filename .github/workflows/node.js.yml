@@ -99,6 +99,7 @@ jobs:
           test "$status" = "400"
           node -e 'const v=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(v.error!=="Validation failed") process.exit(1);' "$response_file"
           report="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/report)"
+          printf 'AUDIT_REPORT=%s\\n' "$report"
           printf '%s' "$report" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(v.reporting_currency!=="USD"||!v.scar.valid||!v.ulpa.valid)process.exit(1); if(!v.turn_reports.some(x=>x.session_ref===process.env.SESSION_REF&&x.status==="NOT_APPLICABLE"))process.exit(1);'
           scar="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/scar)"
           printf '%s' "$scar" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const e=v.entries.filter(x=>x.session_ref===process.env.SESSION_REF); if(!e.some(x=>x.event_type==="TURN_STARTED")||!e.some(x=>x.event_type==="TURN_COMPLETED"))process.exit(1);'
