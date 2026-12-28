@@ -1,8 +1,8 @@
 services:
   devassist420-backend:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: backend/Dockerfile
     init: true
     environment:
       NODE_ENV: ${NODE_ENV:-test}
