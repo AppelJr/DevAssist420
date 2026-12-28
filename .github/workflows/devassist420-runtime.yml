@@ -3,7 +3,7 @@ name: DevAssist420 Runtime Verification
 on:
   workflow_dispatch:
   push:
-    branches: ["main"]
+    branches: ["**"]
   pull_request:
     branches: ["main"]
 
@@ -23,7 +23,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           git init
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\\n')"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
           git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
 
@@ -84,7 +84,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           git init
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\\n')"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
           git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
 
@@ -100,9 +100,9 @@ jobs:
           export OQS_INSTALL_PATH="$RUNNER_TEMP/liboqs"
           bash backend/python/build_liboqs.sh
           {
-            printf 'OQS_INSTALL_PATH=%s\\n' "$OQS_INSTALL_PATH"
-            printf 'LD_LIBRARY_PATH=%s/lib\\n' "$OQS_INSTALL_PATH"
-            printf 'DEVASSIST_PYTHON=%s/bin/python\\n' "$RUNNER_TEMP/devassist-pqc"
+            printf 'OQS_INSTALL_PATH=%s\n' "$OQS_INSTALL_PATH"
+            printf 'LD_LIBRARY_PATH=%s/lib\n' "$OQS_INSTALL_PATH"
+            printf 'DEVASSIST_PYTHON=%s/bin/python\n' "$RUNNER_TEMP/devassist-pqc"
           } >> "$GITHUB_ENV"
       - name: Run real ML-DSA, ML-KEM, SLH-DSA, and BLAKE3 conformance
         run: "$DEVASSIST_PYTHON" backend/python/pqc_conformance.py
