@@ -71,10 +71,34 @@ jobs:
             sleep 0.2
           done
           test "$report_ready" = "true"
-          scar="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/scar)"
-          printf '%s' "$scar" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const e=v.entries.filter(x=>x.session_ref===process.env.SESSION_REF); if(!e.some(x=>x.event_type==="TURN_STARTED")||!e.some(x=>x.event_type==="TURN_COMPLETED")){process.stderr.write("SCAR_TURN_EVENTS_MISSING "+JSON.stringify({keys:Object.keys(v),scar_entry_count:Array.isArray(v.entries)?v.entries.length:null,session_event_types:e.map(x=>x.event_type),verification:v.verification})+"\\n"); process.exitCode=1;}'
-          ulpa="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/ulpa)"
-          printf '%s' "$ulpa" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(v.reporting_currency!=="USD"||!v.verification?.valid){process.stderr.write("ULPA_VERIFICATION_FAILED "+JSON.stringify({keys:Object.keys(v),ulpa_entry_count:Array.isArray(v.entries)?v.entries.length:null,reporting_currency:v.reporting_currency,verification:v.verification})+"\\n"); process.exitCode=1;}'
+          scar_file="$(mktemp)"
+          ulpa_file="$(mktemp)"
+          trap 'rm -f "$response_file" "$scar_file" "$ulpa_file"' EXIT
+          scar_status="$(curl --silent --show-error --output "$scar_file" --write-out '%{http_code}' http://127.0.0.1:9897/api/audit/scar)"
+          python3 - "$scar_file" "$SESSION_REF" "$scar_status" <<'PY'
+          import json, sys
+          path, session_ref, status = sys.argv[1:]
+          with open(path, encoding="utf-8") as stream:
+              value = json.load(stream)
+          entries = value.get("entries") if isinstance(value.get("entries"), list) else []
+          events = [entry.get("event_type") for entry in entries if entry.get("session_ref") == session_ref]
+          summary = {"http_status": status, "keys": sorted(value), "entry_count": len(entries), "session_event_types": events, "verification": value.get("verification")}
+          print("SCAR_SUMMARY=" + json.dumps(summary, sort_keys=True))
+          if status != "200" or not {"TURN_STARTED", "TURN_COMPLETED"}.issubset(set(events)):
+              raise SystemExit(1)
+          PY
+          ulpa_status="$(curl --silent --show-error --output "$ulpa_file" --write-out '%{http_code}' http://127.0.0.1:9897/api/audit/ulpa)"
+          python3 - "$ulpa_file" "$ulpa_status" <<'PY'
+          import json, sys
+          path, status = sys.argv[1:]
+          with open(path, encoding="utf-8") as stream:
+              value = json.load(stream)
+          verification = value.get("verification") if isinstance(value.get("verification"), dict) else {}
+          summary = {"http_status": status, "keys": sorted(value), "entry_count": len(value.get("entries", [])) if isinstance(value.get("entries"), list) else None, "reporting_currency": value.get("reporting_currency"), "verification": verification}
+          print("ULPA_SUMMARY=" + json.dumps(summary, sort_keys=True))
+          if status != "200" or value.get("reporting_currency") != "USD" or verification.get("valid") is not True:
+              raise SystemExit(1)
+          PY
       - name: Stop backend container
         if: always()
         env:
