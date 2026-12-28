@@ -87,8 +87,12 @@ jobs:
               },
           )
           print("CHAT_RESULT=" + json.dumps({"status": status, "error": chat.get("error"), "code": chat.get("code")}, sort_keys=True), flush=True)
-          if status != 400 or chat.get("error") != "Validation failed":
-              raise SystemExit("Rejected-turn validation contract failed")
+          if (
+              status != 400
+              or chat.get("error") != "Parallel execution denied"
+              or chat.get("code") != "TASK_ENVELOPE_BINDING_REQUIRED"
+          ):
+              raise SystemExit("Fail-closed task-envelope authorization contract failed")
 
           report = {}
           report_ready = False
