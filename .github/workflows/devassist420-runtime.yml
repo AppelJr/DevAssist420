@@ -23,7 +23,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           git init
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\\n')"
           git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
 
@@ -50,12 +50,16 @@ jobs:
           done
           docker compose -f backend/docker-compose.yml logs
           exit 1
-      - name: Verify per-turn SCAR and ULPA reporting endpoints
+      - name: Verify rejected-turn SCAR and ULPA reporting
         run: |
           set -Eeuo pipefail
           session_ref="runtime-smoke-session-000000000001"
           export SESSION_REF="$session_ref"
-          curl --fail --silent --show-error --output /dev/null -X POST -H "Content-Type: application/json" -H "X-Sovereignty-Session: $session_ref" -d '{}' http://127.0.0.1:9897/api/chat
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -X POST -H "Content-Type: application/json" -H "X-Sovereignty-Session: $session_ref" -d '{}' http://127.0.0.1:9897/api/chat)"
+          test "$status" = "400"
+          node -e 'const v=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(v.error!=="Validation failed") process.exit(1);' "$response_file"
           report="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/report)"
           printf '%s' "$report" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(v.reporting_currency!=="USD"||!v.scar.valid||!v.ulpa.valid)process.exit(1); if(!v.turn_reports.some(x=>x.session_ref===process.env.SESSION_REF&&x.status==="NOT_APPLICABLE"))process.exit(1);'
           scar="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/scar)"
@@ -69,7 +73,7 @@ jobs:
         run: docker compose -f backend/docker-compose.yml down --volumes --remove-orphans
 
   backend-node-python-integration:
-    name: Native Node and preinstalled Python PQC integration
+    name: Native Node and Python PQC integration
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source with native Git
@@ -80,23 +84,33 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           git init
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\\n')"
           git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
 
-      - name: Verify preinstalled runtimes
+      - name: Build pinned liboqs and install Python provider
         run: |
           set -Eeuo pipefail
           node -e 'const major=Number(process.versions.node.split(".")[0]); if(major < 24) process.exit(1);'
           python3 -c 'import sys; assert sys.version_info >= (3, 13)'
-          python3 -c 'import oqs, blake3'
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends cmake ninja-build build-essential libssl-dev libffi-dev
+          python3 -m venv "$RUNNER_TEMP/devassist-pqc"
+          "$RUNNER_TEMP/devassist-pqc/bin/pip" install --disable-pip-version-check -r backend/python/requirements.txt
+          export OQS_INSTALL_PATH="$RUNNER_TEMP/liboqs"
+          bash backend/python/build_liboqs.sh
+          {
+            printf 'OQS_INSTALL_PATH=%s\\n' "$OQS_INSTALL_PATH"
+            printf 'LD_LIBRARY_PATH=%s/lib\\n' "$OQS_INSTALL_PATH"
+            printf 'DEVASSIST_PYTHON=%s/bin/python\\n' "$RUNNER_TEMP/devassist-pqc"
+          } >> "$GITHUB_ENV"
+      - name: Run real ML-DSA, ML-KEM, SLH-DSA, and BLAKE3 conformance
+        run: "$DEVASSIST_PYTHON" backend/python/pqc_conformance.py
       - name: Verify preinstalled Node runtime dependencies
         run: cd backend && node -e 'for (const name of ["express","cors","helmet","express-rate-limit","express-validator","winston","@noble/hashes"]) require.resolve(name)'
-      - name: Run real PQC conformance against preinstalled liboqs
-        run: python3 backend/python/pqc_conformance.py
       - name: Run Node to Python provider integration
         run: npm run test:runtime --prefix backend
       - name: Run Python standard-library test suite
         env:
           PYTHONPATH: backend/python
-        run: python3 -m unittest discover -s backend/python/tests -v
+        run: "$DEVASSIST_PYTHON" -m unittest discover -s backend/python/tests -v
