@@ -53,54 +53,103 @@ jobs:
       - name: Verify rejected-turn SCAR and ULPA reporting
         run: |
           set -Eeuo pipefail
-          session_ref="runtime-smoke-session-000000000001"
-          export SESSION_REF="$session_ref"
-          response_file="$(mktemp)"
-          trap 'rm -f "$response_file"' EXIT
-          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -X POST -H "Content-Type: application/json" -H "X-Sovereignty-Session: $session_ref" -d '{}' http://127.0.0.1:9897/api/chat)"
-          test "$status" = "400"
-          node -e 'const v=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(v.error!=="Validation failed") process.exit(1);' "$response_file"
-          report=""
-          report_ready=false
-          for attempt in $(seq 1 30); do
-            report="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/report)"
-            if printf '%s' "$report" | node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(v.reporting_currency==="USD"&&v.scar.valid&&v.ulpa.valid&&v.turn_reports.some(x=>x.session_ref===process.env.SESSION_REF&&x.status==="NOT_APPLICABLE"))process.exit(0); process.exit(1);'; then
-              report_ready=true
-              break
-            fi
-            sleep 0.2
-          done
-          if [ "$report_ready" != "true" ]; then
-            printf '%s' "$report" | node -e 'const raw=require("node:fs").readFileSync(0,"utf8"); try { const v=JSON.parse(raw); console.log("AUDIT_REPORT_TIMEOUT="+JSON.stringify({keys:Object.keys(v),reporting_currency:v.reporting_currency,scar:v.scar,ulpa:v.ulpa,turn_reports:v.turn_reports,total_cost_status:v.total_cost_status})); } catch(e) { console.log("AUDIT_REPORT_INVALID="+JSON.stringify({length:raw.length,error:e.message,body_prefix:raw.slice(0,300)})); }'
-            exit 1
-          fi
-          scar_file="$(mktemp)"
-          ulpa_file="$(mktemp)"
-          trap 'rm -f "$response_file" "$scar_file" "$ulpa_file"' EXIT
-          scar_status="$(curl --silent --show-error --output "$scar_file" --write-out '%{http_code}' http://127.0.0.1:9897/api/audit/scar)"
-          python3 - "$scar_file" "$SESSION_REF" "$scar_status" <<'PY'
-          import json, sys
-          path, session_ref, status = sys.argv[1:]
-          with open(path, encoding="utf-8") as stream:
-              value = json.load(stream)
-          entries = value.get("entries") if isinstance(value.get("entries"), list) else []
-          events = [entry.get("event_type") for entry in entries if entry.get("session_ref") == session_ref]
-          summary = {"http_status": status, "keys": sorted(value), "entry_count": len(entries), "session_event_types": events, "verification": value.get("verification")}
-          print("SCAR_SUMMARY=" + json.dumps(summary, sort_keys=True))
-          if status != "200" or not {"TURN_STARTED", "TURN_COMPLETED"}.issubset(set(events)):
-              raise SystemExit(1)
-          PY
-          ulpa_status="$(curl --silent --show-error --output "$ulpa_file" --write-out '%{http_code}' http://127.0.0.1:9897/api/audit/ulpa)"
-          python3 - "$ulpa_file" "$ulpa_status" <<'PY'
-          import json, sys
-          path, status = sys.argv[1:]
-          with open(path, encoding="utf-8") as stream:
-              value = json.load(stream)
-          verification = value.get("verification") if isinstance(value.get("verification"), dict) else {}
-          summary = {"http_status": status, "keys": sorted(value), "entry_count": len(value.get("entries", [])) if isinstance(value.get("entries"), list) else None, "reporting_currency": value.get("reporting_currency"), "verification": verification}
-          print("ULPA_SUMMARY=" + json.dumps(summary, sort_keys=True))
-          if status != "200" or value.get("reporting_currency") != "USD" or verification.get("valid") is not True:
-              raise SystemExit(1)
+          python3 - <<'PY'
+          import json
+          import time
+          from urllib.error import HTTPError, URLError
+          from urllib.request import Request, urlopen
+
+          base = "http://127.0.0.1:9897"
+          session_ref = "runtime-smoke-session-000000000001"
+
+          def request_json(path, *, method="GET", body=None, headers=None):
+              request = Request(base + path, data=body, headers=headers or {}, method=method)
+              try:
+                  with urlopen(request, timeout=5) as response:
+                      return response.status, json.loads(response.read().decode("utf-8"))
+              except HTTPError as error:
+                  raw = error.read()
+                  try:
+                      payload = json.loads(raw.decode("utf-8"))
+                  except (UnicodeDecodeError, json.JSONDecodeError):
+                      payload = {"body_prefix": raw[:300].decode("utf-8", "replace")}
+                  return error.code, payload
+              except URLError as error:
+                  return 0, {"transport_error": str(error)}
+
+          status, chat = request_json(
+              "/api/chat",
+              method="POST",
+              body=b"{}",
+              headers={
+                  "Content-Type": "application/json",
+                  "X-Sovereignty-Session": session_ref,
+              },
+          )
+          print("CHAT_RESULT=" + json.dumps({"status": status, "error": chat.get("error"), "code": chat.get("code")}, sort_keys=True), flush=True)
+          if status != 400 or chat.get("error") != "Validation failed":
+              raise SystemExit("Rejected-turn validation contract failed")
+
+          report = {}
+          report_ready = False
+          for _ in range(30):
+              report_status, report = request_json("/api/audit/report")
+              target_turns = [
+                  turn for turn in report.get("turn_reports", [])
+                  if turn.get("session_ref") == session_ref
+              ]
+              if (
+                  report_status == 200
+                  and report.get("reporting_currency") == "USD"
+                  and report.get("scar", {}).get("valid") is True
+                  and report.get("ulpa", {}).get("valid") is True
+                  and any(turn.get("status") == "NOT_APPLICABLE" for turn in target_turns)
+              ):
+                  report_ready = True
+                  break
+              time.sleep(0.2)
+          target_turns = [
+              turn for turn in report.get("turn_reports", [])
+              if turn.get("session_ref") == session_ref
+          ]
+          print("AUDIT_REPORT_RESULT=" + json.dumps({
+              "http_status": report_status,
+              "reporting_currency": report.get("reporting_currency"),
+              "scar": report.get("scar"),
+              "ulpa": report.get("ulpa"),
+              "target_turns": target_turns,
+              "total_cost_status": report.get("total_cost_status"),
+          }, sort_keys=True), flush=True)
+          if not report_ready:
+              raise SystemExit("SCAR/ULPA report did not reach a verified completed-turn state")
+
+          scar_status, scar = request_json("/api/audit/scar")
+          scar_entries = scar.get("entries", []) if isinstance(scar.get("entries"), list) else []
+          session_events = [
+              event.get("event_type") for event in scar_entries
+              if event.get("session_ref") == session_ref
+          ]
+          print("SCAR_RESULT=" + json.dumps({
+              "http_status": scar_status,
+              "event_types": session_events,
+              "verification": scar.get("verification"),
+          }, sort_keys=True), flush=True)
+          if scar_status != 200 or not {"TURN_STARTED", "TURN_COMPLETED"}.issubset(set(session_events)):
+              raise SystemExit("SCAR start/completion evidence missing or unverifiable")
+
+          ulpa_status, ulpa = request_json("/api/audit/ulpa")
+          print("ULPA_RESULT=" + json.dumps({
+              "http_status": ulpa_status,
+              "reporting_currency": ulpa.get("reporting_currency"),
+              "entry_count": len(ulpa.get("entries", [])) if isinstance(ulpa.get("entries"), list) else None,
+              "verification": ulpa.get("verification"),
+          }, sort_keys=True), flush=True)
+          if (
+              ulpa_status != 200
+              or ulpa.get("reporting_currency") != "USD"
+              or ulpa.get("verification", {}).get("valid") is not True
+          ):
+              raise SystemExit("ULPA ledger verification failed")
           PY
       - name: Stop backend container
         if: always()
