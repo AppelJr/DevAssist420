@@ -39,7 +39,6 @@ app.use((req, res, next) => {
 async function auditedInfer(auditContext, options) {
   const provider = "local-inference-adapter"
   const model = options.modelId || stateStore.selectedModel.id
-  if (typeof infer.preflight === "function") infer.preflight()
   const invocationRef = crypto.randomUUID()
   const laneLease = auditRuntime.acquireParallelLane(auditContext, { invocationRef, provider, model })
   let output
@@ -48,6 +47,7 @@ async function auditedInfer(auditContext, options) {
 
   try {
     try {
+      if (typeof infer.preflight === "function") infer.preflight()
       auditRuntime.beginInvocation(auditContext, { invocationRef, provider, model })
       if (auditContext) auditContext.invocation_start_status = "RECORDED"
     } catch (auditError) {
@@ -153,6 +153,7 @@ function recordGateOneReceiptEvidence(req, res, next) {
     const entry = auditRuntime.recordAuthorization(req.auditContext, {
       ...claims,
       capability_id: req.parallelCapabilityId,
+      pipeline_id: req.parallelTaskPayload?.input?.pipeline_id || null,
       capability: req.parallelCapability,
       requested_action: req.parallelCapability,
     }, { decision: "NOT_EVALUATED" })
@@ -264,7 +265,7 @@ async function handleChat(req, res) {
       audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, authorization_event_hash: req.auditContext.authorization_event_hash || null, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
     })
   } catch (error) {
-    const responseStatus = [429, 503].includes(error.statusCode) ? error.statusCode : 502
+    const responseStatus = [400, 401, 403, 429, 503].includes(error.statusCode) ? error.statusCode : 502
     logger.warn("Chat inference unavailable", { code: error.code || "INFERENCE_ERROR" })
     const networkAccessed = error.executionPerformed === true
     res.status(responseStatus).json({
