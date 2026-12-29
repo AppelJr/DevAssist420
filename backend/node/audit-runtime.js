@@ -29,7 +29,6 @@ function stableJson(value) {
 
 function normalizeHashAlgorithm(algorithm) {
   const value = String(algorithm || "").toUpperCase().replaceAll("_", "-");
-  if (value === "BLAKE3-256") return "blake3-256";
   if (value === "BLAKE3" || value === "BLAKE3-512") return "blake3-512";
   if (value === "SHA3-512") return "sha3-512";
   if (value === "SHA256" || value === "SHA-256") return "sha256";
@@ -39,15 +38,14 @@ function normalizeHashAlgorithm(algorithm) {
 function digest(value, algorithm = "blake3-512") {
   const selected = normalizeHashAlgorithm(algorithm);
   const input = Buffer.from(stableJson(value), "utf8");
-  if (selected === "blake3-256" || selected === "blake3-512") {
-    return Buffer.from(blake3(input, { dkLen: selected === "blake3-256" ? 32 : 64 })).toString("hex");
+  if (selected === "blake3-512") {
+    return Buffer.from(blake3(input, { dkLen: 64 })).toString("hex");
   }
   return crypto.createHash(selected).update(input).digest("hex");
 }
 
 function genesisFor(algorithm = "blake3-512") {
-  const selected = normalizeHashAlgorithm(algorithm);
-  return "0".repeat(selected === "sha256" || selected === "blake3-256" ? 64 : 128);
+  return "0".repeat(normalizeHashAlgorithm(algorithm) === "sha256" ? 64 : 128);
 }
 
 function entryHashAlgorithm(body, fallbackAlgorithm) {
@@ -77,9 +75,8 @@ function safeFile(filePath) {
   return resolved;
 }
 
-function verifyChain(filePath, algorithm = "blake3-512", legacyAlgorithms = [algorithm]) {
+function verifyChain(filePath, algorithm = "blake3-512") {
   const fallbackAlgorithm = normalizeHashAlgorithm(algorithm);
-  const allowedLegacy = [...new Set(legacyAlgorithms.map(normalizeHashAlgorithm))];
   const genesis = genesisFor(fallbackAlgorithm);
   if (!fs.existsSync(filePath)) return { valid: true, entries: 0, head_hash: genesis, errors: [] };
   let previous = genesis;
@@ -95,17 +92,11 @@ function verifyChain(filePath, algorithm = "blake3-512", legacyAlgorithms = [alg
     let entry;
     try { entry = JSON.parse(lines[index]); } catch { errors.push(`line ${index + 1}: invalid JSON`); break; }
     const { entry_hash: actual, ...body } = entry;
-    let candidates;
-    try {
-      const declared = body && body.integrity && body.integrity.algorithm;
-      candidates = declared ? [normalizeHashAlgorithm(declared)] : allowedLegacy;
-    } catch (error) {
-      errors.push("line " + (index + 1) + ": " + error.message);
-      break;
-    }
-    const matches = candidates.filter((candidate) => actual === digest(body, candidate));
-    if (body.prev_hash !== previous || matches.length !== 1) {
-      errors.push(`line ${index + 1}: hash-chain mismatch or ambiguous legacy profile`);
+    let entryAlgorithm;
+    try { entryAlgorithm = entryHashAlgorithm(body, fallbackAlgorithm); }
+    catch (error) { errors.push("line " + (index + 1) + ": " + error.message); break; }
+    if (body.prev_hash !== previous || actual !== digest(body, entryAlgorithm)) {
+      errors.push(`line ${index + 1}: hash-chain mismatch`);
       break;
     }
     previous = actual;
@@ -170,38 +161,158 @@ function releaseLock(lockPath, token) {
   }
 }
 
-function appendChain(filePath, payload, algorithm = "blake3-512", prepare = null, legacyAlgorithms = [algorithm]) {
+function appendChain(filePath, payload, algorithm = "blake3-512", prepare = null) {
+  const target = safeFile(filePath)
+  const selectedAlgorithm = normalizeHashAlgorithm(algorithm)
+  const lockPath = `${target}.lock`
+  const lockToken = acquireLock(lockPath)
+  try {
+    const state = verifyChain(target, selectedAlgorithm)
+    if (!state.valid) throw new Error(`Existing audit chain is invalid: ${state.errors.join("; ")}`)
+    const prepared = prepare ? prepare(payload, readEntries(target, selectedAlgorithm)) : payload
+    const eventAlgorithm = entryHashAlgorithm(prepared, selectedAlgorithm)
+    if (eventAlgorithm !== selectedAlgorithm) {
+      throw new Error("New audit record hash profile does not match the selected ledger profile")
+    }
+    const body = { sequence: state.entries + 1, ...prepared, prev_hash: state.head_hash }
+    assertNoContent(body)
+    const entry = { ...body, entry_hash: digest(body, eventAlgorithm) }
+    const line = Buffer.from(stableJson(entry) + "\\n", "utf8")
+    const noFollow = fs.constants.O_NOFOLLOW || 0
+    const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600)
+    try {
+      const written = fs.writeSync(fd, line)
+      if (written !== line.length) throw new Error("Short audit ledger write")
+      fs.fsyncSync(fd)
+    } finally { fs.closeSync(fd) }
+    return entry
+  } finally { releaseLock(lockPath, lockToken) }
+}
+function readEntries(filePath, algorithm = "blake3-512") {
+  if (!fs.existsSync(filePath)) return [];
+  const state = verifyChain(filePath, algorithm);
+  if (!state.valid) throw new Error(`Audit chain verification failed: ${state.errors.join("; ")}`);
+  return fs.readFileSync(filePath, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+}
+
+const ULPA_LEGACY_GENESIS = "0".repeat(64);
+const ULPA_LEGACY_SHA256_PROFILE = "ULPA-LEGACY-SHA256-UNVERSIONED-V0";
+const ULPA_LEGACY_BLAKE3_PROFILE = "ULPA-LEGACY-BLAKE3-UNVERSIONED-V0";
+const ULPA_BLAKE3_PROFILE = "ULPA-BLAKE3-256-V1";
+const ULPA_GENESIS = Buffer.from(blake3(Buffer.from("ULPA-LEDGER-GENESIS/2", "utf8"), { dkLen: 32 })).toString("hex");
+
+function ulpaDigest(body, profile) {
+  const input = Buffer.from(stableJson(body), "utf8");
+  if (profile === ULPA_LEGACY_SHA256_PROFILE) return crypto.createHash("sha256").update(input).digest("hex");
+  if (profile === ULPA_LEGACY_BLAKE3_PROFILE || profile === ULPA_BLAKE3_PROFILE) {
+    return Buffer.from(blake3(input, { dkLen: 32 })).toString("hex");
+  }
+  throw new Error("Unsupported ULPA hash profile: " + String(profile));
+}
+
+function ulpaProfileFor(entry) {
+  const hasProfile = Object.prototype.hasOwnProperty.call(entry, "hash_profile");
+  const hasAlgorithm = Object.prototype.hasOwnProperty.call(entry, "hash_algorithm");
+  if (!hasProfile && !hasAlgorithm) return ULPA_LEGACY_SHA256_PROFILE;
+  if (entry.hash_algorithm === "blake3" && !hasProfile) return ULPA_LEGACY_BLAKE3_PROFILE;
+  if (entry.hash_algorithm === "blake3" && entry.hash_profile === ULPA_BLAKE3_PROFILE) return ULPA_BLAKE3_PROFILE;
+  throw new Error("non-BLAKE3 or unknown application-ledger hash profile rejected");
+}
+
+function verifyUlpaChain(filePath) {
+  if (!fs.existsSync(filePath)) return { valid: true, entries: 0, head_hash: ULPA_GENESIS, errors: [] };
+  let previous = null;
+  let entries = 0;
+  let activeProfile = null;
+  const errors = [];
+  const ranks = {
+    [ULPA_LEGACY_SHA256_PROFILE]: 0,
+    [ULPA_LEGACY_BLAKE3_PROFILE]: 1,
+    [ULPA_BLAKE3_PROFILE]: 2,
+  };
+  const lines = fs.readFileSync(filePath, "utf8").split("\\n");
+  if (lines.length && lines[lines.length - 1] !== "") {
+    errors.push("incomplete trailing record");
+    return { valid: false, entries, head_hash: ULPA_GENESIS, errors };
+  }
+  for (let index = 0; index < lines.length - 1; index += 1) {
+    let entry;
+    try { entry = JSON.parse(lines[index]); }
+    catch { errors.push(`line ${index + 1}: invalid JSON`); break; }
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      errors.push(`line ${index + 1}: record is not an object`);
+      break;
+    }
+    let profile;
+    try { profile = ulpaProfileFor(entry); }
+    catch (error) { errors.push(`line ${index + 1}: ${error.message}`); break; }
+    if (activeProfile === null) {
+      previous = profile === ULPA_LEGACY_SHA256_PROFILE ? ULPA_LEGACY_GENESIS : ULPA_GENESIS;
+      activeProfile = profile;
+    } else {
+      if (ranks[profile] < ranks[activeProfile]) {
+        errors.push(`line ${index + 1}: hash-profile downgrade rejected`);
+        break;
+      }
+      activeProfile = profile;
+    }
+    const actual = entry.entry_hash;
+    const prior = entry.prev_hash;
+    const body = { ...entry };
+    delete body.entry_hash;
+    if (prior !== previous) {
+      errors.push(`line ${index + 1}: previous hash mismatch`);
+      break;
+    }
+    if (typeof actual !== "string" || actual !== ulpaDigest(body, profile)) {
+      errors.push(`line ${index + 1}: entry hash mismatch`);
+      break;
+    }
+    previous = actual;
+    entries += 1;
+  }
+  if (previous === null) previous = ULPA_GENESIS;
+  return { valid: errors.length === 0, entries, head_hash: previous, errors };
+}
+
+function appendUlpaChain(filePath, payload) {
   const target = safeFile(filePath);
-  const selectedAlgorithm = normalizeHashAlgorithm(algorithm);
   const lockPath = `${target}.lock`;
   const lockToken = acquireLock(lockPath);
   try {
-    const state = verifyChain(target, selectedAlgorithm, legacyAlgorithms);
-    if (!state.valid) throw new Error(`Existing audit chain is invalid: ${state.errors.join("; ")}`);
-    const prepared = prepare ? prepare(payload, readEntries(target, selectedAlgorithm, legacyAlgorithms)) : payload;
-    const eventAlgorithm = entryHashAlgorithm(prepared, selectedAlgorithm);
-    if (eventAlgorithm !== selectedAlgorithm) {
-      throw new Error("New audit record hash profile does not match the selected ledger profile");
+    const state = verifyUlpaChain(target);
+    if (!state.valid) throw new Error("Existing ULPA chain is invalid: " + state.errors.join("; "));
+    if (["hash_algorithm", "hash_profile", "entry_hash", "prev_hash"].some((key) =>
+      Object.prototype.hasOwnProperty.call(payload, key))) {
+      throw new Error("ULPA event payload cannot override ledger integrity fields");
     }
-    const body = { sequence: state.entries + 1, ...prepared, prev_hash: state.head_hash };
+    const body = {
+      ...payload,
+      hash_algorithm: "blake3",
+      hash_profile: ULPA_BLAKE3_PROFILE,
+      prev_hash: state.head_hash,
+    };
     assertNoContent(body);
-    const entry = { ...body, entry_hash: digest(body, eventAlgorithm) };
+    const entry = { ...body, entry_hash: ulpaDigest(body, ULPA_BLAKE3_PROFILE) };
     const line = Buffer.from(stableJson(entry) + "\\n", "utf8");
     const noFollow = fs.constants.O_NOFOLLOW || 0;
     const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600);
     try {
       const written = fs.writeSync(fd, line);
-      if (written !== line.length) throw new Error("Short audit ledger write");
+      if (written !== line.length) throw new Error("Short ULPA ledger write");
       fs.fsyncSync(fd);
     } finally { fs.closeSync(fd); }
     return entry;
-  } finally { releaseLock(lockPath, lockToken); }
+  } finally {
+    releaseLock(lockPath, lockToken);
+  }
 }
-function readEntries(filePath, algorithm = "blake3-512", legacyAlgorithms = [algorithm]) {
+
+function readUlpaEntries(filePath) {
   if (!fs.existsSync(filePath)) return [];
-  const state = verifyChain(filePath, algorithm, legacyAlgorithms);
-  if (!state.valid) throw new Error(`Audit chain verification failed: ${state.errors.join("; ")}`);
-  return fs.readFileSync(filePath, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  const state = verifyUlpaChain(filePath);
+  if (!state.valid) throw new Error("ULPA chain verification failed: " + state.errors.join("; "));
+  return fs.readFileSync(filePath, "utf8").split("\\n").filter(Boolean).map((line) => JSON.parse(line));
 }
 
 function usdString(microunits) {
@@ -597,8 +708,7 @@ class AuditRuntime {
       evidence_ref: evidenceRef,
       measurement_source: "DevAssist420 provider adapter boundary",
     };
-    event.integrity = { algorithm: "BLAKE3-256", profile: "ULPA-BLAKE3-256-V1" };
-    const ulpa = appendChain(this.ulpaPath, event, "blake3-256", null, ["sha256", "blake3-256"]);
+    const ulpa = appendUlpaChain(this.ulpaPath, event);
     const scar = appendChain(this.scarPath, {
       event_type: "ULPA_INVOCATION_RECORDED",
       observed_at: event.observed_at,
@@ -622,9 +732,8 @@ class AuditRuntime {
 
   report() {
     const scarState = verifyChain(this.scarPath);
-    const legacyUlpaProfiles = ["sha256", "blake3-256"];
-    const ulpaState = verifyChain(this.ulpaPath, "blake3-256", legacyUlpaProfiles);
-    const invocations = readEntries(this.ulpaPath, "blake3-256", legacyUlpaProfiles);
+    const ulpaState = verifyUlpaChain(this.ulpaPath);
+    const invocations = readUlpaEntries(this.ulpaPath);
     const scarEntries = readEntries(this.scarPath);
     const recordedRefs = new Set(invocations.map((event) => event.invocation_ref));
     const pendingRefs = [...new Set(scarEntries.filter((event) => event.event_type === "PROVIDER_INVOCATION_STARTED").map((event) => event.invocation_ref))].filter((ref) => !recordedRefs.has(ref));
@@ -740,8 +849,8 @@ class AuditRuntime {
   }
 
   scarEntries() { return readEntries(this.scarPath); }
-  ulpaEntries() { return readEntries(this.ulpaPath, "blake3-256", ["sha256", "blake3-256"]); }
+  ulpaEntries() { return readUlpaEntries(this.ulpaPath); }
   parallelStatus() { return this.parallelLanes.report(); }
 }
 
-module.exports = { AuditRuntime, appendChain, verifyChain, readEntries, usdString, genesisFor, digest };
+module.exports = { AuditRuntime, appendChain, verifyChain, readEntries, appendUlpaChain, verifyUlpaChain, readUlpaEntries, ULPA_GENESIS, usdString, genesisFor, digest };
