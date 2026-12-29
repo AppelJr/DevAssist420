@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
-const { ParallelLaneSemaphore } = require("./parallel12-control");
+const { ParallelLaneSemaphore, PIPELINE_REGISTRY } = require("./parallel12-control");
 const { blake3 } = require("@noble/hashes/blake3.js");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -352,10 +352,11 @@ class AuditRuntime {
   constructor({
     scarPath = process.env.DEVASSIST_SCAR_PATH || path.join(os.homedir(), "Admin", "On Device Memory Storage", "audit", "devassist-scar.jsonl"),
     ulpaPath = process.env.DEVASSIST_ULPA_PATH || path.join(os.homedir(), "Admin", "On Device Memory Storage", "audit", "ulpa-invocations.jsonl"),
+    pipelineRegistry = PIPELINE_REGISTRY,
   } = {}) {
     this.scarPath = safeFile(scarPath);
     this.ulpaPath = safeFile(ulpaPath);
-    this.parallelLanes = new ParallelLaneSemaphore({ storageDir: path.join(path.dirname(this.scarPath), "parallel12-lanes") });
+    this.parallelLanes = new ParallelLaneSemaphore({ storageDir: path.join(path.dirname(this.scarPath), "parallel12-lanes"), pipelineRegistry });
   }
 
   beginTurn(req, res = null) {
@@ -537,6 +538,7 @@ class AuditRuntime {
       taskId: context.task_id,
       invocationRef,
       authorizationId: context.authorization_id,
+      pipelineId: context.pipeline_id,
     });
     try {
       appendChain(this.scarPath, {
@@ -548,6 +550,7 @@ class AuditRuntime {
         identity: { principal_id: context.identity_id },
         authorization_binding: { authorization_id: context.authorization_id, task_id: context.task_id, task_digest: context.task_digest },
         invocation_ref: invocationRef,
+        pipeline_id: context.pipeline_id,
         provider,
         model,
         lane_slot: lease.slot,
@@ -576,6 +579,7 @@ class AuditRuntime {
             identity: { principal_id: context.identity_id },
             authorization_binding: { authorization_id: context.authorization_id, task_id: context.task_id },
             invocation_ref: invocationRef,
+            pipeline_id: context.pipeline_id,
             provider,
             model,
             lane_slot: lease.slot,
@@ -658,6 +662,7 @@ class AuditRuntime {
       context.task_digest = authorization?.task_digest || null;
       context.capability_id = authorization?.capability_id || authorization?.capability || null;
       context.scopes = Array.isArray(authorization?.scopes) ? [...authorization.scopes] : [];
+      context.pipeline_id = authorization?.pipeline_id || null;
     }
     return entry;
   }
