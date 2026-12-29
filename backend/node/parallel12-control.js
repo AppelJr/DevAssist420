@@ -40,7 +40,7 @@ function processIsAlive(pid) {
 }
 
 class ParallelLaneSemaphore {
-  constructor({ storageDir, remoteLeaseTtlMs = REMOTE_LEASE_TTL_MS } = {}) {
+  constructor({ storageDir, remoteLeaseTtlMs = REMOTE_LEASE_TTL_MS, pipelineRegistry = PIPELINE_REGISTRY } = {}) {
     if (typeof storageDir !== "string" || !storageDir.trim()) {
       throw controlError("PARALLEL_STORAGE_PATH_REQUIRED", "Parallel lane storage path is required");
     }
@@ -49,6 +49,10 @@ class ParallelLaneSemaphore {
     }
     this.storageDir = path.resolve(storageDir);
     this.remoteLeaseTtlMs = remoteLeaseTtlMs;
+    if (!Array.isArray(pipelineRegistry) || pipelineRegistry.length < 1) {
+      throw controlError("PIPELINE_REGISTRY_INVALID", "A non-empty pipeline registry is required");
+    }
+    this.pipelineRegistry = pipelineRegistry;
     fs.mkdirSync(this.storageDir, { recursive: true, mode: 0o700 });
     const stat = fs.lstatSync(this.storageDir);
     if (stat.isSymbolicLink() || !stat.isDirectory()) {
@@ -102,10 +106,20 @@ class ParallelLaneSemaphore {
     return false;
   }
 
-  acquire({ sessionRef, taskId, invocationRef, authorizationId } = {}) {
+  acquire({ sessionRef, taskId, invocationRef, authorizationId, pipelineId } = {}) {
     if (!validReference(sessionRef) || !validReference(taskId) ||
         !validReference(invocationRef) || !validReference(authorizationId)) {
       throw controlError("PARALLEL_TASK_BINDING_REQUIRED", "Session, task, invocation, and authorization bindings are required");
+    }
+    if (!validReference(pipelineId)) {
+      throw controlError("PIPELINE_ID_REQUIRED", "A GateOne task-bound pipeline_id is required", 403);
+    }
+    const pipeline = this.pipelineRegistry.find((item) => item.pipeline_id === pipelineId);
+    if (!pipeline) throw controlError("PIPELINE_UNKNOWN", "The requested pipeline_id is not registered", 403);
+    if (pipeline.state !== "CLOSED" || pipeline.configuration !== "CONFIGURED" ||
+        typeof pipeline.adapter_id !== "string" || !pipeline.adapter_id ||
+        typeof pipeline.provider_lane_id !== "string" || !pipeline.provider_lane_id) {
+      throw controlError("PIPELINE_NOT_CONFIGURED", "The registered pipeline is closed or lacks an owner-approved adapter binding", 403);
     }
 
     for (let slot = 1; slot <= MAX_ACTIVE_LANES; slot += 1) {
@@ -121,6 +135,7 @@ class ParallelLaneSemaphore {
         task_id: taskId,
         invocation_ref: invocationRef,
         authorization_id: authorizationId,
+        pipeline_id: pipelineId,
       };
       let fd;
       try {
@@ -178,25 +193,36 @@ class ParallelLaneSemaphore {
     }
   }
 
-  activeCount() {
-    let active = 0;
+  _activeLeaseRecords() {
+    const records = [];
     for (let slot = 1; slot <= MAX_ACTIVE_LANES; slot += 1) {
       const filePath = this._leasePath(slot);
-      if (!this._removeIfStale(filePath)) active += 1;
+      if (this._removeIfStale(filePath)) continue;
+      const lease = this._readLease(filePath);
+      if (lease) records.push(lease);
     }
-    return active;
+    return records;
+  }
+
+  activeCount() {
+    return this._activeLeaseRecords().length;
   }
 
   report() {
+    const configured = this.pipelineRegistry.filter((item) =>
+      item.configuration === "CONFIGURED" && item.adapter_id && item.provider_lane_id
+    ).length;
+    const activeLeases = this._activeLeaseRecords();
+    const activePipelines = new Set(activeLeases.map((lease) => lease.pipeline_id));
     return {
-      registered_pipeline_slots: PIPELINE_SLOT_COUNT,
-      configured_pipeline_slots: PIPELINE_REGISTRY.filter((item) => item.configuration !== "UNCONFIGURED").length,
-      closed_pipeline_slots: PIPELINE_REGISTRY.filter((item) => item.state === "CLOSED").length,
-      active_pipeline_slots: 0,
+      registered_pipeline_slots: this.pipelineRegistry.length,
+      configured_pipeline_slots: configured,
+      closed_pipeline_slots: this.pipelineRegistry.filter((item) => item.state === "CLOSED").length,
+      active_pipeline_slots: activePipelines.size,
       max_active_lanes: MAX_ACTIVE_LANES,
-      active_lanes: this.activeCount(),
-      pipeline_state: "ALL_UNCONFIGURED_AND_CLOSED",
-      pipeline_ids: { first: "pipeline-001", last: "pipeline-060" },
+      active_lanes: activeLeases.length,
+      pipeline_state: activeLeases.length ? "TASK_SCOPED_ACTIVE" : "ALL_CLOSED_OR_UNCONFIGURED",
+      pipeline_ids: { first: this.pipelineRegistry[0]?.pipeline_id || null, last: this.pipelineRegistry[this.pipelineRegistry.length - 1]?.pipeline_id || null },
     };
   }
 }
