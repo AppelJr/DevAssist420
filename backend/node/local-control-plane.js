@@ -56,8 +56,10 @@ class LocalCircuit {
       this.openedAt = 0;
       return result;
     } catch (error) {
-      this.failures += 1;
-      if (this.failures >= this.failureThreshold) this.openedAt = Date.now();
+      if (error.executionPerformed === true) {
+        this.failures += 1;
+        if (this.failures >= this.failureThreshold) this.openedAt = Date.now();
+      }
       throw error;
     }
   }
