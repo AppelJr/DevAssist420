@@ -468,7 +468,7 @@ class AuditRuntime {
       why: "first verified task-bound GateOne receipt for this session",
       how: "ML-DSA-87 receipt verification",
       identity: { principal_id: identityId },
-      authorization: {
+      authorization_binding: {
         authority: "GateOne",
         authorization_id: authorization.authorization_id || null,
         task_id: authorization.task_id || null,
@@ -516,10 +516,10 @@ class AuditRuntime {
       why: "owner requested session closure",
       how: "explicit sign-out request",
       identity: { principal_id: identityId },
-      authorization: {
+      authorization_binding: {
         authority: "GateOne",
-        authorization_id: last.authorization?.authorization_id || null,
-        prior_task_id: last.authorization?.task_id || null,
+        authorization_id: last.authorization_binding?.authorization_id || null,
+        prior_task_id: last.authorization_binding?.task_id || null,
       },
       result: "SIGNED_OUT",
       integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
@@ -546,7 +546,7 @@ class AuditRuntime {
         turn_ref: context.turn_ref,
         turn_sequence: context.turn_sequence,
         identity: { principal_id: context.identity_id },
-        authorization: { authorization_id: context.authorization_id, task_id: context.task_id, task_digest: context.task_digest },
+        authorization_binding: { authorization_id: context.authorization_id, task_id: context.task_id, task_digest: context.task_digest },
         invocation_ref: invocationRef,
         provider,
         model,
@@ -574,7 +574,7 @@ class AuditRuntime {
             turn_ref: context.turn_ref,
             turn_sequence: context.turn_sequence,
             identity: { principal_id: context.identity_id },
-            authorization: { authorization_id: context.authorization_id, task_id: context.task_id },
+            authorization_binding: { authorization_id: context.authorization_id, task_id: context.task_id },
             invocation_ref: invocationRef,
             provider,
             model,
