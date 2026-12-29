@@ -117,6 +117,23 @@ describe("backend API", () => {
     });
   });
 
+  test("records an invalid GateOne receipt as a SCAR denial without execution", async () => {
+    const payload = gateOnePayload({ message: "do not execute", pipeline_id: "pipeline-001" })
+    payload.gateone_receipt = {}
+    const response = await request("POST", "/api/v1/chat", payload)
+
+    assert.equal(response.statusCode, 403)
+    assert.equal(response.body.execution_performed, false)
+    assert.equal(response.body.network_accessed, false)
+    const events = fs.readFileSync(scarPath, "utf8").trim().split("\\n").filter(Boolean).map((line) => JSON.parse(line))
+    const denial = events.find((event) => event.event_type === "GATEONE_AUTHORIZATION_DENIED")
+    assert.ok(denial)
+    assert.equal(denial.result, "DENIED")
+    assert.equal(denial.execution_performed, false)
+    assert.equal(denial.network_accessed, false)
+    assert.equal(denial.claimed_pipeline_id, "pipeline-001")
+  })
+
   test("keeps chat overrides request-scoped when an unbound runtime mode is rejected", async () => {
     const response = await request("POST", "/api/v1/chat", gateOnePayload({
       messages: [{ role: "user", content: "hello" }],
