@@ -125,7 +125,7 @@ describe("backend API", () => {
     assert.equal(response.statusCode, 403)
     assert.equal(response.body.execution_performed, false)
     assert.equal(response.body.network_accessed, false)
-    const events = fs.readFileSync(scarPath, "utf8").trim().split("\\n").filter(Boolean).map((line) => JSON.parse(line))
+    const events = fs.readFileSync(scarPath, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
     const denial = events.find((event) => event.event_type === "GATEONE_AUTHORIZATION_DENIED")
     assert.ok(denial)
     assert.equal(denial.result, "DENIED")
