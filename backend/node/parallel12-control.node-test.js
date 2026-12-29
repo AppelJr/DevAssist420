@@ -10,8 +10,6 @@ const { blake3 } = require("@noble/hashes/blake3.js");
 
 const {
   AuditRuntime,
-  appendChain,
-  verifyChain,
   appendUlpaChain,
   verifyUlpaChain,
   readUlpaEntries,
