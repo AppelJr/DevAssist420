@@ -87,8 +87,13 @@ function writeLegacyUlpaEntry(filePath, payload, profile, previousHash = null) {
   return { ...body, entry_hash: entryHash };
 }
 
+const TEST_PIPELINE_REGISTRY = PIPELINE_REGISTRY.map((slot) => slot.pipeline_id === "pipeline-001"
+  ? { ...slot, configuration: "CONFIGURED", adapter_id: "test-adapter", provider_lane_id: "pipe-04" }
+  : slot);
+
 function authorization(overrides = {}) {
   return {
+    pipeline_id: "pipeline-001",
     signature_verified: true,
     decision: "ALLOW",
     authorization_id: "auth-0001",
@@ -103,10 +108,11 @@ function authorization(overrides = {}) {
   };
 }
 
-function runtimeAt(root) {
+function runtimeAt(root, pipelineRegistry = PIPELINE_REGISTRY) {
   return new AuditRuntime({
     scarPath: path.join(root, "audit", "scar.jsonl"),
     ulpaPath: path.join(root, "audit", "ulpa.jsonl"),
+    pipelineRegistry,
   });
 }
 
@@ -127,6 +133,7 @@ test("60 logical pipeline slots are registered closed and unconfigured", () => {
 test("the durable semaphore admits at most twelve concurrent leases", () => {
   const semaphore = new ParallelLaneSemaphore({
     storageDir: path.join(temporaryDirectory(), "lanes"),
+    pipelineRegistry: TEST_PIPELINE_REGISTRY,
   });
   const leases = [];
   for (let index = 0; index < 12; index += 1) {
@@ -135,6 +142,7 @@ test("the durable semaphore admits at most twelve concurrent leases", () => {
       taskId: "task-0001",
       invocationRef: `invocation-${index + 1}`,
       authorizationId: "auth-0001",
+      pipelineId: "pipeline-001",
     }));
   }
   assert.equal(semaphore.activeCount(), 12);
@@ -143,6 +151,7 @@ test("the durable semaphore admits at most twelve concurrent leases", () => {
     taskId: "task-0001",
     invocationRef: "invocation-13",
     authorizationId: "auth-0001",
+    pipelineId: "pipeline-001",
   }), (error) => error.code === "PARALLEL_CAPACITY_EXHAUSTED" && error.statusCode === 429);
 
   leases[0].release();
@@ -151,6 +160,7 @@ test("the durable semaphore admits at most twelve concurrent leases", () => {
     taskId: "task-0001",
     invocationRef: "invocation-replacement",
     authorizationId: "auth-0001",
+    pipelineId: "pipeline-001",
   });
   assert.equal(semaphore.activeCount(), 12);
   for (const lease of leases.slice(1)) lease.release();
@@ -255,18 +265,22 @@ test("verified GateOne receipt creates one sign-in event; explicit sign-out clos
   assert.equal(runtime.report().session_lifecycle.active_session_count, 0);
 });
 
-test("Parallel-12 lease requires verified task authority and records acquire/release in SCAR", () => {
-  const runtime = runtimeAt(temporaryDirectory());
-  const context = runtime.beginTurn({ headers: {}, path: "/api/v1/chat", method: "POST" });
-  assert.throws(() => runtime.acquireParallelLane(context, {
-    invocationRef: "invocation-0001",
+test("closed pipeline registry blocks execution until a configured slot is owner-approved", () => {
+  const closedRuntime = runtimeAt(temporaryDirectory());
+  const closedContext = closedRuntime.beginTurn({ headers: {}, path: "/api/v1/chat", method: "POST" });
+  closedRuntime.recordAuthorization(closedContext, authorization(), { decision: "ALLOW" });
+  assert.throws(() => closedRuntime.acquireParallelLane(closedContext, {
+    invocationRef: crypto.randomUUID(),
     provider: "local-inference-adapter",
     model: "local-test-model",
-  }), (error) => error.code === "PARALLEL_AUTHORIZATION_REQUIRED");
+  }), (error) => error.code === "PIPELINE_NOT_CONFIGURED" && error.statusCode === 403);
+  assert.equal(closedRuntime.parallelStatus().configured_pipeline_slots, 0);
 
+  const runtime = runtimeAt(temporaryDirectory(), TEST_PIPELINE_REGISTRY);
+  const context = runtime.beginTurn({ headers: {}, path: "/api/v1/chat", method: "POST" });
   runtime.recordAuthorization(context, authorization(), { decision: "ALLOW" });
   const lease = runtime.acquireParallelLane(context, {
-    invocationRef: "invocation-0001",
+    invocationRef: crypto.randomUUID(),
     provider: "local-inference-adapter",
     model: "local-test-model",
   });
@@ -274,10 +288,11 @@ test("Parallel-12 lease requires verified task authority and records acquire/rel
   lease.release();
 
   const events = runtime.scarEntries();
-  assert.equal(events.some((event) => event.event_type === "PARALLEL_LANE_ACQUIRED"), true);
-  assert.equal(events.some((event) => event.event_type === "PARALLEL_LANE_RELEASED"), true);
+  assert.equal(events.some((event) => event.event_type === "PARALLEL_LANE_ACQUIRED" && event.pipeline_id === "pipeline-001"), true);
+  assert.equal(events.some((event) => event.event_type === "PARALLEL_LANE_RELEASED" && event.pipeline_id === "pipeline-001"), true);
   const status = runtime.parallelStatus();
   assert.equal(status.registered_pipeline_slots, 60);
+  assert.equal(status.configured_pipeline_slots, 1);
   assert.equal(status.max_active_lanes, 12);
   assert.equal(status.active_lanes, 0);
 });
