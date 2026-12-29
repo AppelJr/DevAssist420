@@ -621,6 +621,39 @@ class AuditRuntime {
     };
   }
 
+  recordDenial(context, denial = {}) {
+    if (!context?.scar_start || typeof context.scar_start.entry_hash !== "string") {
+      const error = new Error("SCAR turn evidence is required before recording an authorization denial");
+      error.code = "SCAR_DENIAL_EVIDENCE_UNAVAILABLE";
+      error.statusCode = 503;
+      throw error;
+    }
+    return appendChain(this.scarPath, {
+      event_type: "GATEONE_AUTHORIZATION_DENIED",
+      observed_at: new Date().toISOString(),
+      session_ref: context.session_ref,
+      turn_ref: context.turn_ref,
+      turn_sequence: Number.isSafeInteger(context.turn_sequence) ? context.turn_sequence : null,
+      who: "UNVERIFIED_REQUEST_PRINCIPAL",
+      what: "TASK_AUTHORIZATION_DENIED",
+      where: denial.request_path || "unknown",
+      why: denial.code || "UNSPECIFIED_GATEONE_DENIAL",
+      how: "GateOne task-envelope and receipt verification",
+      authority_boundary: "GateOne",
+      claimed_identity_id: denial.claimed_identity_id || null,
+      task_id: denial.task_id || null,
+      task_digest: denial.task_digest || null,
+      capability_id: denial.capability_id || null,
+      pipeline_id: denial.pipeline_id || null,
+      denial_status_code: Number.isSafeInteger(denial.status) ? denial.status : null,
+      execution_performed: false,
+      network_accessed: false,
+      files_changed: [],
+      result: "DENIED",
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+    });
+  }
+
   recordAuthorization(context, authorization, safety) {
     const signatureVerified = authorization?.signature_verified === true;
     const decision = authorization?.decision || "UNVERIFIED";
