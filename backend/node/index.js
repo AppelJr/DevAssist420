@@ -41,53 +41,78 @@ async function auditedInfer(auditContext, options) {
   const model = options.modelId || stateStore.selectedModel.id
   if (typeof infer.preflight === "function") infer.preflight()
   const invocationRef = crypto.randomUUID()
-  try {
-    auditRuntime.beginInvocation(auditContext, { invocationRef, provider, model })
-    if (auditContext) auditContext.invocation_start_status = "RECORDED"
-  } catch (auditError) {
-    if (auditContext) auditContext.invocation_start_status = "WRITE_FAILED"
-    const error = new Error("SCAR invocation-start append failed")
-    error.code = "SCAR_WRITE_FAILED"
-    error.statusCode = 503
-    error.executionPerformed = false
-    throw error
-  }
-
+  const laneLease = auditRuntime.acquireParallelLane(auditContext, { invocationRef, provider, model })
   let output
-  let providerFailure = null
-  try {
-    output = await infer(options)
-  } catch (error) {
-    providerFailure = error
-  }
+  let failure = null
+  let executionPerformed = false
 
   try {
-    const recorded = auditRuntime.recordInvocation({
-      context: auditContext,
-      invocationRef,
-      provider,
-      model,
-      status: providerFailure ? "FAIL" : "PASS",
-    })
-    if (auditContext) {
-      auditContext.ulpa_status = "RECORDED_UNVERIFIABLE"
-      auditContext.invocation_ref = recorded.ulpa.invocation_ref
+    try {
+      auditRuntime.beginInvocation(auditContext, { invocationRef, provider, model })
+      if (auditContext) auditContext.invocation_start_status = "RECORDED"
+    } catch (auditError) {
+      if (auditContext) auditContext.invocation_start_status = "WRITE_FAILED"
+      const error = new Error("SCAR invocation-start append failed")
+      error.code = "SCAR_WRITE_FAILED"
+      error.statusCode = 503
+      error.executionPerformed = false
+      throw error
     }
-  } catch (auditError) {
-    if (auditContext) auditContext.ulpa_status = "WRITE_FAILED"
-    const error = new Error("ULPA/SCAR invocation evidence append failed")
-    error.code = "ULPA_WRITE_FAILED"
-    error.statusCode = 503
-    error.executionPerformed = true
-    throw error
+
+    let providerFailure = null
+    try {
+      output = await infer(options)
+      executionPerformed = true
+    } catch (error) {
+      providerFailure = error
+      executionPerformed = true
+    }
+
+    try {
+      const recorded = auditRuntime.recordInvocation({
+        context: auditContext,
+        invocationRef,
+        provider,
+        model,
+        status: providerFailure ? "FAIL" : "PASS",
+      })
+      if (auditContext) {
+        auditContext.ulpa_status = "RECORDED_UNVERIFIABLE"
+        auditContext.invocation_ref = recorded.ulpa.invocation_ref
+      }
+    } catch (auditError) {
+      if (auditContext) auditContext.ulpa_status = "WRITE_FAILED"
+      const error = new Error("ULPA/SCAR invocation evidence append failed")
+      error.code = "ULPA_WRITE_FAILED"
+      error.statusCode = 503
+      error.executionPerformed = executionPerformed
+      throw error
+    }
+
+    if (providerFailure) {
+      providerFailure.executionPerformed = true
+      throw providerFailure
+    }
+  } catch (error) {
+    failure = error
   }
 
-  if (providerFailure) {
-    providerFailure.executionPerformed = true
-    throw providerFailure
+  let releaseFailure = null
+  try {
+    laneLease.release()
+  } catch (error) {
+    releaseFailure = error
   }
+  if (releaseFailure) {
+    releaseFailure.code = releaseFailure.code || "PARALLEL_LANE_RELEASE_EVIDENCE_FAILED"
+    releaseFailure.statusCode = 503
+    releaseFailure.executionPerformed = executionPerformed
+    throw releaseFailure
+  }
+  if (failure) throw failure
   return output
 }
+
 const rateLimitWindowMs = 15 * 60 * 1000
 const rateLimitMax = Number(process.env.DEVASSIST_RATE_LIMIT_MAX || 100)
 
@@ -239,9 +264,12 @@ async function handleChat(req, res) {
       audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, authorization_event_hash: req.auditContext.authorization_event_hash || null, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
     })
   } catch (error) {
-    const unavailable = error.statusCode === 503
+    const responseStatus = [429, 503].includes(error.statusCode) ? error.statusCode : 502
     logger.warn("Chat inference unavailable", { code: error.code || "INFERENCE_ERROR" })
     const networkAccessed = ![
+      "PARALLEL_CAPACITY_EXHAUSTED",
+      "PARALLEL_AUTHORIZATION_REQUIRED",
+      "PARALLEL_TASK_BINDING_REQUIRED",
       "INFERENCE_PROVIDER_NOT_CONFIGURED",
       "INVALID_PROVIDER_URL",
       "NON_LOCAL_PROVIDER_BLOCKED",
@@ -250,7 +278,7 @@ async function handleChat(req, res) {
       "SCAR_WRITE_FAILED",
       "RUNTIME_MODE_NOT_BOUND",
     ].includes(error.code)
-    res.status(unavailable ? 503 : 502).json({
+    res.status(responseStatus).json({
       error: "Inference unavailable",
       code: error.code || "INFERENCE_ERROR",
       retryable: true,
@@ -285,8 +313,43 @@ app.get("/api/audit/scar", (req, res) => {
   catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
 })
 app.get("/api/audit/ulpa", (req, res) => {
-  try { res.json({ entries: auditRuntime.ulpaEntries(), verification: require("./audit-runtime").verifyChain(auditRuntime.ulpaPath, "sha256"), reporting_currency: "USD" }) }
+  try { res.json({ entries: auditRuntime.ulpaEntries(), verification: require("./audit-runtime").verifyChain(auditRuntime.ulpaPath, "blake3-256", ["sha256", "blake3-256"]), reporting_currency: "USD" }) }
   catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
+})
+
+function clearSessionCookie(res, req) {
+  const secure = Boolean(req.secure || req.headers?.["x-forwarded-proto"] === "https")
+  res.setHeader("Set-Cookie", `sovereignty_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure ? "; Secure" : ""}`)
+}
+
+app.post("/api/v1/session/signout", (req, res) => {
+  try {
+    const result = auditRuntime.signOut(req.auditContext)
+    clearSessionCookie(res, req)
+    if (!result.signed_out) {
+      return res.status(401).json({
+        status: "NOT_SIGNED_IN",
+        code: "SESSION_NOT_ACTIVE",
+        session_ref: result.session_ref,
+      })
+    }
+    return res.json({ status: "SIGNED_OUT", session_ref: result.session_ref, identity_id: result.identity_id })
+  } catch (error) {
+    clearSessionCookie(res, req)
+    return res.status(error.statusCode || 503).json({
+      status: "SIGN_OUT_UNVERIFIABLE",
+      code: error.code || "SESSION_SIGN_OUT_FAILED",
+    })
+  }
+})
+
+app.get("/api/v1/pipelines", (req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store")
+    return res.json(auditRuntime.parallelStatus())
+  } catch (error) {
+    return res.status(503).json({ status: "UNVERIFIABLE", code: error.code || "PARALLEL_STATUS_UNAVAILABLE" })
+  }
 })
 app.use((error, req, res, _next) => { logger.error("Unhandled error", { error: error.message, stack: error.stack }); res.status(500).json({ error: "Internal server error" }) })
 app.use("*", (req, res) => res.status(404).json({ error: "Not found" }))
