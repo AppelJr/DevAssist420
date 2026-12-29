@@ -266,18 +266,7 @@ async function handleChat(req, res) {
   } catch (error) {
     const responseStatus = [429, 503].includes(error.statusCode) ? error.statusCode : 502
     logger.warn("Chat inference unavailable", { code: error.code || "INFERENCE_ERROR" })
-    const networkAccessed = ![
-      "PARALLEL_CAPACITY_EXHAUSTED",
-      "PARALLEL_AUTHORIZATION_REQUIRED",
-      "PARALLEL_TASK_BINDING_REQUIRED",
-      "INFERENCE_PROVIDER_NOT_CONFIGURED",
-      "INVALID_PROVIDER_URL",
-      "NON_LOCAL_PROVIDER_BLOCKED",
-      "INVALID_PROVIDER_TIMEOUT",
-      "FETCH_UNAVAILABLE",
-      "SCAR_WRITE_FAILED",
-      "RUNTIME_MODE_NOT_BOUND",
-    ].includes(error.code)
+    const networkAccessed = error.executionPerformed === true
     res.status(responseStatus).json({
       error: "Inference unavailable",
       code: error.code || "INFERENCE_ERROR",
