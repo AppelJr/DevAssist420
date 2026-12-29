@@ -190,8 +190,12 @@ test("receipt scope is verified independently from capability identifier", async
   assert.equal(req.parallelScope, "ai.inference");
 });
 
-test("missing host verifier is a visible configuration error", () => {
-  const req = { body: {}, app: { locals: {} } };
+test("missing host verifier is a visible configuration error and records denial", () => {
+  const denials = [];
+  const req = {
+    body: {},
+    app: { locals: { recordGateOneDenial: (_request, denial) => denials.push(denial) } },
+  };
   const res = response();
   let nextCalled = false;
 
@@ -200,4 +204,5 @@ test("missing host verifier is a visible configuration error", () => {
   assert.equal(res.statusCode, 503);
   assert.equal(res.body.code, "GATEONE_VERIFIER_NOT_CONFIGURED");
   assert.equal(nextCalled, false);
+  assert.deepEqual(denials, [{ status: 503, code: "GATEONE_VERIFIER_NOT_CONFIGURED" }]);
 });
