@@ -95,17 +95,18 @@ describe("backend API", () => {
     })
   })
 
-  test("fails closed when no local inference provider is configured", async () => {
+  test("fails closed when no pipeline slot is configured", async () => {
     const response = await request("POST", "/api/v1/chat", gateOnePayload({
       message: "hello",
+      pipeline_id: "pipeline-001",
       deviceId: "550e8400-e29b-41d4-a716-446655440000",
       timestamp: Date.now(),
     }))
 
-    assert.equal(response.statusCode, 503)
+    assert.equal(response.statusCode, 403)
     assertMatch(response.body, {
       error: "Inference unavailable",
-      code: "INFERENCE_PROVIDER_NOT_CONFIGURED",
+      code: "PIPELINE_NOT_CONFIGURED",
       authorization: {
         decision: "ALLOW",
         signature_verified: true,
