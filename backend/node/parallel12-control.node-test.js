@@ -22,6 +22,7 @@ const {
   ParallelLaneSemaphore,
 } = require("./parallel12-control");
 const { LocalCircuit, createShortcutRoute } = require("./local-control-plane");
+const { createParallelGateMiddleware } = require("./parallel-gate-middleware");
 
 const tempRoots = [];
 function temporaryDirectory() {
@@ -359,4 +360,32 @@ test("shortcut pipeline denial is 403, performs no network access, and does not 
   assert.equal(res.body.execution_performed, false);
   assert.equal(res.body.network_accessed, false);
   assert.equal(circuit.state, "closed");
+});
+
+
+test("rejected GateOne task envelopes are appended to SCAR before the denial response", async () => {
+  const runtime = runtimeAt(temporaryDirectory());
+  const context = runtime.beginTurn({ headers: {}, path: "/api/v1/chat", method: "POST" });
+  const middleware = createParallelGateMiddleware({
+    verifyReceipt: async () => { throw new Error("must not verify a malformed task envelope"); },
+    recordDenial: (req, denial) => runtime.recordDenial(context, {
+      ...denial,
+      request_path: req.path,
+    }),
+  });
+  const req = { body: {}, path: "/api/v1/chat", method: "POST" };
+  const res = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  await middleware(req, res, () => { throw new Error("next must not run for a malformed envelope"); });
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.code, "TASK_ENVELOPE_BINDING_REQUIRED");
+  const denial = runtime.scarEntries().find((event) => event.event_type === "GATEONE_AUTHORIZATION_DENIED");
+  assert.ok(denial);
+  assert.equal(denial.result, "DENIED");
+  assert.equal(denial.who, "UNVERIFIED_REQUEST_PRINCIPAL");
+  assert.equal(denial.execution_performed, false);
+  assert.equal(denial.network_accessed, false);
 });
