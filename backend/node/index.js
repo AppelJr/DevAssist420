@@ -165,9 +165,9 @@ function recordGateOneReceiptEvidence(req, res, next) {
     console.error("SCAR GateOne receipt evidence append failed", {
       code: error.code || "SCAR_AUTHORIZATION_EVIDENCE_FAILED",
     })
-    return res.status(503).json({
+    return res.status(error.statusCode || 503).json({
       error: "Authorization evidence could not be recorded",
-      code: "SCAR_AUTHORIZATION_EVIDENCE_FAILED",
+      code: error.code || "SCAR_AUTHORIZATION_EVIDENCE_FAILED",
       execution_performed: false,
       network_accessed: false,
     })
