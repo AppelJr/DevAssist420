@@ -14,6 +14,12 @@ const NO_NETWORK_FAILURES = new Set([
   "SCAR_WRITE_FAILED",
   "ULPA_WRITE_FAILED",
   "RUNTIME_MODE_NOT_BOUND",
+  "PIPELINE_ID_REQUIRED",
+  "PIPELINE_UNKNOWN",
+  "PIPELINE_NOT_CONFIGURED",
+  "PARALLEL_CAPACITY_EXHAUSTED",
+  "PARALLEL_AUTHORIZATION_REQUIRED",
+  "PARALLEL_TASK_BINDING_REQUIRED",
 ]);
 
 class LocalCircuit {
@@ -188,8 +194,8 @@ function createShortcutRoute({
         audit: auditView(req.auditContext),
       });
     } catch (error) {
-      const networkAccessed = error.executionPerformed === true || !NO_NETWORK_FAILURES.has(error.code);
-      const statusCode = error.statusCode === 503 ? 503 : 502;
+      const networkAccessed = error.executionPerformed === true;
+      const statusCode = [400, 401, 403, 429, 503].includes(error.statusCode) ? error.statusCode : 502;
       logger?.warn?.("Local Shortcut inference unavailable", {
         requestId,
         code: error.code || "INFERENCE_ERROR",
