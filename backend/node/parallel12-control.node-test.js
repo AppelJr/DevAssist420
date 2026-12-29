@@ -6,12 +6,16 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { after, test } = require("node:test");
+const { blake3 } = require("@noble/hashes/blake3.js");
 
 const {
   AuditRuntime,
   appendChain,
   verifyChain,
-  readEntries,
+  appendUlpaChain,
+  verifyUlpaChain,
+  readUlpaEntries,
+  ULPA_GENESIS,
 } = require("./audit-runtime");
 const {
   PIPELINE_REGISTRY,
@@ -30,6 +34,60 @@ function temporaryDirectory() {
 after(() => {
   for (const root of tempRoots) fs.rmSync(root, { recursive: true, force: true });
 });
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
+  }
+  return value;
+}
+
+function canonicalBytes(value) {
+  return Buffer.from(JSON.stringify(canonical(value)), "utf8");
+}
+
+function eventPayload(overrides = {}) {
+  return {
+    schema_version: "ulpa.event/1.1",
+    event_id: crypto.randomUUID(),
+    observed_at: new Date().toISOString(),
+    invocation_ref: crypto.randomUUID(),
+    question_ref: crypto.randomUUID(),
+    provider: "local-inference-adapter",
+    model: "local-test-model",
+    event_type: "PROVIDER_INVOCATION",
+    invocation_status: "PASS",
+    evidence_status: "UNVERIFIABLE",
+    input_tokens: null,
+    output_tokens: null,
+    cost_microunits: null,
+    currency: "USD",
+    measurement_source: "Parallel-12 runtime test",
+    evidence_ref: null,
+    session_ref: crypto.randomUUID(),
+    turn_ref: crypto.randomUUID(),
+    turn_sequence: 1,
+    billing_status: "UNVERIFIABLE",
+    ...overrides,
+  };
+}
+
+function writeLegacyUlpaEntry(filePath, payload, profile, previousHash = null) {
+  const isSha256 = profile === "sha256";
+  const body = {
+    ...payload,
+    ...(profile === "blake3" ? { hash_algorithm: "blake3" } : {}),
+    prev_hash: previousHash || (isSha256 ? "0".repeat(64) : ULPA_GENESIS),
+  };
+  const bytes = canonicalBytes(body);
+  const entryHash = isSha256
+    ? crypto.createHash("sha256").update(bytes).digest("hex")
+    : Buffer.from(blake3(bytes, { dkLen: 32 })).toString("hex");
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.appendFileSync(filePath, canonicalBytes({ ...body, entry_hash: entryHash }).toString("utf8") + "\n");
+  return { ...body, entry_hash: entryHash };
+}
 
 function authorization(overrides = {}) {
   return {
@@ -102,49 +160,49 @@ test("the durable semaphore admits at most twelve concurrent leases", () => {
   assert.equal(semaphore.activeCount(), 0);
 });
 
-test("ULPA verifies legacy SHA-256 and unversioned BLAKE3-256, then appends BLAKE3-256", () => {
-  const file = path.join(temporaryDirectory(), "legacy-ulpa.jsonl");
-  appendChain(file, {
-    schema_version: "ulpa.event/1.1",
-    event_type: "PROVIDER_INVOCATION",
-    invocation_ref: "legacy-sha256",
-  }, "sha256");
-
-  appendChain(file, {
-    schema_version: "ulpa.event/1.1",
-    event_type: "PROVIDER_INVOCATION",
-    invocation_ref: "new-blake3-256",
-    integrity: { algorithm: "BLAKE3-256", profile: "ULPA-BLAKE3-256-V1" },
-  }, "blake3-256", null, ["sha256", "blake3-256"]);
-
-  const verification = verifyChain(file, "blake3-256", ["sha256", "blake3-256"]);
+test("ULPA reads legacy SHA-256 and appends the canonical BLAKE3-256 V1 profile", () => {
+  const file = path.join(temporaryDirectory(), "legacy-sha256-ulpa.jsonl");
+  writeLegacyUlpaEntry(file, eventPayload(), "sha256");
+  const appended = appendUlpaChain(file, eventPayload());
+  const verification = verifyUlpaChain(file);
   assert.equal(verification.valid, true);
   assert.equal(verification.entries, 2);
-  const entries = readEntries(file, "blake3-256", ["sha256", "blake3-256"]);
-  assert.equal(entries[0].invocation_ref, "legacy-sha256");
-  assert.equal(entries[1].invocation_ref, "new-blake3-256");
-  assert.equal(entries[1].integrity.algorithm, "BLAKE3-256");
-  assert.equal(entries[1].entry_hash.length, 64);
+  assert.equal(appended.hash_algorithm, "blake3");
+  assert.equal(appended.hash_profile, "ULPA-BLAKE3-256-V1");
+  assert.equal(appended.entry_hash.length, 64);
+  const entries = readUlpaEntries(file);
+  assert.equal(entries[0].hash_algorithm, undefined);
+  assert.equal(entries[0].hash_profile, undefined);
+  assert.equal(entries[1].hash_profile, "ULPA-BLAKE3-256-V1");
 });
 
-test("unversioned legacy BLAKE3-256 records remain read/verify compatible", () => {
+test("ULPA reads legacy unversioned BLAKE3 and upgrades without changing historical bytes", () => {
   const file = path.join(temporaryDirectory(), "legacy-blake3-ulpa.jsonl");
-  appendChain(file, {
-    schema_version: "ulpa.event/1.1",
-    event_type: "PROVIDER_INVOCATION",
-    invocation_ref: "legacy-blake3",
-  }, "blake3-256");
-  const verification = verifyChain(file, "blake3-256", ["sha256", "blake3-256"]);
-  assert.equal(verification.valid, true);
-  assert.equal(verification.entries, 1);
+  const legacy = writeLegacyUlpaEntry(file, eventPayload(), "blake3");
+  const before = fs.readFileSync(file);
+  const appended = appendUlpaChain(file, eventPayload());
+  const afterBytes = fs.readFileSync(file);
+  assert.equal(afterBytes.subarray(0, before.length).equals(before), true);
+  assert.equal(appended.hash_profile, "ULPA-BLAKE3-256-V1");
+  assert.equal(verifyUlpaChain(file).valid, true);
+  assert.equal(readUlpaEntries(file)[0].entry_hash, legacy.entry_hash);
 });
 
-test("new ULPA invocations use BLAKE3-256 and never claim unknown billing as zero", () => {
+test("ULPA rejects a downgrade from the versioned BLAKE3-256 profile", () => {
+  const file = path.join(temporaryDirectory(), "ulpa-no-downgrade.jsonl");
+  const current = appendUlpaChain(file, eventPayload());
+  writeLegacyUlpaEntry(file, eventPayload(), "sha256", current.entry_hash);
+  const verification = verifyUlpaChain(file);
+  assert.equal(verification.valid, false);
+  assert.match(verification.errors[0], /downgrade/);
+});
+
+test("new ULPA invocations use the canonical genesis/profile and preserve unknown billing", () => {
   const runtime = runtimeAt(temporaryDirectory());
   const result = runtime.recordInvocation({
     context: {
-      session_ref: "session-0002",
-      turn_ref: "turn-0002",
+      session_ref: crypto.randomUUID(),
+      turn_ref: crypto.randomUUID(),
       turn_sequence: 1,
       identity_id: "owner-0001",
       authorization_verified: true,
@@ -158,8 +216,9 @@ test("new ULPA invocations use BLAKE3-256 and never claim unknown billing as zer
     model: "local-test-model",
     status: "PASS",
   });
-  assert.equal(result.ulpa.integrity.algorithm, "BLAKE3-256");
-  assert.equal(result.ulpa.entry_hash.length, 64);
+  assert.equal(result.ulpa.hash_algorithm, "blake3");
+  assert.equal(result.ulpa.hash_profile, "ULPA-BLAKE3-256-V1");
+  assert.equal(result.ulpa.prev_hash, ULPA_GENESIS);
   assert.equal(result.ulpa.billing_status, "UNVERIFIABLE");
   assert.equal(result.ulpa.cost_microunits, null);
   const report = runtime.report();
