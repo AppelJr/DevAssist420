@@ -276,6 +276,15 @@ test("closed pipeline registry blocks execution until a configured slot is owner
   }), (error) => error.code === "PIPELINE_NOT_CONFIGURED" && error.statusCode === 403);
   assert.equal(closedRuntime.parallelStatus().configured_pipeline_slots, 0);
 
+  const missingPipelineRuntime = runtimeAt(temporaryDirectory(), TEST_PIPELINE_REGISTRY);
+  const missingPipelineContext = missingPipelineRuntime.beginTurn({ headers: {}, path: "/api/v1/chat", method: "POST" });
+  missingPipelineRuntime.recordAuthorization(missingPipelineContext, authorization({ pipeline_id: null }), { decision: "ALLOW" });
+  assert.throws(() => missingPipelineRuntime.acquireParallelLane(missingPipelineContext, {
+    invocationRef: crypto.randomUUID(),
+    provider: "local-inference-adapter",
+    model: "local-test-model",
+  }), (error) => error.code === "PIPELINE_ID_REQUIRED" && error.statusCode === 403);
+
   const runtime = runtimeAt(temporaryDirectory(), TEST_PIPELINE_REGISTRY);
   const context = runtime.beginTurn({ headers: {}, path: "/api/v1/chat", method: "POST" });
   runtime.recordAuthorization(context, authorization(), { decision: "ALLOW" });
