@@ -313,7 +313,7 @@ app.get("/api/audit/scar", (req, res) => {
   catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
 })
 app.get("/api/audit/ulpa", (req, res) => {
-  try { res.json({ entries: auditRuntime.ulpaEntries(), verification: require("./audit-runtime").verifyChain(auditRuntime.ulpaPath, "blake3-256", ["sha256", "blake3-256"]), reporting_currency: "USD" }) }
+  try { res.json({ entries: auditRuntime.ulpaEntries(), verification: require("./audit-runtime").verifyUlpaChain(auditRuntime.ulpaPath), reporting_currency: "USD" }) }
   catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
 })
 
