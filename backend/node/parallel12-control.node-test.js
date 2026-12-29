@@ -21,6 +21,7 @@ const {
   MAX_ACTIVE_LANES,
   ParallelLaneSemaphore,
 } = require("./parallel12-control");
+const { LocalCircuit, createShortcutRoute } = require("./local-control-plane");
 
 const tempRoots = [];
 function temporaryDirectory() {
@@ -304,4 +305,58 @@ test("closed pipeline registry blocks execution until a configured slot is owner
   assert.equal(status.configured_pipeline_slots, 1);
   assert.equal(status.max_active_lanes, 12);
   assert.equal(status.active_lanes, 0);
+});
+
+
+test("shortcut pipeline denial is 403, performs no network access, and does not trip the circuit", async () => {
+  const circuit = new LocalCircuit({ failureThreshold: 1, cooldownMs: 10_000 });
+  const route = createShortcutRoute({
+    executeInference: async () => {
+      const error = new Error("pipeline is not configured");
+      error.code = "PIPELINE_NOT_CONFIGURED";
+      error.statusCode = 403;
+      error.executionPerformed = false;
+      throw error;
+    },
+    stateStore: {
+      selectedModel: { id: "local-test-model" },
+      state: { maxTokens: 256 },
+      recordUsage() { throw new Error("usage must not be recorded for a denied task"); },
+    },
+    logger: { warn() {} },
+    circuit,
+  });
+  const req = {
+    body: { text: "do not execute", pipeline_id: "pipeline-001" },
+    parallelAuthorization: {
+      signature_verified: true,
+      decision: "ALLOW",
+      authorization_id: "auth-shortcut",
+      task_id: "task-shortcut",
+      task_digest: "d".repeat(128),
+      identity_id: "owner-0001",
+      capability: "cap-inference-0001",
+      scopes: ["ai.inference"],
+      hash_algorithm: "BLAKE3-512",
+      signature_algorithm: "ML-DSA-87",
+      expires_at_utc: new Date(Date.now() + 60_000).toISOString(),
+    },
+    parallelCapability: "ai.inference",
+    auditContext: {
+      session_ref: crypto.randomUUID(),
+      turn_ref: crypto.randomUUID(),
+      turn_sequence: 1,
+    },
+  };
+  const res = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  await route(req, res);
+  assert.equal(res.statusCode, 403);
+  assert.equal(res.body.code, "PIPELINE_NOT_CONFIGURED");
+  assert.equal(res.body.execution_performed, false);
+  assert.equal(res.body.network_accessed, false);
+  assert.equal(circuit.state, "closed");
 });
