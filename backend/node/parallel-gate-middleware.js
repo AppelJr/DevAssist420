@@ -40,11 +40,24 @@ function validTaskDigest(value) {
   return true;
 }
 
-function deny(res, status, code) {
+function deny(req, res, status, code, recordDenial) {
+  if (typeof recordDenial === "function") {
+    try {
+      recordDenial(req, { status, code });
+    } catch {
+      return res.status(503).json({
+        error: "Authorization denial evidence unavailable",
+        code: "SCAR_DENIAL_EVIDENCE_FAILED",
+        execution_performed: false,
+        network_accessed: false,
+      });
+    }
+  }
   return res.status(status).json({
     error: "Parallel execution denied",
     code,
     execution_performed: false,
+    network_accessed: false,
   });
 }
 
@@ -59,7 +72,7 @@ function sameStringSet(left, right) {
  * Verify the GateOne v2 receipt through the configured GateOne verifier.
  * This middleware never mints authority and never trusts caller-supplied claims.
  */
-function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() } = {}) {
+function createParallelGateMiddleware({ verifyReceipt, recordDenial, clock = () => Date.now() } = {}) {
   if (typeof verifyReceipt !== "function") {
     throw new TypeError("a cryptographic GateOne receipt verifier is required");
   }
@@ -105,10 +118,10 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
         !taskEnvelope.constraints ||
         !Array.isArray(taskEnvelope.constraints.scope) ||
         !taskEnvelope.constraints.scope.includes(scope)) {
-      return deny(res, 400, "TASK_ENVELOPE_BINDING_REQUIRED");
+      return deny(req, res, 400, "TASK_ENVELOPE_BINDING_REQUIRED", recordDenial);
     }
     if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) {
-      return deny(res, 403, "GATE_AUTHORIZATION_REQUIRED");
+      return deny(req, res, 403, "GATE_AUTHORIZATION_REQUIRED", recordDenial);
     }
 
     let claims;
@@ -128,7 +141,7 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
         "GATEONE_TRUST_STORE_UNAVAILABLE",
         "GATEONE_VERIFIER_UNAVAILABLE",
       ]);
-      return deny(res, unavailable.has(code) ? 503 : 403, code);
+      return deny(req, res, unavailable.has(code) ? 503 : 403, code, recordDenial);
     }
 
     const expiry = Date.parse(claims?.expires_at_utc);
@@ -149,7 +162,7 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
         !sameStringSet(claims.scopes, taskEnvelope.constraints.scope) ||
         !claims.scopes.includes(scope) ||
         !Number.isFinite(expiry) || expiry <= clock()) {
-      return deny(res, 403, "GATEONE_RECEIPT_BINDING_INVALID");
+      return deny(req, res, 403, "GATEONE_RECEIPT_BINDING_INVALID", recordDenial);
     }
 
     req.parallelTaskId = taskId;
@@ -172,10 +185,15 @@ function createParallelGateMiddleware({ verifyReceipt, clock = () => Date.now() 
 /** Express entry point. Missing verifier configuration fails closed. */
 function requireParallelGateAuthorization(req, res, next) {
   const verifier = req.app && req.app.locals && req.app.locals.verifyGateOneReceipt;
+  const recordDenial = (request, denial) => {
+    const recorder = request.app?.locals?.recordGateOneDenial;
+    if (typeof recorder !== "function") throw new Error("SCAR denial recorder is not configured");
+    return recorder(request, denial);
+  };
   if (typeof verifier !== "function") {
-    return deny(res, 503, "GATEONE_VERIFIER_NOT_CONFIGURED");
+    return deny(req, res, 503, "GATEONE_VERIFIER_NOT_CONFIGURED", recordDenial);
   }
-  return createParallelGateMiddleware({ verifyReceipt: verifier })(req, res, next);
+  return createParallelGateMiddleware({ verifyReceipt: verifier, recordDenial })(req, res, next);
 }
 
 module.exports = {
