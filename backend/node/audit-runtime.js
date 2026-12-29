@@ -83,7 +83,7 @@ function verifyChain(filePath, algorithm = "blake3-512") {
   let entries = 0;
   const errors = [];
   const raw = fs.readFileSync(filePath, "utf8");
-  const lines = raw.split("\\n");
+  const lines = raw.split("\n");
   if (lines.length && lines[lines.length - 1] !== "") {
     errors.push("incomplete trailing record");
     return { valid: false, entries, head_hash: previous, errors };
@@ -177,7 +177,7 @@ function appendChain(filePath, payload, algorithm = "blake3-512", prepare = null
     const body = { sequence: state.entries + 1, ...prepared, prev_hash: state.head_hash }
     assertNoContent(body)
     const entry = { ...body, entry_hash: digest(body, eventAlgorithm) }
-    const line = Buffer.from(stableJson(entry) + "\\n", "utf8")
+    const line = Buffer.from(stableJson(entry) + "\n", "utf8")
     const noFollow = fs.constants.O_NOFOLLOW || 0
     const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600)
     try {
@@ -230,7 +230,7 @@ function verifyUlpaChain(filePath) {
     [ULPA_LEGACY_BLAKE3_PROFILE]: 1,
     [ULPA_BLAKE3_PROFILE]: 2,
   };
-  const lines = fs.readFileSync(filePath, "utf8").split("\\n");
+  const lines = fs.readFileSync(filePath, "utf8").split("\n");
   if (lines.length && lines[lines.length - 1] !== "") {
     errors.push("incomplete trailing record");
     return { valid: false, entries, head_hash: ULPA_GENESIS, errors };
@@ -294,7 +294,7 @@ function appendUlpaChain(filePath, payload) {
     };
     assertNoContent(body);
     const entry = { ...body, entry_hash: ulpaDigest(body, ULPA_BLAKE3_PROFILE) };
-    const line = Buffer.from(stableJson(entry) + "\\n", "utf8");
+    const line = Buffer.from(stableJson(entry) + "\n", "utf8");
     const noFollow = fs.constants.O_NOFOLLOW || 0;
     const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600);
     try {
@@ -312,7 +312,7 @@ function readUlpaEntries(filePath) {
   if (!fs.existsSync(filePath)) return [];
   const state = verifyUlpaChain(filePath);
   if (!state.valid) throw new Error("ULPA chain verification failed: " + state.errors.join("; "));
-  return fs.readFileSync(filePath, "utf8").split("\\n").filter(Boolean).map((line) => JSON.parse(line));
+  return fs.readFileSync(filePath, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
 }
 
 function usdString(microunits) {
