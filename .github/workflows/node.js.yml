@@ -85,8 +85,8 @@ jobs:
       - name: Run actual PQC conformance and Python test suite in the built runtime
         run: |
           set -Eeuo pipefail
-          docker compose -f backend/docker-compose.yml exec -T devassist420-backend /opt/devassist-venv/bin/python /app/backend/python/pqc_conformance.py
-          docker compose -f backend/docker-compose.yml exec -T devassist420-backend env PYTHONPATH=/app/backend/python /opt/devassist-venv/bin/python -m unittest discover -s /app/backend/python/tests -v
+          docker compose -f backend/docker-compose.yml exec -T devassist420-backend /opt/devassist420-venv/bin/python /app/backend/python/pqc_conformance.py
+          docker compose -f backend/docker-compose.yml exec -T devassist420-backend env PYTHONPATH=/app/backend/python /opt/devassist420-venv/bin/python -m unittest discover -s /app/backend/python/tests -v
 
       - name: Verify audited invalid-turn lifecycle and separate ledgers
         run: |
