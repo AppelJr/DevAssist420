@@ -7,7 +7,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const backendRoot = path.resolve(__dirname, "..");
-const repositoryRoot = path.resolve(backendRoot, "..");
+const repositoryRoot = path.basename(backendRoot) === "backend" ? path.resolve(backendRoot, "..") : backendRoot;
 const failures = [];
 const checked = [];
 

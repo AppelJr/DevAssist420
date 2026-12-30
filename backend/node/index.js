@@ -39,55 +39,80 @@ app.use((req, res, next) => {
 async function auditedInfer(auditContext, options) {
   const provider = "local-inference-adapter"
   const model = options.modelId || stateStore.selectedModel.id
-  if (typeof infer.preflight === "function") infer.preflight()
   const invocationRef = crypto.randomUUID()
-  try {
-    auditRuntime.beginInvocation(auditContext, { invocationRef, provider, model })
-    if (auditContext) auditContext.invocation_start_status = "RECORDED"
-  } catch (auditError) {
-    if (auditContext) auditContext.invocation_start_status = "WRITE_FAILED"
-    const error = new Error("SCAR invocation-start append failed")
-    error.code = "SCAR_WRITE_FAILED"
-    error.statusCode = 503
-    error.executionPerformed = false
-    throw error
-  }
-
+  const laneLease = auditRuntime.acquireParallelLane(auditContext, { invocationRef, provider, model })
   let output
-  let providerFailure = null
-  try {
-    output = await infer(options)
-  } catch (error) {
-    providerFailure = error
-  }
+  let failure = null
+  let executionPerformed = false
 
   try {
-    const recorded = auditRuntime.recordInvocation({
-      context: auditContext,
-      invocationRef,
-      provider,
-      model,
-      status: providerFailure ? "FAIL" : "PASS",
-    })
-    if (auditContext) {
-      auditContext.ulpa_status = "RECORDED_UNVERIFIABLE"
-      auditContext.invocation_ref = recorded.ulpa.invocation_ref
+    try {
+      if (typeof infer.preflight === "function") infer.preflight()
+      auditRuntime.beginInvocation(auditContext, { invocationRef, provider, model })
+      if (auditContext) auditContext.invocation_start_status = "RECORDED"
+    } catch (auditError) {
+      if (auditContext) auditContext.invocation_start_status = "WRITE_FAILED"
+      const error = new Error("SCAR invocation-start append failed")
+      error.code = "SCAR_WRITE_FAILED"
+      error.statusCode = 503
+      error.executionPerformed = false
+      throw error
     }
-  } catch (auditError) {
-    if (auditContext) auditContext.ulpa_status = "WRITE_FAILED"
-    const error = new Error("ULPA/SCAR invocation evidence append failed")
-    error.code = "ULPA_WRITE_FAILED"
-    error.statusCode = 503
-    error.executionPerformed = true
-    throw error
+
+    let providerFailure = null
+    try {
+      output = await infer(options)
+      executionPerformed = true
+    } catch (error) {
+      providerFailure = error
+      executionPerformed = true
+    }
+
+    try {
+      const recorded = auditRuntime.recordInvocation({
+        context: auditContext,
+        invocationRef,
+        provider,
+        model,
+        status: providerFailure ? "FAIL" : "PASS",
+      })
+      if (auditContext) {
+        auditContext.ulpa_status = "RECORDED_UNVERIFIABLE"
+        auditContext.invocation_ref = recorded.ulpa.invocation_ref
+      }
+    } catch (auditError) {
+      if (auditContext) auditContext.ulpa_status = "WRITE_FAILED"
+      const error = new Error("ULPA/SCAR invocation evidence append failed")
+      error.code = "ULPA_WRITE_FAILED"
+      error.statusCode = 503
+      error.executionPerformed = executionPerformed
+      throw error
+    }
+
+    if (providerFailure) {
+      providerFailure.executionPerformed = true
+      throw providerFailure
+    }
+  } catch (error) {
+    failure = error
   }
 
-  if (providerFailure) {
-    providerFailure.executionPerformed = true
-    throw providerFailure
+  let releaseFailure = null
+  try {
+    laneLease.release()
+  } catch (error) {
+    releaseFailure = error
   }
+  if (releaseFailure) {
+    releaseFailure.code = releaseFailure.code || "PARALLEL_LANE_RELEASE_EVIDENCE_FAILED"
+    releaseFailure.statusCode = 503
+    releaseFailure.executionPerformed = executionPerformed
+    throw releaseFailure
+  }
+  if (failure) throw failure
   return output
 }
+
 const rateLimitWindowMs = 15 * 60 * 1000
 const rateLimitMax = Number(process.env.DEVASSIST_RATE_LIMIT_MAX || 100)
 
@@ -101,13 +126,21 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }))
 // GateOne remains the sole authorization issuer. DevAssist consumes its
 // short-lived ML-DSA-87 receipt through GateOne's existing local verifier CLI.
 app.locals.verifyGateOneReceipt = createGateOneReceiptVerifier()
+app.locals.recordGateOneDenial = (req, denial) => auditRuntime.recordDenial(req.auditContext, {
+  ...denial,
+  request_path: req.path,
+  claimed_identity_id: req.body?.task_envelope?.actor || null,
+  task_id: req.body?.task_id || null,
+  task_digest: req.body?.task_digest || null,
+  capability_id: req.body?.capability_id || null,
+  pipeline_id: req.body?.task_payload?.input?.pipeline_id || null,
+})
 const protectedExecutionPaths = ["/api/v1/chat", "/api/chat", "/api/v1/shortcut/route"]
 const protectedPostPaths = [
   "/api/v1/models/active", "/api/models/active",
   "/api/v1/runtime/mode", "/api/runtime/mode",
   "/api/v1/runtime/max-tokens", "/api/runtime/max-tokens",
   "/api/v1/memory", "/api/memory",
-  "/api/v1/memory/query", "/api/memory/query",
 ]
 const protectedDeletePaths = ["/api/v1/memory/:id", "/api/memory/:id"]
 
@@ -129,6 +162,7 @@ function recordGateOneReceiptEvidence(req, res, next) {
     const entry = auditRuntime.recordAuthorization(req.auditContext, {
       ...claims,
       capability_id: req.parallelCapabilityId,
+      pipeline_id: req.parallelTaskPayload?.input?.pipeline_id || null,
       capability: req.parallelCapability,
       requested_action: req.parallelCapability,
     }, { decision: "NOT_EVALUATED" })
@@ -141,9 +175,9 @@ function recordGateOneReceiptEvidence(req, res, next) {
     console.error("SCAR GateOne receipt evidence append failed", {
       code: error.code || "SCAR_AUTHORIZATION_EVIDENCE_FAILED",
     })
-    return res.status(503).json({
+    return res.status(error.statusCode || 503).json({
       error: "Authorization evidence could not be recorded",
-      code: "SCAR_AUTHORIZATION_EVIDENCE_FAILED",
+      code: error.code || "SCAR_AUTHORIZATION_EVIDENCE_FAILED",
       execution_performed: false,
       network_accessed: false,
     })
@@ -210,6 +244,13 @@ async function handleChat(req, res) {
   const boundedMaxTokens = Number(requestedMaxTokens ?? stateStore.state.maxTokens)
 
   try {
+    if (effectiveRuntimeMode !== "offline") {
+      const error = new Error("Requested runtime mode has no registered provider execution path");
+      error.code = "RUNTIME_MODE_NOT_BOUND";
+      error.statusCode = 503;
+      error.executionPerformed = false;
+      throw error;
+    }
     const responseText = await auditedInfer(req.auditContext, {
       messages: normalizedMessages,
       maxTokens: boundedMaxTokens,
@@ -229,20 +270,14 @@ async function handleChat(req, res) {
       network_accessed: true,
       external_network_accessed: false,
       network_scope: "loopback",
-      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
+      authorization: authorizationView(req.parallelAuthorization),
+      audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, authorization_event_hash: req.auditContext.authorization_event_hash || null, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
     })
   } catch (error) {
-    const unavailable = error.statusCode === 503
+    const responseStatus = [400, 401, 403, 429, 503].includes(error.statusCode) ? error.statusCode : 502
     logger.warn("Chat inference unavailable", { code: error.code || "INFERENCE_ERROR" })
-    const networkAccessed = ![
-      "INFERENCE_PROVIDER_NOT_CONFIGURED",
-      "INVALID_PROVIDER_URL",
-      "NON_LOCAL_PROVIDER_BLOCKED",
-      "INVALID_PROVIDER_TIMEOUT",
-      "FETCH_UNAVAILABLE",
-      "SCAR_WRITE_FAILED",
-    ].includes(error.code)
-    res.status(unavailable ? 503 : 502).json({
+    const networkAccessed = error.executionPerformed === true
+    res.status(responseStatus).json({
       error: "Inference unavailable",
       code: error.code || "INFERENCE_ERROR",
       retryable: true,
@@ -250,8 +285,7 @@ async function handleChat(req, res) {
       external_network_accessed: false,
       network_scope: networkAccessed ? "loopback" : "none",
       execution_performed: error.executionPerformed === true,
-      evidence_recorded: req.auditContext.ulpa_status === "RECORDED_UNVERIFIABLE",
-      authorization: req.parallelAuthorization ? { decision: "GATEONE_AUTHORIZED" } : { decision: "NOT_AUTHORIZED" },
+      authorization: req.parallelAuthorization ? authorizationView(req.parallelAuthorization) : null,
       audit: { session_ref: req.auditContext.session_ref, turn_ref: req.auditContext.turn_ref, turn_sequence: req.auditContext.turn_sequence, authorization_event_hash: req.auditContext.authorization_event_hash || null, ulpa_status: req.auditContext.ulpa_status || "NO_PROVIDER_INVOCATION", invocation_ref: req.auditContext.invocation_ref || null, invocation_start_status: req.auditContext.invocation_start_status || "NOT_APPLICABLE" },
     })
   }
@@ -278,8 +312,43 @@ app.get("/api/audit/scar", (req, res) => {
   catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
 })
 app.get("/api/audit/ulpa", (req, res) => {
-  try { res.json({ entries: auditRuntime.ulpaEntries(), verification: require("./audit-runtime").verifyChain(auditRuntime.ulpaPath, "sha256"), reporting_currency: "USD" }) }
+  try { res.json({ entries: auditRuntime.ulpaEntries(), verification: require("./audit-runtime").verifyUlpaChain(auditRuntime.ulpaPath), reporting_currency: "USD" }) }
   catch (error) { res.status(503).json({ status: "UNVERIFIABLE", error: error.message }) }
+})
+
+function clearSessionCookie(res, req) {
+  const secure = Boolean(req.secure || req.headers?.["x-forwarded-proto"] === "https")
+  res.setHeader("Set-Cookie", `sovereignty_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure ? "; Secure" : ""}`)
+}
+
+app.post("/api/v1/session/signout", (req, res) => {
+  try {
+    const result = auditRuntime.signOut(req.auditContext)
+    clearSessionCookie(res, req)
+    if (!result.signed_out) {
+      return res.status(401).json({
+        status: "NOT_SIGNED_IN",
+        code: "SESSION_NOT_ACTIVE",
+        session_ref: result.session_ref,
+      })
+    }
+    return res.json({ status: "SIGNED_OUT", session_ref: result.session_ref, identity_id: result.identity_id })
+  } catch (error) {
+    clearSessionCookie(res, req)
+    return res.status(error.statusCode || 503).json({
+      status: "SIGN_OUT_UNVERIFIABLE",
+      code: error.code || "SESSION_SIGN_OUT_FAILED",
+    })
+  }
+})
+
+app.get("/api/v1/pipelines", (req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store")
+    return res.json(auditRuntime.parallelStatus())
+  } catch (error) {
+    return res.status(503).json({ status: "UNVERIFIABLE", code: error.code || "PARALLEL_STATUS_UNAVAILABLE" })
+  }
 })
 app.use((error, req, res, _next) => { logger.error("Unhandled error", { error: error.message, stack: error.stack }); res.status(500).json({ error: "Internal server error" }) })
 app.use("*", (req, res) => res.status(404).json({ error: "Not found" }))
