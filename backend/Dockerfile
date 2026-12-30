@@ -41,7 +41,7 @@ ENV PORT=9897
 ENV DEVASSIST_PYTHON=/opt/devassist-venv/bin/python
 ENV OQS_INSTALL_PATH=/opt/oqs
 ENV LD_LIBRARY_PATH=/opt/oqs/lib
-ENV DEVASSIST_PQC_KEY_DIR=/var/lib/devassist420/keys
+ENV DEVASSIST420_PQC_KEY_DIR=/var/lib/devassist420/keys
 ENV DEVASSIST_STATE_PATH=/var/lib/devassist420/state.json
 
 WORKDIR /app/backend
