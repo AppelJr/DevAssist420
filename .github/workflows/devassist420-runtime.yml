@@ -16,7 +16,7 @@ jobs:
       - name: Build backend container image
         run: docker build --file backend/Dockerfile --tag devassist420-backend:ci backend
 
-    steps:
+  
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
