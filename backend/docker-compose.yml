@@ -11,7 +11,7 @@ services:
       DEVASSIST_PYTHON: /opt/devassist-venv/bin/python
       OQS_INSTALL_PATH: /opt/oqs
       LD_LIBRARY_PATH: /opt/oqs/lib
-      DEVASSIST_PQC_KEY_DIR: /var/lib/devassist420/keys
+      DEVASSIST420_PQC_KEY_DIR: /var/lib/devassist420/keys
       DEVASSIST_STATE_PATH: /var/lib/devassist420/state.json
       DEVASSIST_EVIDENCE_PATH: /var/lib/devassist420/evidence.jsonl
       PORT: ${DEVASSIST420_PORT:-9897}
