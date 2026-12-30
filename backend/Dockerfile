@@ -44,6 +44,7 @@ ENV LD_LIBRARY_PATH=/opt/oqs/lib
 ENV DEVASSIST_PQC_KEY_DIR=/var/lib/devassist420/keys
 ENV DEVASSIST_STATE_PATH=/var/lib/devassist420/state.json
 
+WORKDIR /app/backend
 USER node
 EXPOSE 9897
 CMD ["npm", "start"]

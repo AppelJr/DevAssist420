@@ -159,3 +159,11 @@ For support and questions:
 - Contact: open an issue in this repository
 
 ---
+
+## Parallel-12 integration
+
+The [local integration contract](integration/sovereignty-pipes/README.md) mirrors the canonical [Genesis company-pipes manifest](https://github.com/AppelJr/Genesis/blob/main/integration/sovereignty-pipes/company-pipes.json). This repository participates as one node in a shared twelve-member dependency graph—not as one dedicated execution pipeline per repository or part of a fixed sixty-pipeline model. Only task-required participants are invoked.
+
+**Local role and current status:** DevAssist420 is the coordinator and execution broker. It does not authorize tasks. The local inference adapter remains loopback-only; the OpenAI, Anthropic, and xAI drivers are not yet bound to its inference path. PR #32 is a registry/CI synchronization branch, not proof of remote provider execution.
+
+The registry is a contract, not runtime proof. Production activation remains fail-closed until task-bound authorization, credential isolation, egress policy, runtime tests, and recoverable SCAR evidence are verified.
