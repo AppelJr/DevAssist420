@@ -17,8 +17,8 @@ backend/.env
 backend/.env.*
 
 # Local runtime artifacts
-backend/node/.devassist-evidence.jsonl
-backend/node/.devassist-state.json
+backend/node/.devassist420-evidence.jsonl
+backend/node/.devassist420-state.json
 
 # OS
 .DS_Store
