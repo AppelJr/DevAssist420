@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sovereignty.one/schemas/scar-row.json",
+  "title": "SCAR Row",
+  "type": "object",
+  "required": ["event_id", "event_type", "blake3", "sha3_512", "five_w_one_h", "signers", "timestamp", "prev_hash"],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": { "type": "string", "minLength": 1 },
+    "blake3": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$"
+    },
+    "sha3_512": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{128}$"
+    },
+    "five_w_one_h": {
+      "type": "object",
+      "required": ["who", "what", "when", "where", "why", "how"],
+      "properties": {
+        "who": { "type": "string", "minLength": 1 },
+        "what": { "type": "string", "minLength": 1 },
+        "when": { "type": "string", "format": "date-time" },
+        "where": { "type": "string", "minLength": 1 },
+        "why": { "type": "string", "minLength": 1 },
+        "how": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "signers": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "prev_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$"
+    }
+  },
+  "additionalProperties": false
+}
