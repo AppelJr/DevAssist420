@@ -92,7 +92,7 @@ enum RuntimeMode: String, Codable, CaseIterable {
 }
 
 class APIClient {
-    private static var baseURL: String {
+    static var baseURL: String {
         Configuration.shared.apiBaseURL
     }
 

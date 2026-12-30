@@ -1,7 +1,7 @@
 const { authorizationDecision } = require("./local-control-plane")
 
 test("unknown actor denial is user-visible and audited", () => {
-  const result = authorizationDecision({ requestId: "req-unknown", actorType: "untrusted", capability: "speak_response", riskLevel: "low", confirmation: false, override: false, scopeMatch: true, scarEmitter: (event) => { expect(event.authorization.decision).toBe("ACCESS_DENIED") } })
+  const result = authorizationDecision({ requestId: "req-unknown", actorType: "untrusted", capability: "speak_response", riskLevel: "low", confirmation: false, override: false, scopeMatch: true, evidenceEmitter: (event) => { expect(event.authorization.decision).toBe("ACCESS_DENIED") } })
   expect(result.decision).toBe("ACCESS_DENIED")
   expect(result.reason).toBe("unknown_actor")
   expect(result.ui_state).toBe("AccessDENIED")
@@ -26,7 +26,8 @@ test("owner high-risk action requires confirmation and checkpoint", () => {
   const result = authorizationDecision({ requestId: "req-confirm", actorType: "owner", capability: "execute_local_command", riskLevel: "high", confirmation: false, override: false, scopeMatch: true })
   expect(result.decision).toBe("CONFIRMATION_REQUIRED")
   expect(result.checkpoint_id).toBe("checkpoint-req-confirm")
-  expect(result.scar_id).toMatch(/^scar-/)
+  expect(result.evidence_event_id).toMatch(/^evidence-/)
+  expect(result.evidence_status).toBe("UNSIGNED_LOCAL_JSONL")
 })
 
 test("owner override is one action, expires at transaction end, and cannot mutate policy", () => {

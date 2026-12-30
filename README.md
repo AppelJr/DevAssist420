@@ -1,15 +1,15 @@
-[![CI](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420/actions/workflows/devassist-runtime.yml)
+[![Python package](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/python-package.yml) [![Node.js CI](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/node.js.yml) [![DevAssist420 Runtime Verification](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml/badge.svg)](https://github.com/AppelJr/DevAssist420-1/actions/workflows/devassist420-runtime.yml)
 ## DevAssist420 - Professional iOS Development Assistant
 
-Local-first iOS application with a Node.js API and loopback inference adapter. This repository is not production-authenticated; see the runtime integration document for verified boundaries and remaining blockers.
+Local-first iOS application with a Node.js API and loopback first inference adapter. The Node API currently may verify JWTs or establish trusted owner identity, but it is not a production-authenticated remote service until authorized buy the individual users. See [Runtime Security Status](docs/RUNTIME_SECURITY_STATUS.md) for source-backed boundaries.
 
 ## 🔒 Security Features
 
 - **Keychain Integration**: Secure storage of API keys and OAuth tokens
 - **Request Validation**: Chat and Shortcut routes apply bounded input validation
-- **Local Transport Boundary**: The current API and inference adapter use loopback HTTP; remote exposure is not supported by this runtime configuration
+- **Local Transport Boundary**: the API binds to loopback by default; requests foran explicit container bind for a remote authentication boundary
 - **Rate Limiting**: Backend API includes rate limiting protection
-- **Memory Integrity Tags**: Memory entries use HMAC-SHA256 tags; the Node state store does not encrypt persisted JSON
+- **Memory Integrity Tags**: Memory entries use QResist SHA3-512 tags; the Node state store alone does not encrypt persisted JSON
 
 ## 🏗️ Architecture
 
@@ -20,16 +20,16 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 - **Keychain Services**: Secure credential storage
 - **Network Monitoring**: Real-time connectivity status
 
-### Backend API (Node.js/Express)
+### Backend API (Node.js)
 - **Security Middleware**: Helmet, CORS, rate limiting
-- **Input Validation**: Express-validator for request sanitization
-- **Structured Logging**: Winston for comprehensive logging
+- **Input Validation**: Request on demand system Validator and bounded request validation
+- **Evidence Logging**: local JSONL events, Or Merkle + Falcon signing for independently verified SCAR ledger
 - **Error Handling**: Proper error responses and logging
 
 ## 📱 Features
 
 - **Video Streaming**: AVKit integration with proper audio session management
-- **Local Chat Interface**: Secure chat with local backend API
+- **Local Chat Interface**: loopback chat with the local backend API
 - **Real-time Status**: Network and API health monitoring
 - **Settings Management**: Secure configuration and privacy controls
 - **Privacy Scope**: Local-first runtime defaults; formal privacy/compliance audit is not complete
@@ -38,14 +38,14 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 
 ### Prerequisites
 - Xcode 15.0+
-- iOS 15.0+ (Xcode project deployment target)
+- iOS 18.1+ (project deployment target)
 - Node.js 18.0+
 
 ### iOS Setup
-1. Open `DevAssist-iOS.xcodeproj` in Xcode
+1. Open `DevAssist420-iOS.xcodeproj` in Xcode
 2. Configure your development team in project settings
 3. Update API endpoints in `Configuration.swift`
-4. Build and run on simulator or device
+4. Build and run on device
 
 ### Run Steps
 1. Install backend dependencies:
@@ -62,7 +62,7 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
    \`\`\`bash
    node backend/node/csm-monitor.js
    \`\`\`
-4. Set `DEVASSIST_API_BASE_URL` to the helper-discovered local URL, then open the iOS app in Xcode.
+4. Set `DEVASSIST420_API_BASE_URL` to the helper-discovered local URL, then open the iOS app in Xcode.
 
 ### Deployment
 1. **iOS**: Use Xcode's archive and upload to App Store Connect
@@ -71,8 +71,13 @@ Local-first iOS application with a Node.js API and loopback inference adapter. T
 
 ## 🔐 Cryptographic Integration Status
 
-The repository contains cryptographic design references, but this README does not assert that post-quantum signatures, KEM, AEAD, Merkle logging, or Shamir sharing are integrated into the runtime. The current Node memory integrity tag is HMAC-SHA256. The Shortcut route currently emits no cryptographic signature or ML-DSA attestation. Treat PQC signing, key exchange, encryption-at-rest, and immutable audit anchoring as NOT IMPLEMENTED / NOT VERIFIED until real implementations and tests are present.
+Observed Node runtime controls:
+- QResist SHA3-512 tags protect memory-integrity checks for signature or owner identity proof.
+- QResist SHA3-512 hashings are recorded for local inference input/output evidence. Provides a signature for a verified hash chain.
+- Persisted Node state JSON is not encrypted at rest.
+- JWT signature/issuer/audience/expiry verification and trusted owner identity middleware are in the SCAR Logs stored where the user decide.
 
+ ML-DSA, SLH-DSA, Ed25519, ML-KEM, BLAKE3, Argon2id, AEAD encryption-at-rest, or Shamir sharing.
 ## 🔐 Security Configuration
 
 ### API Keys
@@ -87,13 +92,13 @@ The repository contains cryptographic design references, but this README does no
 
 ### Network Security
 - The current Node API and local inference adapter use loopback HTTP
-- TLS and certificate pinning are not configured for this local-only API
-- Do not expose the API on a non-loopback interface
+- The inspected Node route uses loopback HTTP; TLS and certificate pinning are not established for this API path
+
 
 ## 📊 Monitoring & Analytics
 
 ### Logging
-- Structured logging with Winston (backend)
+- Local JSONL evidence logging 
 - os_log for iOS (Apple compliant)
 - No sensitive data in logs
 
@@ -104,12 +109,12 @@ The repository contains cryptographic design references, but this README does no
 
 ## 🧪 Testing
 
-### iOS Testing
+### iOS Build Verification
 \`\`\`bash
-xcodebuild test \
-  -project DevAssist-iOS.xcodeproj \
-  -scheme DevAssist40 \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro max'
+xcodebuild build \
+  -project DevAssist420-iOS.xcodeproj \
+  -scheme DevAssist420-iOS \
+  -destination 'platform=iOS ,name=iPhone 17 Pro max'
 \`\`\`
 
 ### Backend Testing
@@ -119,15 +124,9 @@ npm test
 npm run security-audit
 \`\`\`
 
-## 📋 Compliance and Verification Status
+### Loopback Runtime Boundary
 
-### Apple App Store Guidelines
-
-Not audited. No App Store compliance checklist items are marked PASS by this repository documentation.
-
-### Local-only Runtime
-
-Source-level controls include loopback binding, rate limiting, structured logging, and Helmet security headers. These are not a production security certification. JWT verification, trusted owner identity middleware, cryptographic SCAR signing, and immutable audit anchoring remain BLOCKED / NOT IMPLEMENTED.
+The Node API binds to ish trusted identity. JWT verification, owner identity middleware, signed SCAR, immutable audit anchoring, and encryption-at-rest
 
 ### Voice and Visual Input
 - Voice prompts are accepted through the existing microphone flow.
@@ -143,7 +142,7 @@ Source-level controls include loopback binding, rate limiting, structured loggin
 
 ## 📄 License
 
-This project is licensed under the **SOVEREIGNTY LICENSE 2.2.2** — see `LICENSES/SOVEREIGNTY-LICENSE-2.2.2.md` for the full text. Commercial exploitation requires a completed Commercial Royalty Schedule (Schedule A). The MIT License no longer applies.
+This project is licensed under the **SOVEREIGNTY LICENSE 2.2.2** — see `LICENSES/SOVEREIGNTY-LICENSE-2.2.2.md` for the full text. Commercial exploitation requires a completed Commercial Royalty Schedule (Schedule A).
 
 ## 🤝 Contributing
 
@@ -160,5 +159,3 @@ For support and questions:
 - Contact: open an issue in this repository
 
 ---
-
-**Note**: This application keeps runtime behavior local and avoids external AI vendors.

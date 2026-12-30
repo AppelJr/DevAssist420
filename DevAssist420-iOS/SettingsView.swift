@@ -1,7 +1,6 @@
 import SwiftUI
 
-struct SettingsView: View {
-    @EnvironmentObject var appState: AppState
+struct APISettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var apiKey = ""
     @State private var showingAPIKeyAlert = false

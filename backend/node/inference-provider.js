@@ -22,7 +22,7 @@ function extractText(payload) {
 }
 
 function createInferenceProvider({
-  endpoint = process.env.DEVASSIST_INFERENCE_URL,
+  endpoint = process.env.DEVASSIST420_INFERENCE_URL,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   fetchImpl = globalThis.fetch,
 } = {}) {

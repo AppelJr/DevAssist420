@@ -7057,7 +7057,7 @@ PANELS.chat=function(){
   var wsOk=(window._wsState==='connected')||(window.BRIDGE&&window.BRIDGE.connected);
   var statusColor=wsOk?'var(--gn)':'var(--am)';
   var statusText=wsOk?'Bridge LIVE ✓':'Bridge offline — direct API mode';
-  return hdr('💬 AI Chat','Claude · GPT-4o · Grok · Copilot — sovereign bridge :9899')+
+  return hdr('💬 AI Chat','Claude · GPT · Grok · DevAssist420 — sovereign bridge :9899')+
   /* Status bar */
   '<div style="background:rgba(0,0,0,.4);border:1px solid var(--wire);border-radius:8px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
   '<span style="width:8px;height:8px;border-radius:50%;background:'+statusColor+';display:inline-block;flex-shrink:0"></span>'+
@@ -7070,11 +7070,11 @@ PANELS.chat=function(){
   '<button class="btn btn-s btn-sm ca" data-ag="claude" onclick="window._chatAg=\'claude\';document.querySelectorAll(\'.ca\').forEach(function(b){b.classList.toggle(\'on\',b.getAttribute(\'data-ag\')===\'claude\')})">🟣 Claude</button>'+
   '<button class="btn btn-s btn-sm ca" data-ag="gpt"    onclick="window._chatAg=\'gpt\';document.querySelectorAll(\'.ca\').forEach(function(b){b.classList.toggle(\'on\',b.getAttribute(\'data-ag\')===\'gpt\')})">🟢 GPT-4o</button>'+
   '<button class="btn btn-s btn-sm ca" data-ag="grok"   onclick="window._chatAg=\'grok\';document.querySelectorAll(\'.ca\').forEach(function(b){b.classList.toggle(\'on\',b.getAttribute(\'data-ag\')===\'grok\')})">⚡ Grok</button>'+
-  '<button class="btn btn-s btn-sm ca" data-ag="arbiter" onclick="window._chatAg=\'arbiter\';document.querySelectorAll(\'.ca\').forEach(function(b){b.classList.toggle(\'on\',b.getAttribute(\'data-ag\')===\'arbiter\')})">⚖️ All</button>'+
+  '<button class="btn btn-s btn-sm ca" data-ag="DevAssist420" onclick="window._chatAg=\'DevAssist420\';document.querySelectorAll(\'.ca\').forEach(function(b){b.classList.toggle(\'on\',b.getAttribute(\'data-ag\')===\'DevAssist420\')})">⚖️ All</button>'+
   '<button class="btn btn-s" style="font-size:9px;margin-left:auto" onclick="window._chatHistory=[];var m=gi(\'chatMsgs\');if(m)m.innerHTML=\'<div class=\\"chat-placeholder\\">History cleared</div>\';toast(\'Chat cleared\',\'\')">🗑 Clear</button>'+
   '</div>'+
   /* Chat messages */
-  '<div class="chat-msgs" id="chatMsgs" style="min-height:220px;max-height:380px"><div class="chat-placeholder">Select an agent above and start talking — works with bridge or direct API key</div></div>'+
+  '<div class="chat-msgs" id="chatMsgs" style="min-height:220px;max-height:380px"><div class="chat">Select an agent above and start talking — works with bridge or direct API key</div></div>'+
   /* Input row */
   '<div style="display:flex;gap:8px;margin-top:8px">'+
   '<input class="sg-in" id="chatIn" placeholder="Message your AI..." style="flex:1" autocomplete="off" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();sendChat();}">'+
@@ -7084,7 +7084,7 @@ PANELS.chat=function(){
   '<details style="margin-top:10px">'+
   '<summary style="font-family:var(--mono);font-size:9px;color:var(--t3);cursor:pointer;padding:6px 0">🔑 Direct API Keys (used when bridge offline)</summary>'+
   '<div style="display:grid;gap:8px;padding:10px 0">'+
-  ['claude:Claude (Anthropic)','gpt:GPT-4o (OpenAI)','grok:Grok (xAI)'].map(function(s){
+  ['claude:Claude (Anthropic)','gpt:GPT (OpenAI)','grok:Grok (xAI)'].map(function(s){
     var parts=s.split(':');var id=parts[0];var label=parts[1];
     var stored=keys[id]?keys[id].slice(0,8)+'...':'';
     return '<div style="display:flex;gap:8px;align-items:center">'+
@@ -7100,7 +7100,7 @@ PANELS.chat=function(){
 PANELS.council=function(){
   var votes=(function(){try{return JSON.parse(localStorage.getItem('sg_council_log')||'[]');}catch(e){return[];}})();
 
-  return hdr('\u2696\ufe0f Council Vote','Claude + GPT-4o + Grok 4.3 \u00b7 Simultaneous \u00b7 Arbiter Synthesis \u00b7 Cryptographic Verdict')+
+  return hdr('\u2696\ufe0f Council Vote','Claude-5.5 + GPT-6.1-Terra + Grok 4.8 \u00b7 Simultaneous \u00b7 DevAssist420 Synthesis \u00b7 Cryptographic Verdict')+
   '<div class="kgrid">'+
     kc(votes.length+'','Sessions','var(--acid)')+
     kc(votes.filter(function(v){return v.consensus;}).length+'','Consensus','#00e676')+
@@ -7110,12 +7110,12 @@ PANELS.council=function(){
 
   /* Agent status */
   '<div class="card" style="border-color:#00ffc811">'+
-    '<div class="card-title">\ud83e\udd16 Judge Status</div>'+
+    '<div class="card-title">\ud83e\udd16 DevAssist420 Judge Status</div>'+
     '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'+
     [
-      {name:'Claude Sonnet',icon:'\ud83e\udde0',color:'#7c4dff',id:'claude'},
-      {name:'GPT-5.4 Mini',       icon:'\ud83d\udcac',color:'#10a37f',id:'gpt'},
-      {name:'Grok 4.3',    icon:'\u26a1',        color:'#b8ff00',id:'grok'},
+      {name:'Claude Sonnet-5.5',icon:'\ud83e\udde0',color:'#7c4dff',id:'claude'},
+      {name:'GPT-6.1-Terra',       icon:'\ud83d\udcac',color:'#10a37f',id:'gpt'},
+      {name:'Grok 4.8',    icon:'\u26a1',        color:'#b8ff00',id:'grok'},
     ].map(function(j){
       return '<div style="padding:12px;border-radius:var(--r);background:var(--bg2);border:1px solid '+j.color+'22;text-align:center">'+
         '<div style="font-size:24px;margin-bottom:5px">'+j.icon+'</div>'+
@@ -7200,16 +7200,16 @@ kc('6/6','Guards Active','var(--acid)')+
 };
 
 PANELS.crypto=function(){
-return hdr('🔐 PQ Crypto Suite','AES-256-GCM · Blake3 · Argon2id · XChaCha20 · Dilithium3 · ML-KEM-768 · Merkle')+
+return hdr('🔐 PQ Crypto Suite','AES-256-GCM · Blake3 · Argon2id · XChaCha20 · ML-DSA-87 · ML-KEM-768 · Merkle')+
 '<div class="kgrid">'+
-['AES-256-GCM','DILITHIUM3','ML-KEM-768','BLAKE3','ARGON2ID','XCHACHA20','MERKLE','ENCLAVE'].map(function(x){return kc('✓',x,'#00e676');}).join('')+
+['AES-256-GCM','ML-DSA-87','ML-KEM-768','BLAKE3','ARGON2ID','XCHACHA20','MERKLE','ENCLAVE'].map(function(x){return kc('✓',x,'#00e676');}).join('')+
 '</div>'+
 '<div class="card"><div class="card-title">🔬 Live Test Suite</div>'+
 '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">'+
 '<button class="btn btn-s btn-sm" id="ct1">BLAKE3</button>'+
 '<button class="btn btn-s btn-sm" id="ct2">AES-GCM</button>'+
 '<button class="btn btn-s btn-sm" id="ct3">Argon2id</button>'+
-'<button class="btn btn-s btn-sm" id="ct4">Dilithium3</button>'+
+'<button class="btn btn-s btn-sm" id="ct4">ML-DSA</button>'+
 '<button class="btn btn-s btn-sm" id="ct5">ML-KEM</button>'+
 '<button class="btn btn-s btn-sm" id="ct6">Merkle</button>'+
 '</div>'+
@@ -7222,7 +7222,7 @@ var keys  = (function(){ try{ return JSON.parse(localStorage.getItem('sg_platfor
 var certs = (function(){ try{ return JSON.parse(localStorage.getItem('sg_certs')||'[]');   }catch(e){ return []; } })();
 
 return hdr('\ud83d\udd11 API Key Manager',
-'Self-Signed \u00b7 Dilithium3 \u00b7 TLC Certs \u00b7 MX Records \u00b7 Customer Issuance \u00b7 Key Rotation \u00b7 Compliant') +
+'Self-Signed \u00b7 ML-DSA-87 \u00b7 TLC Certs \u00b7 MX Records \u00b7 Customer Issuance \u00b7 Key Rotation \u00b7 Compliant') +
 
 '<div class="kgrid">' +
 kc(keys.length+'',  'Active Keys',   'var(--acid)') +
@@ -7241,7 +7241,7 @@ kc('ON',            'Key Rotation',  '#00e676') +
 '<div><label class="fi-label">Expires</label>' +
 '<select class="fi" id="ak-expires"><option value="never">Never</option><option value="1d">24 Hours</option><option value="7d">7 Days</option><option value="30d">30 Days</option><option value="90d">90 Days</option><option value="1y">1 Year</option></select></div>' +
 '<div><label class="fi-label">Signing</label>' +
-'<select class="fi" id="ak-sign"><option value="dilithium3">Dilithium3 (PQ)</option><option value="sha3">SHA3-512</option><option value="ed25519">Ed25519 (ECDSA)</option></select></div>' +
+'<select class="fi" id="ak-sign"><option value="ML-DSA-87">Dilithium5 (PQ)</option><option value="sha3">SHA3-512</option><option value="ed25519">Ed25519 (ECDSA)</option></select></div>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
 '<button class="btn btn-p" id="ak-gen">\u2728 Generate Key</button>' +
@@ -7288,7 +7288,7 @@ return '<tr>' +
 '<div><label class="fi-label">Organisation</label><input class="fi" id="cert-org" placeholder="SuperGrok Sovereign AI Labs"></div>' +
 '<div><label class="fi-label">Valid Days</label><input class="fi" id="cert-days" type="number" value="365" min="1" max="3650"></div>' +
 '<div><label class="fi-label">Key Algorithm</label>' +
-'<select class="fi" id="cert-algo"><option value="P-256">ECDSA P-256</option><option value="P-384">ECDSA P-384</option><option value="RSA-2048">RSA 2048</option><option value="Dilithium3">Dilithium3 (PQ)</option></select></div>' +
+'<select class="fi" id="cert-algo"><option value="P-256">ECDSA P-256</option><option value="P-384">ECDSA P-384</option><option value="RSA-2048">RSA 2048</option><option value="ML-DSA-87">Dilithium5 (PQ)</option></select></div>' +
 '<div><label class="fi-label">SAN IPs (comma sep)</label><input class="fi" id="cert-ips" placeholder="localhost,192.168.1.1"></div>' +
 '<div><label class="fi-label">SAN Domains</label><input class="fi" id="cert-sans" placeholder="localhost,*.local,bridge.internal"></div>' +
 '</div>' +
@@ -7333,7 +7333,7 @@ return '<tr>' +
 '<div class="card-title">\u270f\ufe0f Sign Data \u2014 Court Admissible</div>' +
 '<textarea class="fi" id="sign-in" rows="3" placeholder="Data, statement, or payload to sign cryptographically..." style="resize:vertical;font-family:var(--mono);font-size:10px;margin-bottom:8px;width:100%"></textarea>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">' +
-'<select class="fi" id="sign-algo" style="width:180px"><option value="sha3">SHA3-512 (default)</option><option value="dilithium3">Dilithium3 (PQ)</option><option value="ed25519">Ed25519</option></select>' +
+'<select class="fi" id="sign-algo" style="width:180px"><option value="sha3">SHA3-512 (default)</option><option value="ML-DSA-87">Dilithium5 (PQ)</option><option value="ed25519">Ed25519</option></select>' +
 '<button class="btn btn-p" id="sign-btn">\ud83d\udd12 Sign</button>' +
 '<button class="btn btn-s" id="sign-verify-btn" style="font-size:9px">\u2714 Verify</button>' +
 '</div>' +
@@ -7470,7 +7470,7 @@ crypto.subtle.digest('SHA-256', new TextEncoder().encode(domain + org + algo + D
       '-----BEGIN CERTIFICATE-----\n' +
       'Version: 3 (0x2)\n' +
       'Serial Number: ' + serial + '\n' +
-      'Signature Algorithm: ' + (algo==='Dilithium3'?'id-dilithium3':'ecdsa-with-SHA256') + '\n' +
+      'Signature Algorithm: ' + (algo==='Dilithium5'?'id-dilithium5':'ecdsa-with-SHA256') + '\n' +
       'Issuer: CN=' + domain + ', O=' + org + ', OU=Self-Signed, C=US\n' +
       'Not Before: ' + now.toUTCString() + '\n' +
       'Not After:  ' + exp.toUTCString() + '\n' +
@@ -7638,8 +7638,8 @@ return hdr('\ud83c\udfa4 Voice Stack','On-Device \u00b7 Zero Cloud \u00b7 Picovo
 
 /* ── WAKE WORD — Picovoice Porcupine ────────────── */
 '<div class="card">' +
-'<div class="card-title">\ud83d\udcab Wake Word \u2014 Picovoice Porcupine</div>' +
-'<p style="font-size:12px;color:var(--t1);margin-bottom:10px">Custom wake word "SuperGrok" — fully on-device, no audio leaves the device. Runs on iOS, Android, Web, Raspberry Pi, Mac/Windows. Uses WebAssembly WASM engine in browser.</p>' +
+'<div class="card-title">\ud83d\udcab Wake Word \u2014 Piper</div>' +
+'<p style="font-size:12px;color:var(--t1);margin-bottom:10px">Custom wake word "Hey Ara" — fully on-device, no audio leaves the device. Runs on iOS, Android, Web, Raspberry Pi, Mac/Windows. Uses WebAssembly WASM engine in browser.</p>' +
 '<div class="two" style="margin-bottom:10px">' +
 '<div>' +
 '<label class="fi-label">Access Key (picovoice.console)</label>' +
@@ -7647,7 +7647,7 @@ return hdr('\ud83c\udfa4 Voice Stack','On-Device \u00b7 Zero Cloud \u00b7 Picovo
 '</div>' +
 '<div>' +
 '<label class="fi-label">Wake Word</label>' +
-'<input class="fi" id="vc-wake-word" value="SuperGrok" placeholder="e.g. SuperGrok, Hey Grok">' +
+'<input class="fi" id="vc-wake-word" value="Hey Ara" placeholder="e.g. Ara, Hey Ara">' +
 '</div>' +
 '</div>' +
 '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -26318,7 +26318,7 @@ if(window.speechSynthesis){
     if(_voices.length > 0){ clearInterval(_voiceRetry); return; }
     loadVoices();
   }, 150);  /* 150ms — faster iOS voice detection */
-  setTimeout(function(){ clearInterval(_voiceRetry); }, 8000);
+  setTimeout(function(){ clearInterval(_voiceRetry); }, 9898);
 }
 
 function _updateVoiceUI(){

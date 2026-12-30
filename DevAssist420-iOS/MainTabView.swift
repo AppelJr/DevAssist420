@@ -15,7 +15,7 @@ struct MainTabView: View {
                     Text("Dashboard")
                 }
 
-            SettingsView()
+            RuntimeSettingsView()
                 .tabItem {
                     Image(systemName: "gear")
                     Text("Settings")
@@ -154,7 +154,7 @@ struct DashboardView: View {
     }
 }
 
-struct SettingsView: View {
+struct RuntimeSettingsView: View {
     @State private var report: SecurityReport?
     @State private var memoryEntries: [MemoryEntry] = []
     @State private var selectedMode: RuntimeMode = .offline
@@ -239,6 +239,12 @@ struct SettingsView: View {
                             }
                             .foregroundColor(.red)
                         }
+                    }
+                }
+
+                Section("API Security") {
+                    NavigationLink("API Key and Privacy") {
+                        APISettingsView()
                     }
                 }
 

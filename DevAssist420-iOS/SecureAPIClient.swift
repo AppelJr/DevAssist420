@@ -6,7 +6,7 @@ class SecureAPIClient {
     static let shared = SecureAPIClient()
     
     private let session: URLSession
-    private let logger = Logger(subsystem: "com.devassist.app", category: "API")
+    private let logger = Logger(subsystem: "com.devassist420.app", category: "API")
     private let keychain = KeychainManager.shared
     
     // NEVER hardcode API URLs or keys - use configuration
@@ -24,7 +24,7 @@ class SecureAPIClient {
         
         // Security headers
         configuration.httpAdditionalHeaders = [
-            "User-Agent": "DevAssist-iOS/4.2.0",
+            "User-Agent": "DevAssist420-iOS/4.2.0",
             "Accept": "application/json",
             "Content-Type": "application/json"
         ]
@@ -47,7 +47,7 @@ class SecureAPIClient {
         }
         
         // Create request body with input validation
-        let requestBody = ChatRequest(
+        let requestBody = SecureChatRequest(
             message: SecurityManager.shared.sanitizeInput(message),
             timestamp: Date().timeIntervalSince1970,
             deviceId: await DeviceManager.shared.getSecureDeviceId()
@@ -84,7 +84,7 @@ class SecureAPIClient {
             }
             
             // Parse response
-            let chatResponse = try JSONDecoder().decode(ChatResponse.self, from: data)
+            let chatResponse = try JSONDecoder().decode(SecureChatResponse.self, from: data)
             
             // Validate and sanitize response
             let sanitizedResponse = SecurityManager.shared.sanitizeOutput(chatResponse.message)
@@ -122,13 +122,13 @@ class SecureAPIClient {
 }
 
 // MARK: - API Models
-private struct ChatRequest: Codable {
+private struct SecureChatRequest: Codable {
     let message: String
     let timestamp: TimeInterval
     let deviceId: String
 }
 
-private struct ChatResponse: Codable {
+private struct SecureChatResponse: Codable {
     let message: String
     let timestamp: TimeInterval
 }

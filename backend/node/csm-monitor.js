@@ -64,7 +64,7 @@ async function main() {
   console.log("[CSM] local monitor started")
   const healthTarget =
     process.env.CSM_HEALTH_URL ||
-    process.env.DEVASSIST_API_BASE_URL ||
+    process.env.DEVASSIST420_API_BASE_URL ||
     (process.env.PORT || process.env.BRIDGE_PORT
       ? `http://127.0.0.1:${process.env.PORT || process.env.BRIDGE_PORT}/api/v1/health`
       : "http://127.0.0.1/api/v1/health")

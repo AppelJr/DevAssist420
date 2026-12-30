@@ -9,13 +9,13 @@ class ChatViewModel: ObservableObject {
     @Published var error: ChatError?
     
     private let apiClient = SecureAPIClient.shared
-    private let logger = Logger(subsystem: "com.devassist.app", category: "Chat")
+    private let logger = Logger(subsystem: "com.devassist420.app", category: "Chat")
     private var cancellables = Set<AnyCancellable>()
     
     func initialize() async {
         // Add welcome message
         let welcomeMessage = ChatMessage(
-            text: "Hello! I'm DevAssist 4.2.0. I'm here to help you with your development questions while keeping your data secure and private.",
+            text: "Hello! I'm DevAssist420 4.2.0. I'm here to help you with your development questions while keeping your data secure and private.",
             isUser: false
         )
         messages.append(welcomeMessage)

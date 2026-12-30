@@ -9,11 +9,11 @@ const DEFAULT_MODELS = [
 ]
 
 class LocalStateStore {
-  constructor(filePath = process.env.DEVASSIST_STATE_PATH || path.join(__dirname, ".devassist-state.json")) {
+  constructor(filePath = process.env.DEVASSIST420_STATE_PATH || path.join(__dirname, ".devassist420-state.json")) {
     this.filePath = filePath
-    const configuredSecret = process.env.DEVASSIST_STATE_SECRET
+    const configuredSecret = process.env.DEVASSIST420_STATE_SECRET
     if (process.env.NODE_ENV === "production" && !configuredSecret) {
-      throw new Error("DEVASSIST_STATE_SECRET is required in production")
+      throw new Error("DEVASSIST420_STATE_SECRET is required in production")
     }
     this.secret = configuredSecret || crypto.randomBytes(32).toString("hex")
     this.state = this.load()
