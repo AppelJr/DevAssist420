@@ -1,4 +1,4 @@
-FROM python:3.13-slim-bookworm AS pqc-runtime
+FROM python:3.14-slim-bookworm AS pqc-runtime
 
 RUN apt-get update \
     && apt-get install --no-install-recommends -y git cmake ninja-build build-essential libffi-dev libssl-dev \
@@ -25,11 +25,11 @@ COPY --from=pqc-runtime /opt/devassist-venv /opt/devassist-venv
 COPY --from=pqc-runtime /opt/oqs /opt/oqs
 
 WORKDIR /app
-COPY backend/package*.json ./backend/
-RUN cd backend && npm ci --omit=dev
-COPY backend/ ./backend/
-COPY schemas/ ./schemas/
-COPY tests/ ./tests/
+COPY backend/package*.json ./
+RUN npm ci --omit=dev
+
+COPY backend/ ./
+COPY schemas/lifecycle-event-v1.schema.json ./schemas/lifecycle-event-v1.schema.json
 
 RUN mkdir -p /var/lib/devassist420 \
     && chown -R node:node /var/lib/devassist420
@@ -43,7 +43,6 @@ ENV OQS_INSTALL_PATH=/opt/oqs
 ENV LD_LIBRARY_PATH=/opt/oqs/lib
 ENV DEVASSIST_PQC_KEY_DIR=/var/lib/devassist420/keys
 ENV DEVASSIST_STATE_PATH=/var/lib/devassist420/state.json
-ENV DEVASSIST_EVIDENCE_PATH=/var/lib/devassist420/evidence.jsonl
 
 WORKDIR /app/backend
 USER node

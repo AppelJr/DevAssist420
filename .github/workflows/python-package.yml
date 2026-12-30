@@ -12,7 +12,7 @@ permissions:
 jobs:
   python-backend:
     name: Python 3.14 native syntax and tests
-    runs-on: [self-hosted, linux, ARM64]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout source with native Git
         env:

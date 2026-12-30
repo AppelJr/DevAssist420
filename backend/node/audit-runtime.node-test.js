@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
-const { AuditRuntime, verifyChain } = require("./audit-runtime");
+const { AuditRuntime, verifyChain, verifyUlpaChain } = require("./audit-runtime");
 
 test("every HTTP turn gets durable SCAR start and completion records", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-audit-"));
@@ -85,7 +85,7 @@ test("provider invocation produces one correlated ULPA event and SCAR reference"
   assert.equal(recorded.ulpa.currency, "USD");
   assert.equal(recorded.ulpa.cost_microunits, null);
   assert.equal(runtime.ulpaEntries().length, 1);
-  assert.equal(verifyChain(runtime.ulpaPath, "sha256").valid, true);
+  assert.equal(verifyUlpaChain(runtime.ulpaPath).valid, true);
   assert.equal(runtime.scarEntries().some((entry) => entry.event_type === "ULPA_INVOCATION_RECORDED"), true);
   runtime.completeTurn(context, req, { statusCode: 200 });
   const turn = runtime.report().turn_reports.find((item) => item.turn_ref === context.turn_ref);
