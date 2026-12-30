@@ -1,19 +1,21 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { PQCProvider } = require("./pqc-provider");
 const { LocalStateStore } = require("./state-store");
+const { markVerifiedAuthorization } = require("./parallel-gate-middleware");
+const { RealGateOneTestAuthority } = require("./test-support/real-gateone-authority");
 
-test("LocalStateStore uses BLAKE3-512 and ML-DSA-87; deletion requires GateOne authorization", () => {
+test("LocalStateStore uses BLAKE3-512 and ML-DSA-87; deletion requires a verified GateOne receipt", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-pqc-state-"));
   try {
     const pqcProvider = new PQCProvider();
     const store = new LocalStateStore(path.join(root, "state.json"), {
       pqcProvider,
-      keyDir: path.join(root, "keys"),
+      keyDir: path.join(root, "keys")
     });
     const entry = store.addMemory({ content: "owner-approved memory", author: "owner:device" });
     assert.equal(entry.hash_algorithm, "BLAKE3-512");
@@ -22,22 +24,39 @@ test("LocalStateStore uses BLAKE3-512 and ML-DSA-87; deletion requires GateOne a
     assert.equal(entry.delete_task.capability, "memory.delete");
     assert.throws(
       () => store.deleteMemory(entry.id, { confirmDelete: true }),
-      (error) => error.code === "GATEONE_AUTHORIZATION_REQUIRED",
+      (error) => error.code === "GATEONE_AUTHORIZATION_REQUIRED"
     );
     assert.throws(
       () => store.deleteMemory(entry.id, { confirmDelete: false, authorization: {} }),
-      (error) => error.code === "MEMORY_DELETE_CONFIRMATION_REQUIRED",
+      (error) => error.code === "MEMORY_DELETE_CONFIRMATION_REQUIRED"
     );
-    const authorization = {
-      signature_verified: true, issuer: "gateone", decision: "ALLOW",
-      capability: entry.delete_task.capability,
-      task_id: entry.delete_task.task_id,
-      task_digest: entry.delete_task.task_digest,
-      authorization_id: "gate-auth-test", identity_id: "owner:device",
-      provenance_sequence: 12, scopes: ["memory.delete"],
-      expires_at_utc: "2099-01-01T00:00:00Z",
-    };
-    assert.equal(store.deleteMemory(entry.id, { confirmDelete: true, authorization }), true);
+    const authority = new RealGateOneTestAuthority();
+    const task = entry.delete_task;
+    const issued = authority.issueTask({
+      taskId: task.task_id,
+      identityId: "owner:device",
+      capabilityId: task.capability_id,
+      capability: task.capability,
+      target: task.target,
+      intent: task.intent,
+      scope: task.scope,
+      input: task.task_payload.input,
+    });
+    const authorization = authority.verifyReceipt(issued.gateoneReceipt, {
+      task_envelope: issued.taskEnvelope,
+      task_payload: issued.taskPayload,
+      expected_task_id: task.task_id,
+      expected_task_digest: issued.taskDigest,
+      expected_capability_id: task.capability_id,
+    });
+    assert.ok(authorization, "Genesis envelope and GateOne receipt must pass real ML-DSA-87 verification");
+    markVerifiedAuthorization(authorization);
+    assert.equal(store.deleteMemory(entry.id, {
+      confirmDelete: true,
+      authorization,
+      taskEnvelope: issued.taskEnvelope,
+      taskPayload: issued.taskPayload,
+    }), true);
     assert.equal(store.listMemory().length, 0);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -48,7 +67,7 @@ test("LocalStateStore rejects tampered memory entries", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-pqc-tamper-"));
   try {
     const store = new LocalStateStore(path.join(root, "state.json"), {
-      pqcProvider: new PQCProvider(), keyDir: path.join(root, "keys"),
+      pqcProvider: new PQCProvider(), keyDir: path.join(root, "keys")
     });
     const entry = store.addMemory({ content: "immutable evidence", author: "owner:device" });
     const stored = store.state.memory[0];
@@ -56,7 +75,7 @@ test("LocalStateStore rejects tampered memory entries", () => {
     assert.equal(store.verifyMemoryEntry(stored), false);
     assert.throws(
       () => store.deleteMemory(entry.id, { confirmDelete: true, authorization: {} }),
-      (error) => error.code === "STATE_STORE_INTEGRITY_FAILURE",
+      (error) => error.code === "STATE_STORE_INTEGRITY_FAILURE"
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -70,9 +89,28 @@ test("LocalStateStore does not silently reset corrupt state", () => {
     fs.writeFileSync(statePath, "{broken", { mode: 0o600 });
     assert.throws(
       () => new LocalStateStore(statePath, { pqcProvider: new PQCProvider(), keyDir: path.join(root, "keys") }),
-      (error) => error.code === "STATE_STORE_CORRUPT",
+      (error) => error.code === "STATE_STORE_CORRUPT"
     );
     assert.equal(fs.readFileSync(statePath, "utf8"), "{broken");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("runtime mode cannot claim hybrid or online without a bound provider adapter", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "devassist-runtime-mode-"));
+  try {
+    const store = new LocalStateStore(path.join(root, "state.json"), {
+      pqcProvider: new PQCProvider(),
+      keyDir: path.join(root, "keys")
+    });
+    assert.equal(store.setRuntimeMode("offline"), "offline");
+    for (const mode of ["hybrid", "online"]) {
+      assert.throws(
+        () => store.setRuntimeMode(mode),
+        (error) => error.code === "RUNTIME_MODE_NOT_BOUND" && error.statusCode === 409
+      );
+    }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

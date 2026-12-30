@@ -5,6 +5,7 @@ const path = require("node:path")
 
 const { after, describe, test } = require("node:test")
 const assert = require("node:assert/strict")
+const { RealGateOneTestAuthority } = require("../test-support/real-gateone-authority")
 
 function assertMatch(actual, expected) {
   for (const [key, value] of Object.entries(expected)) assert.deepEqual(actual[key], value)
@@ -20,58 +21,25 @@ process.env.DEVASSIST_STATE_SECRET = "devassist-test-secret"
 delete process.env.DEVASSIST_INFERENCE_URL
 
 const app = require("../index")
-let taskCounter = 0
+const gateOneAuthority = new RealGateOneTestAuthority();
 
 function gateOnePayload(base = {}, options = {}) {
-  taskCounter += 1
-  const taskId = `test-task-${taskCounter}`
-  const taskDigest = taskCounter.toString(16).padStart(128, "0")
-  const capability = options.capability || "provider.inference"
-  const capabilityId = options.capabilityId || `cap-${capability}`
-  const target = options.target || "devassist420://chat"
-  const intent = options.intent || "provider.inference"
-  const scope = options.scope || "provider:inference"
-  const taskEnvelope = {
-    schema_version: "sovereignty.genesis.task-envelope.v3",
-    hash_algorithm: "BLAKE3-512",
-    signature_algorithm: "ML-DSA-87",
-    envelope_id: taskId,
-    digest: taskDigest,
-    actor: "owner-test",
-    intent,
-    target,
-    constraints: { scope: [scope] },
-  }
-  return {
-    ...base,
-    task_id: taskId,
-    task_digest: taskDigest,
-    capability_id: capabilityId,
-    capability,
-    target,
-    intent,
-    scope,
-    task_envelope: taskEnvelope,
-    task_payload: { operation: intent, target, capability_id: capabilityId, capability, scope, input: base },
-    gateone_receipt: { receipt_id: `test-receipt-${taskCounter}` },
-  }
+  return gateOneAuthority.issueTask({
+    input: base,
+    taskId: options.taskId,
+    identityId: options.identityId || "owner-test",
+    capability: options.capability || "ai.inference",
+    capabilityId: options.capabilityId || `cap-${options.capability || "ai.inference"}`,
+    target: options.target || "devassist420://chat",
+    intent: options.intent || "ai.inference",
+    scope: options.scope || "ai.inference",
+    scopes: options.scopes,
+    issuedAt: options.issuedAt,
+    expiresAt: options.expiresAt,
+  }).body;
 }
 
-app.locals.verifyGateOneReceipt = async (_receipt, binding) => ({
-  signature_verified: true,
-  hash_algorithm: "BLAKE3-512",
-  signature_algorithm: "ML-DSA-87",
-  issuer: "gateone",
-  decision: "ALLOW",
-  task_id: binding.expected_task_id,
-  task_digest: binding.expected_task_digest,
-  capability: binding.expected_capability_id,
-  authorization_id: `test-auth-${binding.expected_task_id}`,
-  provenance_sequence: 1,
-  identity_id: binding.task_envelope.actor,
-  scopes: binding.task_envelope.constraints.scope,
-  expires_at_utc: "2099-01-01T00:00:00Z",
-})
+app.locals.verifyGateOneReceipt = gateOneAuthority.verifyReceipt.bind(gateOneAuthority);
 
 function request(method, pathname, payload, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
@@ -127,23 +95,46 @@ describe("backend API", () => {
     })
   })
 
-  test("fails closed when no local inference provider is configured", async () => {
+  test("fails closed when no pipeline slot is configured", async () => {
     const response = await request("POST", "/api/v1/chat", gateOnePayload({
       message: "hello",
+      pipeline_id: "pipeline-001",
       deviceId: "550e8400-e29b-41d4-a716-446655440000",
       timestamp: Date.now(),
     }))
 
-    assert.equal(response.statusCode, 503)
+    assert.equal(response.statusCode, 403)
     assertMatch(response.body, {
       error: "Inference unavailable",
-      code: "INFERENCE_PROVIDER_NOT_CONFIGURED",
-      authorization: { decision: "GATEONE_AUTHORIZED" },
+      code: "PIPELINE_NOT_CONFIGURED",
+      authorization: {
+        decision: "ALLOW",
+        signature_verified: true,
+        hash_algorithm: "BLAKE3-512",
+        signature_algorithm: "ML-DSA-87",
+      },
       network_accessed: false,
     });
   });
 
-  test("keeps chat overrides request-scoped when provider dispatch fails", async () => {
+  test("records an invalid GateOne receipt as a SCAR denial without execution", async () => {
+    const payload = gateOnePayload({ message: "do not execute", pipeline_id: "pipeline-001" })
+    payload.gateone_receipt = {}
+    const response = await request("POST", "/api/v1/chat", payload)
+
+    assert.equal(response.statusCode, 403)
+    assert.equal(response.body.execution_performed, false)
+    assert.equal(response.body.network_accessed, false)
+    const events = fs.readFileSync(scarPath, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
+    const denial = events.find((event) => event.event_type === "GATEONE_AUTHORIZATION_DENIED")
+    assert.ok(denial)
+    assert.equal(denial.result, "DENIED")
+    assert.equal(denial.execution_performed, false)
+    assert.equal(denial.network_accessed, false)
+    assert.equal(denial.claimed_pipeline_id, "pipeline-001")
+  })
+
+  test("keeps chat overrides request-scoped when an unbound runtime mode is rejected", async () => {
     const response = await request("POST", "/api/v1/chat", gateOnePayload({
       messages: [{ role: "user", content: "hello" }],
       max_tokens: 256,
@@ -153,7 +144,7 @@ describe("backend API", () => {
     }))
 
     assert.equal(response.statusCode, 503)
-    assert.equal(response.body.code, "INFERENCE_PROVIDER_NOT_CONFIGURED")
+    assert.equal(response.body.code, "RUNTIME_MODE_NOT_BOUND")
 
     const report = await request("GET", "/api/v1/security/report")
     assert.equal(report.statusCode, 200)
@@ -192,51 +183,35 @@ describe("backend API", () => {
     assert.equal(createResponse.statusCode, 201)
     const { id } = createResponse.body.memory
     const deleteTask = createResponse.body.memory.delete_task
-    const deleteTarget = `devassist420://memory/${id}`
-    const deleteInput = {
-      action: deleteTask.action || "memory.delete",
-      resource_id: deleteTask.resource_id || id,
-      resource_hash: deleteTask.resource_hash || createResponse.body.memory.payload_hash,
-    }
-    const deletePayload = {
-      ...deleteInput,
-      task_id: deleteTask.task_id,
-      task_digest: deleteTask.task_digest,
-      capability_id: deleteTask.capability_id,
+    const deletePayload = gateOneAuthority.issueTask({
+      taskId: deleteTask.task_id,
+      identityId: createResponse.body.memory.author,
+      capabilityId: deleteTask.capability_id,
       capability: deleteTask.capability,
-      target: deleteTarget,
-      intent: "memory.delete",
+      target: deleteTask.target,
+      intent: deleteTask.intent,
       scope: deleteTask.scope,
-      task_envelope: {
-        schema_version: "sovereignty.genesis.task-envelope.v3",
-        hash_algorithm: "BLAKE3-512",
-        signature_algorithm: "ML-DSA-87",
-        envelope_id: deleteTask.task_id,
-        digest: deleteTask.task_digest,
-        actor: "owner-test",
-        intent: "memory.delete",
-        target: deleteTarget,
-        constraints: { scope: [deleteTask.scope] },
-      },
-      task_payload: {
-        operation: "memory.delete",
-        target: deleteTarget,
-        capability_id: deleteTask.capability_id,
-        capability: deleteTask.capability,
-        scope: deleteTask.scope,
-        input: deleteInput,
-      },
-      gateone_receipt: { receipt_id: "test-delete-receipt" },
-    }
+      input: deleteTask.task_payload.input,
+    }).body
 
     const denied = await request("DELETE", `/api/v1/memory/${id}`, deletePayload)
     assert.equal(denied.statusCode, 403)
     assert.match(denied.body.error, /confirmation/i)
 
+    const freshDeletePayload = gateOneAuthority.issueTask({
+      taskId: deleteTask.task_id,
+      identityId: createResponse.body.memory.author,
+      capabilityId: deleteTask.capability_id,
+      capability: deleteTask.capability,
+      target: deleteTask.target,
+      intent: deleteTask.intent,
+      scope: deleteTask.scope,
+      input: deleteTask.task_payload.input,
+    }).body
     const signed = await request(
       "DELETE",
       `/api/v1/memory/${id}`,
-      deletePayload,
+      freshDeletePayload,
       {
         "X-DevAssist-Confirm-Delete": "true",
       },

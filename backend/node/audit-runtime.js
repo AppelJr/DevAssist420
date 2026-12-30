@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("node:crypto");
+const { ParallelLaneSemaphore, PIPELINE_REGISTRY } = require("./parallel12-control");
 const { blake3 } = require("@noble/hashes/blake3.js");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -194,13 +195,140 @@ function readEntries(filePath, algorithm = "blake3-512") {
   return fs.readFileSync(filePath, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
 }
 
+const ULPA_LEGACY_GENESIS = "0".repeat(64);
+const ULPA_LEGACY_SHA256_PROFILE = "ULPA-LEGACY-SHA256-UNVERSIONED-V0";
+const ULPA_LEGACY_BLAKE3_PROFILE = "ULPA-LEGACY-BLAKE3-UNVERSIONED-V0";
+const ULPA_BLAKE3_PROFILE = "ULPA-BLAKE3-256-V1";
+const ULPA_GENESIS = Buffer.from(blake3(Buffer.from("ULPA-LEDGER-GENESIS/2", "utf8"), { dkLen: 32 })).toString("hex");
+
+function ulpaDigest(body, profile) {
+  const input = Buffer.from(stableJson(body), "utf8");
+  if (profile === ULPA_LEGACY_SHA256_PROFILE) return crypto.createHash("sha256").update(input).digest("hex");
+  if (profile === ULPA_LEGACY_BLAKE3_PROFILE || profile === ULPA_BLAKE3_PROFILE) {
+    return Buffer.from(blake3(input, { dkLen: 32 })).toString("hex");
+  }
+  throw new Error("Unsupported ULPA hash profile: " + String(profile));
+}
+
+function ulpaProfileFor(entry) {
+  const hasProfile = Object.prototype.hasOwnProperty.call(entry, "hash_profile");
+  const hasAlgorithm = Object.prototype.hasOwnProperty.call(entry, "hash_algorithm");
+  if (!hasProfile && !hasAlgorithm) return ULPA_LEGACY_SHA256_PROFILE;
+  if (entry.hash_algorithm === "blake3" && !hasProfile) return ULPA_LEGACY_BLAKE3_PROFILE;
+  if (entry.hash_algorithm === "blake3" && entry.hash_profile === ULPA_BLAKE3_PROFILE) return ULPA_BLAKE3_PROFILE;
+  throw new Error("non-BLAKE3 or unknown application-ledger hash profile rejected");
+}
+
+function verifyUlpaChain(filePath) {
+  if (!fs.existsSync(filePath)) return { valid: true, entries: 0, head_hash: ULPA_GENESIS, errors: [] };
+  let previous = null;
+  let entries = 0;
+  let activeProfile = null;
+  const errors = [];
+  const ranks = {
+    [ULPA_LEGACY_SHA256_PROFILE]: 0,
+    [ULPA_LEGACY_BLAKE3_PROFILE]: 1,
+    [ULPA_BLAKE3_PROFILE]: 2,
+  };
+  const lines = fs.readFileSync(filePath, "utf8").split("\n");
+  if (lines.length && lines[lines.length - 1] !== "") {
+    errors.push("incomplete trailing record");
+    return { valid: false, entries, head_hash: ULPA_GENESIS, errors };
+  }
+  for (let index = 0; index < lines.length - 1; index += 1) {
+    let entry;
+    try { entry = JSON.parse(lines[index]); }
+    catch { errors.push(`line ${index + 1}: invalid JSON`); break; }
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      errors.push(`line ${index + 1}: record is not an object`);
+      break;
+    }
+    let profile;
+    try { profile = ulpaProfileFor(entry); }
+    catch (error) { errors.push(`line ${index + 1}: ${error.message}`); break; }
+    if (activeProfile === null) {
+      previous = profile === ULPA_LEGACY_SHA256_PROFILE ? ULPA_LEGACY_GENESIS : ULPA_GENESIS;
+      activeProfile = profile;
+    } else {
+      if (ranks[profile] < ranks[activeProfile]) {
+        errors.push(`line ${index + 1}: hash-profile downgrade rejected`);
+        break;
+      }
+      activeProfile = profile;
+    }
+    const actual = entry.entry_hash;
+    const prior = entry.prev_hash;
+    const body = { ...entry };
+    delete body.entry_hash;
+    if (prior !== previous) {
+      errors.push(`line ${index + 1}: previous hash mismatch`);
+      break;
+    }
+    if (typeof actual !== "string" || actual !== ulpaDigest(body, profile)) {
+      errors.push(`line ${index + 1}: entry hash mismatch`);
+      break;
+    }
+    previous = actual;
+    entries += 1;
+  }
+  if (previous === null) previous = ULPA_GENESIS;
+  return { valid: errors.length === 0, entries, head_hash: previous, errors };
+}
+
+function appendUlpaChain(filePath, payload) {
+  const target = safeFile(filePath);
+  const lockPath = `${target}.lock`;
+  const lockToken = acquireLock(lockPath);
+  try {
+    const state = verifyUlpaChain(target);
+    if (!state.valid) throw new Error("Existing ULPA chain is invalid: " + state.errors.join("; "));
+    if (["hash_algorithm", "hash_profile", "entry_hash", "prev_hash"].some((key) =>
+      Object.prototype.hasOwnProperty.call(payload, key))) {
+      throw new Error("ULPA event payload cannot override ledger integrity fields");
+    }
+    const body = {
+      ...payload,
+      hash_algorithm: "blake3",
+      hash_profile: ULPA_BLAKE3_PROFILE,
+      prev_hash: state.head_hash,
+    };
+    assertNoContent(body);
+    const entry = { ...body, entry_hash: ulpaDigest(body, ULPA_BLAKE3_PROFILE) };
+    const line = Buffer.from(stableJson(entry) + "\n", "utf8");
+    const noFollow = fs.constants.O_NOFOLLOW || 0;
+    const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | noFollow, 0o600);
+    try {
+      const written = fs.writeSync(fd, line);
+      if (written !== line.length) throw new Error("Short ULPA ledger write");
+      fs.fsyncSync(fd);
+    } finally { fs.closeSync(fd); }
+    return entry;
+  } finally {
+    releaseLock(lockPath, lockToken);
+  }
+}
+
+function readUlpaEntries(filePath) {
+  if (!fs.existsSync(filePath)) return [];
+  const state = verifyUlpaChain(filePath);
+  if (!state.valid) throw new Error("ULPA chain verification failed: " + state.errors.join("; "));
+  return fs.readFileSync(filePath, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+}
+
 function usdString(microunits) {
   if (!Number.isSafeInteger(microunits)) return null;
   return `$${(microunits / 1_000_000).toFixed(6)} USD`;
 }
 
+function controlErrorForSession(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  error.statusCode = code === "SESSION_CLOSED" || code === "SESSION_IDENTITY_MISMATCH" ? 403 : 503;
+  return error;
+}
+
 function validSessionRef(value) {
-  return typeof value === "string" && value.length >= 16 && value.length <= 128 && /^[A-Za-z0-9._:-]+$/.test(value)
+  return typeof value === "string" && value.length <= 128 && (value.length >= 24 || /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) && /^[A-Za-z0-9._:-]+$/.test(value)
 }
 
 function cookieValue(header, name) {
@@ -224,9 +352,11 @@ class AuditRuntime {
   constructor({
     scarPath = process.env.DEVASSIST_SCAR_PATH || path.join(os.homedir(), "Admin", "On Device Memory Storage", "audit", "devassist-scar.jsonl"),
     ulpaPath = process.env.DEVASSIST_ULPA_PATH || path.join(os.homedir(), "Admin", "On Device Memory Storage", "audit", "ulpa-invocations.jsonl"),
+    pipelineRegistry = PIPELINE_REGISTRY,
   } = {}) {
     this.scarPath = safeFile(scarPath);
     this.ulpaPath = safeFile(ulpaPath);
+    this.parallelLanes = new ParallelLaneSemaphore({ storageDir: path.join(path.dirname(this.scarPath), "parallel12-lanes"), pipelineRegistry });
   }
 
   beginTurn(req, res = null) {
@@ -257,12 +387,15 @@ class AuditRuntime {
         where: req.path || req.url || "unknown",
         why: "session evidence capture",
         how: req.method || "unknown",
-        authorization: "NOT_ASSERTED_BY_AUDIT_LAYER",
+        authorization: context.authorization_verified
+          ? context.authorization_decision
+          : "NOT_EVALUATED",
+        authorization_event_hash: context.authorization_event_hash || null,
         memory_loaded: "UNVERIFIED",
         network_accessed: false,
         files_changed: [],
         result: "STARTED",
-        identity: { creator_id: "UNVERIFIED" },
+        identity: { creator_id: context.identity_id || "UNVERIFIED" },
         provenance: { source: "DevAssist420 HTTP middleware", process: `pid:${process.pid}` },
         integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
       }, "blake3-512", (payload, entries) => {
@@ -287,7 +420,7 @@ class AuditRuntime {
         turn_ref: context.turn_ref,
         turn_sequence: context.turn_sequence,
         request_id: context.request_id,
-        who: "UNVERIFIED_REQUEST_PRINCIPAL",
+        who: context.identity_id || "UNVERIFIED_REQUEST_PRINCIPAL",
         what: "HTTP_IO_TURN_COMPLETED",
         where: req.path || req.url || "unknown",
         why: "session evidence capture",
@@ -306,8 +439,227 @@ class AuditRuntime {
     }
   }
 
-  recordAuthorization(context, authorization, safety) {
+  _ensureSessionSignedIn(context, authorization) {
+    const sessionRef = context?.session_ref;
+    const identityId = authorization?.identity_id;
+    if (!validSessionRef(sessionRef) || typeof identityId !== "string" || !identityId.trim()) {
+      throw controlErrorForSession("SESSION_BINDING_REQUIRED", "Verified identity and session reference are required");
+    }
+    const lifecycle = readEntries(this.scarPath).filter((event) =>
+      event.session_ref === sessionRef &&
+      (event.event_type === "SESSION_SIGNED_IN" || event.event_type === "SESSION_SIGNED_OUT")
+    );
+    const last = lifecycle[lifecycle.length - 1];
+    if (last?.event_type === "SESSION_SIGNED_OUT") {
+      throw controlErrorForSession("SESSION_CLOSED", "This session has signed out and cannot be reused");
+    }
+    if (last?.event_type === "SESSION_SIGNED_IN") {
+      if (last.identity?.principal_id !== identityId) {
+        throw controlErrorForSession("SESSION_IDENTITY_MISMATCH", "Session identity cannot change after sign-in");
+      }
+      return;
+    }
+    appendChain(this.scarPath, {
+      event_type: "SESSION_SIGNED_IN",
+      observed_at: new Date().toISOString(),
+      session_ref: sessionRef,
+      who: identityId,
+      what: "GATEONE_VERIFIED_SESSION_SIGN_IN",
+      where: "DevAssist420 authorization boundary",
+      why: "first verified task-bound GateOne receipt for this session",
+      how: "ML-DSA-87 receipt verification",
+      identity: { principal_id: identityId },
+      authorization_binding: {
+        authority: "GateOne",
+        authorization_id: authorization.authorization_id || null,
+        task_id: authorization.task_id || null,
+        task_digest: authorization.task_digest || null,
+        pipeline_id: authorization.pipeline_id || null,
+        signature_verified: true,
+      },
+      result: "SIGNED_IN",
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+    });
+  }
+
+  signOut(context) {
+    const sessionRef = context?.session_ref;
+    if (!validSessionRef(sessionRef)) {
+      throw controlErrorForSession("SESSION_REFERENCE_INVALID", "A valid session reference is required for sign-out");
+    }
+    const lifecycle = readEntries(this.scarPath).filter((event) =>
+      event.session_ref === sessionRef &&
+      (event.event_type === "SESSION_SIGNED_IN" || event.event_type === "SESSION_SIGNED_OUT")
+    );
+    const last = lifecycle[lifecycle.length - 1];
+    if (last?.event_type !== "SESSION_SIGNED_IN") {
+      appendChain(this.scarPath, {
+        event_type: "SESSION_SIGN_OUT_DENIED",
+        observed_at: new Date().toISOString(),
+        session_ref: sessionRef,
+        who: "UNVERIFIED",
+        what: "SESSION_SIGN_OUT_ATTEMPT",
+        where: "DevAssist420 session endpoint",
+        why: "no active authenticated session",
+        how: "owner sign-out request",
+        result: "DENIED_NO_ACTIVE_SESSION",
+        integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      });
+      return { signed_out: false, session_ref: sessionRef };
+    }
+    const identityId = last.identity?.principal_id || "UNVERIFIED";
+    const entry = appendChain(this.scarPath, {
+      event_type: "SESSION_SIGNED_OUT",
+      observed_at: new Date().toISOString(),
+      session_ref: sessionRef,
+      who: identityId,
+      what: "AUTHENTICATED_SESSION_SIGN_OUT",
+      where: "DevAssist420 session endpoint",
+      why: "owner requested session closure",
+      how: "explicit sign-out request",
+      identity: { principal_id: identityId },
+      authorization_binding: {
+        authority: "GateOne",
+        authorization_id: last.authorization_binding?.authorization_id || null,
+        prior_task_id: last.authorization_binding?.task_id || null,
+      },
+      result: "SIGNED_OUT",
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+    });
+    return { signed_out: true, session_ref: sessionRef, identity_id: identityId, event_hash: entry.entry_hash };
+  }
+
+  acquireParallelLane(context, { invocationRef, provider, model } = {}) {
+    if (context?.authorization_verified !== true ||
+        !context.authorization_id || !context.task_id || !context.identity_id) {
+      throw controlErrorForSession("PARALLEL_AUTHORIZATION_REQUIRED", "Verified task-bound authorization is required before lane acquisition");
+    }
+    const lease = this.parallelLanes.acquire({
+      sessionRef: context.session_ref,
+      taskId: context.task_id,
+      invocationRef,
+      authorizationId: context.authorization_id,
+      pipelineId: context.pipeline_id,
+    });
+    try {
+      appendChain(this.scarPath, {
+        event_type: "PARALLEL_LANE_ACQUIRED",
+        observed_at: new Date().toISOString(),
+        session_ref: context.session_ref,
+        turn_ref: context.turn_ref,
+        turn_sequence: context.turn_sequence,
+        identity: { principal_id: context.identity_id },
+        authorization_binding: { authorization_id: context.authorization_id, task_id: context.task_id, task_digest: context.task_digest },
+        invocation_ref: invocationRef,
+        pipeline_id: context.pipeline_id,
+        provider,
+        model,
+        lane_slot: lease.slot,
+        max_active_lanes: 12,
+        registered_pipeline_slots: 60,
+        result: "ACQUIRED",
+        integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      });
+    } catch (error) {
+      lease.release();
+      throw error;
+    }
+    let released = false;
+    return {
+      slot: lease.slot,
+      release: () => {
+        if (released) return;
+        let evidenceError = null;
+        try {
+          appendChain(this.scarPath, {
+            event_type: "PARALLEL_LANE_RELEASED",
+            observed_at: new Date().toISOString(),
+            session_ref: context.session_ref,
+            turn_ref: context.turn_ref,
+            turn_sequence: context.turn_sequence,
+            identity: { principal_id: context.identity_id },
+            authorization_binding: { authorization_id: context.authorization_id, task_id: context.task_id },
+            invocation_ref: invocationRef,
+            pipeline_id: context.pipeline_id,
+            provider,
+            model,
+            lane_slot: lease.slot,
+            max_active_lanes: 12,
+            result: "RELEASED",
+            integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+          });
+        } catch (error) {
+          evidenceError = error;
+        }
+        try { lease.release(); } catch (error) { evidenceError = evidenceError || error; }
+        released = true;
+        if (evidenceError) {
+          evidenceError.code = evidenceError.code || "PARALLEL_LANE_RELEASE_EVIDENCE_FAILED";
+          evidenceError.statusCode = 503;
+          throw evidenceError;
+        }
+      },
+    };
+  }
+
+  _sessionLifecycleReport(scarEntries) {
+    const lifecycle = scarEntries.filter((event) =>
+      event.event_type === "SESSION_SIGNED_IN" ||
+      event.event_type === "SESSION_SIGNED_OUT" ||
+      event.event_type === "SESSION_SIGN_OUT_DENIED"
+    );
+    const latest = new Map();
+    for (const event of lifecycle) {
+      if (event.event_type === "SESSION_SIGN_OUT_DENIED") continue;
+      latest.set(event.session_ref, event.event_type);
+    }
+    return {
+      sign_in_count: lifecycle.filter((event) => event.event_type === "SESSION_SIGNED_IN").length,
+      sign_out_count: lifecycle.filter((event) => event.event_type === "SESSION_SIGNED_OUT").length,
+      denied_sign_out_count: lifecycle.filter((event) => event.event_type === "SESSION_SIGN_OUT_DENIED").length,
+      active_session_count: [...latest.values()].filter((eventType) => eventType === "SESSION_SIGNED_IN").length,
+    };
+  }
+
+  recordDenial(context, denial = {}) {
+    if (!context?.scar_start || typeof context.scar_start.entry_hash !== "string") {
+      const error = new Error("SCAR turn evidence is required before recording an authorization denial");
+      error.code = "SCAR_DENIAL_EVIDENCE_UNAVAILABLE";
+      error.statusCode = 503;
+      throw error;
+    }
     return appendChain(this.scarPath, {
+      event_type: "GATEONE_AUTHORIZATION_DENIED",
+      observed_at: new Date().toISOString(),
+      session_ref: context.session_ref,
+      turn_ref: context.turn_ref,
+      turn_sequence: Number.isSafeInteger(context.turn_sequence) ? context.turn_sequence : null,
+      who: "UNVERIFIED_REQUEST_PRINCIPAL",
+      what: "TASK_AUTHORIZATION_DENIED",
+      where: denial.request_path || "unknown",
+      why: denial.code || "UNSPECIFIED_GATEONE_DENIAL",
+      how: "GateOne task-envelope and receipt verification",
+      authority_boundary: "GateOne",
+      claimed_identity_id: denial.claimed_identity_id || null,
+      claimed_task_id: denial.task_id || null,
+      claimed_task_digest: denial.task_digest || null,
+      claimed_capability_id: denial.capability_id || null,
+      claimed_pipeline_id: denial.pipeline_id || null,
+      denial_status_code: Number.isSafeInteger(denial.status) ? denial.status : null,
+      execution_performed: false,
+      network_accessed: false,
+      files_changed: [],
+      result: "DENIED",
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+    });
+  }
+
+  recordAuthorization(context, authorization, safety) {
+    const signatureVerified = authorization?.signature_verified === true;
+    const decision = authorization?.decision || "UNVERIFIED";
+    if (!signatureVerified) throw controlErrorForSession("GATEONE_SIGNATURE_NOT_VERIFIED", "GateOne receipt signature must be verified before session sign-in");
+    this._ensureSessionSignedIn(context, authorization);
+    const entry = appendChain(this.scarPath, {
       event_type: "GATEONE_RECEIPT_VERIFIED",
       observed_at: new Date().toISOString(),
       session_ref: context?.session_ref || "UNRESOLVED",
@@ -316,24 +668,38 @@ class AuditRuntime {
       identity: { principal_id: authorization?.identity_id || "UNVERIFIED" },
       authorization: {
         authority: "GateOne",
-        decision: "RECEIPT_VERIFIED",
+        decision,
+        verification_status: signatureVerified ? "VERIFIED_BY_GATEONE" : "UNVERIFIED",
         authorization_id: authorization?.authorization_id || null,
         task_id: authorization?.task_id || null,
         task_digest: authorization?.task_digest || null,
+        pipeline_id: authorization?.pipeline_id || null,
         capability_id: authorization?.capability_id || authorization?.capability || null,
         scopes: Array.isArray(authorization?.scopes) ? authorization.scopes : [],
         hash_algorithm: authorization?.hash_algorithm || "BLAKE3-512",
         signature_algorithm: authorization?.signature_algorithm || "ML-DSA-87",
-        signature_verified: authorization?.signature_verified === true,
-        evidence_status: authorization?.signature_verified === true ? "VERIFIED_BY_GATEONE" : "UNVERIFIED",
+        signature_verified: signatureVerified
       },
       provenance: { source: "DevAssist420 GateOne receipt middleware", process: `pid:${process.pid}` },
       result: {
         safety_decision: safety?.decision || "NOT_EVALUATED",
-        capability: authorization?.requested_action || authorization?.capability || "UNRESOLVED",
+        capability: authorization?.requested_action || authorization?.capability || "UNRESOLVED"
       },
-      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
+      integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" }
     });
+    if (context) {
+      context.identity_id = authorization?.identity_id || null;
+      context.authorization_decision = decision;
+      context.authorization_verified = signatureVerified;
+      context.authorization_event_hash = entry.entry_hash;
+      context.authorization_id = authorization?.authorization_id || null;
+      context.task_id = authorization?.task_id || null;
+      context.task_digest = authorization?.task_digest || null;
+      context.capability_id = authorization?.capability_id || authorization?.capability || null;
+      context.scopes = Array.isArray(authorization?.scopes) ? [...authorization.scopes] : [];
+      context.pipeline_id = authorization?.pipeline_id || null;
+    }
+    return entry;
   }
   beginInvocation(context, { invocationRef = crypto.randomUUID(), provider, model } = {}) {
     return appendChain(this.scarPath, {
@@ -345,8 +711,12 @@ class AuditRuntime {
       invocation_ref: invocationRef,
       provider: typeof provider === "string" && provider ? provider : "UNRESOLVED",
       model: typeof model === "string" && model ? model : "UNRESOLVED",
-      identity: { creator_id: "UNVERIFIED" },
-      authorization: { status: "NOT_ASSERTED_BY_AUDIT_LAYER" },
+      identity: { creator_id: context?.identity_id || "UNVERIFIED" },
+      authorization: {
+        decision: context?.authorization_decision || "NOT_EVALUATED",
+        verification_status: context?.authorization_verified ? "VERIFIED_BY_GATEONE" : "UNVERIFIED",
+        event_hash: context?.authorization_event_hash || null
+      },
       provenance: { source: "DevAssist420 provider adapter boundary", process: `pid:${process.pid}` },
       result: { invocation_status: "STARTED" },
       integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
@@ -378,7 +748,7 @@ class AuditRuntime {
       evidence_ref: evidenceRef,
       measurement_source: "DevAssist420 provider adapter boundary",
     };
-    const ulpa = appendChain(this.ulpaPath, event, "sha256");
+    const ulpa = appendUlpaChain(this.ulpaPath, event);
     const scar = appendChain(this.scarPath, {
       event_type: "ULPA_INVOCATION_RECORDED",
       observed_at: event.observed_at,
@@ -387,8 +757,12 @@ class AuditRuntime {
       turn_sequence: event.turn_sequence,
       invocation_ref: event.invocation_ref,
       ulpa_entry_hash: ulpa.entry_hash,
-      identity: { creator_id: "UNVERIFIED" },
-      authorization: { status: "NOT_ASSERTED_BY_AUDIT_LAYER" },
+      identity: { creator_id: context?.identity_id || "UNVERIFIED" },
+      authorization: {
+        decision: context?.authorization_decision || "NOT_EVALUATED",
+        verification_status: context?.authorization_verified ? "VERIFIED_BY_GATEONE" : "UNVERIFIED",
+        event_hash: context?.authorization_event_hash || null
+      },
       provenance: { source: "DevAssist420 provider adapter boundary", process: `pid:${process.pid}` },
       result: { invocation_status: event.invocation_status, evidence_status: event.evidence_status, billing_status: event.billing_status },
       integrity: { algorithm: "BLAKE3-512", chain_status: "HASH_CHAINED", signer_status: "NOT_CONFIGURED" },
@@ -398,8 +772,8 @@ class AuditRuntime {
 
   report() {
     const scarState = verifyChain(this.scarPath);
-    const ulpaState = verifyChain(this.ulpaPath, "sha256");
-    const invocations = readEntries(this.ulpaPath, "sha256");
+    const ulpaState = verifyUlpaChain(this.ulpaPath);
+    const invocations = readUlpaEntries(this.ulpaPath);
     const scarEntries = readEntries(this.scarPath);
     const recordedRefs = new Set(invocations.map((event) => event.invocation_ref));
     const pendingRefs = [...new Set(scarEntries.filter((event) => event.event_type === "PROVIDER_INVOCATION_STARTED").map((event) => event.invocation_ref))].filter((ref) => !recordedRefs.has(ref));
@@ -508,12 +882,15 @@ class AuditRuntime {
       scar: scarState,
       ulpa: ulpaState,
       signature_status: "NOT_CONFIGURED",
+      session_lifecycle: this._sessionLifecycleReport(scarEntries),
+      parallel_control: this.parallelLanes.report(),
       note: "Hash-chain integrity is not signer authenticity. Unknown billing is never reported as zero.",
     };
   }
 
   scarEntries() { return readEntries(this.scarPath); }
-  ulpaEntries() { return readEntries(this.ulpaPath, "sha256"); }
+  ulpaEntries() { return readUlpaEntries(this.ulpaPath); }
+  parallelStatus() { return this.parallelLanes.report(); }
 }
 
-module.exports = { AuditRuntime, appendChain, verifyChain, readEntries, usdString, genesisFor };
+module.exports = { AuditRuntime, appendChain, verifyChain, readEntries, appendUlpaChain, verifyUlpaChain, readUlpaEntries, ULPA_GENESIS, usdString, genesisFor, digest };

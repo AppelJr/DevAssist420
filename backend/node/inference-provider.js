@@ -24,13 +24,12 @@ function extractText(payload) {
 function createInferenceProvider({
   endpoint = process.env.DEVASSIST_INFERENCE_URL,
   timeoutMs = DEFAULT_TIMEOUT_MS,
-  fetchImpl = globalThis.fetch,
 } = {}) {
   function preflight() {
     if (!endpoint) {
       throw providerError("INFERENCE_PROVIDER_NOT_CONFIGURED", "Local inference provider is not configured")
     }
-    if (typeof fetchImpl !== "function") {
+    if (typeof globalThis.fetch !== "function") {
       throw providerError("FETCH_UNAVAILABLE", "HTTP transport is unavailable")
     }
     let url
@@ -55,7 +54,7 @@ function createInferenceProvider({
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), timeoutMs)
     try {
-      const response = await fetchImpl(url, {
+      const response = await globalThis.fetch(url, {
         method: "POST",
         redirect: "error",
         signal: controller.signal,

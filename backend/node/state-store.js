@@ -5,11 +5,11 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { PQCProvider } = require("./pqc-provider");
+const { isVerifiedAuthorization } = require("./parallel-gate-middleware");
 
 const DEFAULT_MODELS = [
   { id: "local-text", label: "Local Text Model", type: "llm", supportsVision: false },
   { id: "local-vision", label: "Local Vision Model", type: "vlm", supportsVision: true },
-  { id: "hybrid-local", label: "Hybrid Local Model", type: "llm", supportsVision: true },
 ];
 const HASH_ALGORITHM = "BLAKE3-512";
 const SIGNATURE_ALGORITHM = "ML-DSA-87";
@@ -128,7 +128,13 @@ class LocalStateStore {
   }
 
   setRuntimeMode(runtimeMode) {
-    if (!["offline", "hybrid", "online"].includes(runtimeMode)) throw new Error("Unsupported runtime mode");
+    if (runtimeMode !== "offline") {
+      throw stateError(
+        "Requested runtime mode has no registered provider execution path",
+        "RUNTIME_MODE_NOT_BOUND",
+        409
+      );
+    }
     this.state.runtimeMode = runtimeMode;
     this.persist();
     return this.state.runtimeMode;
@@ -177,17 +183,27 @@ class LocalStateStore {
   }
 
   memoryDeleteTask(entry) {
-    const task = {
+    const target = `devassist420://memory/${entry.id}`;
+    const input = {
       action: "memory.delete",
       resource_id: entry.id,
       resource_hash: entry.payload_hash,
     };
     return {
       task_id: `memory-delete:${entry.id}`,
-      task_digest: this.pqcProvider.hash(Buffer.from(canonicalJson(task), "utf8")),
       capability_id: "memory.delete",
       capability: "memory.delete",
       scope: "memory.delete",
+      target,
+      intent: "memory.delete",
+      task_payload: {
+        operation: "memory.delete",
+        target,
+        capability_id: "memory.delete",
+        capability: "memory.delete",
+        scope: "memory.delete",
+        input,
+      },
     };
   }
 
@@ -229,28 +245,57 @@ class LocalStateStore {
     return this.presentMemoryEntry(entry);
   }
 
-  deleteMemory(id, { confirmDelete, authorization } = {}) {
+  deleteMemory(id, { confirmDelete, authorization, taskEnvelope, taskPayload } = {}) {
     if (confirmDelete !== true) throw stateError("Deletion requires explicit confirmation", "MEMORY_DELETE_CONFIRMATION_REQUIRED", 403);
     const entry = this.state.memory.find((memory) => memory.id === id);
     if (!entry) throw stateError("Memory entry not found", "MEMORY_NOT_FOUND", 404);
     if (!this.verifyMemoryEntry(entry)) throw stateError("Memory entry integrity verification failed", "STATE_STORE_INTEGRITY_FAILURE", 409);
     const task = this.memoryDeleteTask(entry);
-    const validAuthorization = authorization &&
-      authorization.signature_verified === true &&
+    let envelopeDigest = null;
+    let payloadDigest = null;
+    try {
+      const unsignedEnvelope = { ...taskEnvelope };
+      delete unsignedEnvelope.signature_b64;
+      delete unsignedEnvelope.digest;
+      envelopeDigest = this.pqcProvider.hash(Buffer.from(canonicalJson(unsignedEnvelope), "utf8"));
+      payloadDigest = this.pqcProvider.hash(Buffer.from(canonicalJson(taskPayload), "utf8"));
+    } catch {
+      throw stateError("Deletion task envelope is malformed", "GATEONE_AUTHORIZATION_REQUIRED", 403);
+    }
+    const expiry = Date.parse(authorization?.expires_at_utc);
+    const validAuthorization =
+      isVerifiedAuthorization(authorization) &&
       authorization.issuer === "gateone" &&
       authorization.decision === "ALLOW" &&
+      authorization.signature_verified === true &&
+      authorization.hash_algorithm === HASH_ALGORITHM &&
+      authorization.signature_algorithm === SIGNATURE_ALGORITHM &&
       authorization.capability === task.capability_id &&
       authorization.task_id === task.task_id &&
-      authorization.task_digest === task.task_digest &&
+      authorization.task_digest === taskEnvelope?.digest &&
       typeof authorization.authorization_id === "string" &&
       authorization.authorization_id.length > 0 &&
-      typeof authorization.identity_id === "string" &&
-      authorization.identity_id.length > 0 &&
       authorization.identity_id === entry.author &&
       Array.isArray(authorization.scopes) &&
-      authorization.scopes.includes(task.scope);
+      authorization.scopes.includes(task.scope) &&
+      Number.isFinite(expiry) &&
+      expiry > Date.now() &&
+      taskEnvelope?.schema_version === "sovereignty.genesis.task-envelope.v3" &&
+      taskEnvelope.hash_algorithm === HASH_ALGORITHM &&
+      taskEnvelope.signature_algorithm === SIGNATURE_ALGORITHM &&
+      taskEnvelope.envelope_id === task.task_id &&
+      taskEnvelope.digest === envelopeDigest &&
+      taskEnvelope.actor === entry.author &&
+      taskEnvelope.intent === task.intent &&
+      taskEnvelope.target === task.target &&
+      taskEnvelope.constraints?.payload_digest === payloadDigest &&
+      Array.isArray(taskEnvelope.constraints?.scope) &&
+      taskEnvelope.constraints.scope.includes(task.scope) &&
+      typeof taskEnvelope.signature_b64 === "string" &&
+      sameStringSet(taskEnvelope.constraints.scope, authorization.scopes) &&
+      sameJson(taskPayload, task.task_payload);
     if (!validAuthorization) {
-      throw stateError("Deletion requires a task-bound GateOne v2 ML-DSA-87 receipt", "GATEONE_AUTHORIZATION_REQUIRED", 403);
+      throw stateError("Deletion requires a verified, task-bound GateOne v2 ML-DSA-87 receipt", "GATEONE_AUTHORIZATION_REQUIRED", 403);
     }
     this.state.memory = this.state.memory.filter((memory) => memory.id !== id);
     this.persist();
@@ -304,6 +349,17 @@ class LocalStateStore {
       return this.presentMemoryEntry(entry);
     });
   }
+}
+
+function sameJson(left, right) {
+  return canonicalJson(left) === canonicalJson(right);
+}
+
+function sameStringSet(left, right) {
+  if (!Array.isArray(left) || !Array.isArray(right)) return false;
+  const a = [...new Set(left)].sort();
+  const b = [...new Set(right)].sort();
+  return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
 module.exports = { LocalStateStore, canonicalJson, HASH_ALGORITHM, SIGNATURE_ALGORITHM };
