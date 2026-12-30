@@ -48,7 +48,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error http://127.0.0.1:9897/api/health; then
+            if curl --fail --show-error http://127.0.0.1:9897/api/health; then
               exit 0
             fi
             sleep 2
@@ -64,7 +64,7 @@ jobs:
           docker compose -f backend/docker-compose.yml exec -T \
             -e PYTHONPATH=/app/python \
             devassist420-backend \
-            /opt/devassist-venv/bin/python -m unittest discover -s /app/python/tests -v
+            /opt/devassist420-venv/bin/python -m unittest discover -s /app/python/tests -v
 
       - name: Run real liboqs PQC conformance in the built container
         run: |
@@ -72,7 +72,7 @@ jobs:
             -e OQS_INSTALL_PATH=/opt/oqs \
             -e LD_LIBRARY_PATH=/opt/oqs/lib \
             devassist420-backend \
-            /opt/devassist-venv/bin/python /app/python/pqc_conformance.py
+            /opt/devassist420-venv/bin/python /app/python/pqc_conformance.py
 
       - name: Verify real per-turn SCAR and ULPA records
         run: |
@@ -80,12 +80,12 @@ jobs:
           session_ref="runtime-smoke-session-000000000001"
           export SESSION_REF="$session_ref"
 
-          curl --fail --silent --show-error \
+          curl --fail --show-error \
             -H "X-Sovereignty-Session: $session_ref" \
             http://127.0.0.1:9897/api/health >/dev/null
 
           for attempt in $(seq 1 20); do
-            report="$(curl --fail --silent http://127.0.0.1:9897/api/audit/report || true)"
+            report="$(curl --fail http://127.0.0.1:9897/api/audit/report || true)"
             if printf '%s' "$report" | node -e '
               let v;
               try { v = JSON.parse(require("node:fs").readFileSync(0, "utf8")); }
@@ -103,7 +103,7 @@ jobs:
             sleep 0.25
           done
 
-          scar="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/scar)"
+          scar="$(curl --fail --show-error http://127.0.0.1:9897/api/audit/scar)"
           printf '%s' "$scar" | node -e '
             const v = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
             const e = v.entries.filter(x => x.session_ref === process.env.SESSION_REF);
@@ -111,7 +111,7 @@ jobs:
                 !e.some(x => x.event_type === "TURN_COMPLETED")) process.exit(1);
           '
 
-          ulpa="$(curl --fail --silent --show-error http://127.0.0.1:9897/api/audit/ulpa)"
+          ulpa="$(curl --fail --show-error http://127.0.0.1:9897/api/audit/ulpa)"
           printf '%s' "$ulpa" | node -e '
             const v = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
             if (v.reporting_currency !== "USD" || v.verification?.valid !== true ||
