@@ -12,7 +12,7 @@ permissions:
 jobs:
   node-backend:
     name: Node 24 native lint and tests
-    runs-on: [self-hosted, linux, ARM64]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout source with native Git
         env:
