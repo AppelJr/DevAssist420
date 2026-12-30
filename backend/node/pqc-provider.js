@@ -78,7 +78,7 @@ class PQCProvider {
     return this.run("verify_gate_receipt_v2", { receipt, expected, public_key_b64: publicKeyB64 }).claims || null;
   }
 
-  loadOrCreateKeyPair(name, keyDir = process.env.DEVASSIST_PQC_KEY_DIR || path.join(os.homedir(), ".config", "devassist420", "keys")) {
+  loadOrCreateKeyPair(name, keyDir = process.env.DEVASSIST420_PQC_KEY_DIR || path.join(os.homedir(), ".config", "devassist420", "keys")) {
     if (!/^[a-z0-9-]{1,64}$/.test(name)) throw new TypeError("invalid PQC key name");
     fs.mkdirSync(keyDir, { recursive: true, mode: 0o700 });
     if (fs.lstatSync(keyDir).isSymbolicLink()) throw new Error("PQC key directory must not be a symlink");
