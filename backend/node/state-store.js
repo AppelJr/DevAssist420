@@ -71,7 +71,9 @@ class LocalStateStore {
     if (confirmDelete !== true) { const error = new Error("Deletion requires explicit confirmation"); error.statusCode = 403; throw error; }
     const entry = this.state.memory.find((memory) => memory.id === id);
     if (!entry) { const error = new Error("Memory entry not found"); error.statusCode = 404; throw error; }
-    if (typeof signature !== "string" || !this.secret || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(entry.signature))) {
+    const supplied = typeof signature === "string" ? Buffer.from(signature) : Buffer.alloc(0);
+    const expected = Buffer.from(entry.signature);
+    if (!this.secret || supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
       const error = new Error("Deletion signature is invalid or verification is unavailable"); error.statusCode = 403; throw error;
     }
     this.state.memory = this.state.memory.filter((memory) => memory.id !== id); this.persist(); return true;
