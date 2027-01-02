@@ -9,6 +9,7 @@ struct ChatRequest: Codable {
     let maxTokens: Int?
     let modelId: String?
     let runtimeMode: RuntimeMode?
+    let provider: String
 }
 
 struct ChatTurn: Codable {
@@ -101,6 +102,7 @@ class APIClient {
         maxTokens: Int? = nil,
         modelId: String? = nil,
         runtimeMode: RuntimeMode? = nil,
+        provider: String = "local",
         completion: @escaping (Result<String, Error>) -> Void
     ) {
         guard let url = URL(string: "\(baseURL)/chat") else {
@@ -118,7 +120,8 @@ class APIClient {
             context: [],
             maxTokens: maxTokens,
             modelId: modelId,
-            runtimeMode: runtimeMode
+            runtimeMode: runtimeMode,
+            provider: provider
         )
 
         do {
